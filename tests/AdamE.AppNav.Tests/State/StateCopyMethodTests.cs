@@ -109,6 +109,15 @@ public sealed class StateCopyMethodTests
         Assert.Equal("entry", Assert.Throws<ArgumentNullException>(() => stack.Push(null!)).ParamName);
     }
 
+    // Ids are compared case-sensitively, so one that differs only in case is another id.
+    [Fact]
+    public void PushAcceptsAnEntryWhoseIdDiffersOnlyInCase()
+    {
+        StackNode copy = Stack("main", "a").Push(Entry("A"));
+
+        Assert.Equal(Stack("main", "a", "A"), copy);
+    }
+
     [Fact]
     public void PopRemovesTheTop()
     {
@@ -256,6 +265,37 @@ public sealed class StateCopyMethodTests
         Assert.Contains("default", refused[3].Message, StringComparison.Ordinal);
     }
 
+    // Ids are compared case-sensitively, so a branch whose id differs only in case is another branch.
+    [Fact]
+    public void ABranchWhoseIdDiffersOnlyInCaseIsAnotherBranch()
+    {
+        BranchHostNode host = Host("home", "search", "home", "search");
+        BranchHostNode both = Host("home", null, "HOME", "home");
+        NavigationBranch replacement = new("home", Stack("other", "a"));
+
+        Assert.Equal("branch", Assert.Throws<ArgumentException>(() => host.WithBranch(Branch("Home"))).ParamName);
+        Assert.Same(both.Branches[0], both.WithBranch(replacement).Branches[0]);
+        Assert.Same(replacement, both.WithBranch(replacement).Branches[1]);
+
+        ArgumentException selected = Assert.Throws<ArgumentException>(
+            () => host.WithBranches([Branch("Home"), Branch("search")]));
+        ArgumentException @default = Assert.Throws<ArgumentException>(
+            () => host.WithBranches([Branch("home"), Branch("Search")]));
+
+        Assert.Equal("branches", selected.ParamName);
+        Assert.Equal("branches", @default.ParamName);
+    }
+
+    [Fact]
+    public void TheCopiesOfAHostWithNoDefaultBranchHaveNone()
+    {
+        BranchHostNode host = Host("home", null, "home", "search");
+
+        Assert.Equal(Host("search", null, "home", "search"), host.WithSelectedBranch("search"));
+        Assert.Equal(host, host.WithBranch(Branch("search")));
+        Assert.Equal(Host("home", null, "other", "home"), host.WithBranches([Branch("other"), Branch("home")]));
+    }
+
     [Fact]
     public void TheBranchesGivenAreEnumeratedOnce()
     {
@@ -321,6 +361,8 @@ public sealed class StateCopyMethodTests
 
         SplitNode copy = split.WithSecondary(selected, compactColumn);
 
+        Assert.Equal("mail", copy.Id);
+        Assert.Same(split.Primary, copy.Primary);
         Assert.Same(selected, copy.Secondary);
         Assert.Equal(compactColumn, copy.CompactColumn);
     }
@@ -335,6 +377,9 @@ public sealed class StateCopyMethodTests
             "secondary",
             Assert.Throws<ArgumentNullException>(() => split.WithSecondary(null!, SplitColumn.Primary)).ParamName);
         Assert.Equal("secondary", Assert.Throws<ArgumentException>(() => split.WithSecondary(split)).ParamName);
+        Assert.Equal(
+            "secondary",
+            Assert.Throws<ArgumentException>(() => split.WithSecondary(split, SplitColumn.Secondary)).ParamName);
         Assert.Equal(
             "compactColumn",
             Assert.Throws<ArgumentOutOfRangeException>(
