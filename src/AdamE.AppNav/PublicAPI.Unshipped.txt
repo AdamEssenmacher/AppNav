@@ -115,3 +115,19 @@ override AdamE.AppNav.State.RouteEntry.Equals(object? obj) -> bool
 override AdamE.AppNav.State.RouteEntry.GetHashCode() -> int
 static AdamE.AppNav.State.RouteEntry.operator !=(AdamE.AppNav.State.RouteEntry? left, AdamE.AppNav.State.RouteEntry? right) -> bool
 static AdamE.AppNav.State.RouteEntry.operator ==(AdamE.AppNav.State.RouteEntry? left, AdamE.AppNav.State.RouteEntry? right) -> bool
+AdamE.AppNav.State.NavigationNode
+AdamE.AppNav.State.NavigationNode.Equals(AdamE.AppNav.State.NavigationNode? other) -> bool
+AdamE.AppNav.State.NavigationNode.Id.get -> string!
+AdamE.AppNav.State.StackNode
+AdamE.AppNav.State.StackNode.Entries.get -> System.Collections.Generic.IReadOnlyList<AdamE.AppNav.State.RouteEntry!>!
+AdamE.AppNav.State.StackNode.Equals(AdamE.AppNav.State.StackNode? other) -> bool
+AdamE.AppNav.State.StackNode.StackNode(string! id, System.Collections.Generic.IEnumerable<AdamE.AppNav.State.RouteEntry!>! entries) -> void
+AdamE.AppNav.State.StackNode.Top.get -> AdamE.AppNav.State.RouteEntry!
+override AdamE.AppNav.State.StackNode.Equals(object? obj) -> bool
+override AdamE.AppNav.State.StackNode.GetHashCode() -> int
+override abstract AdamE.AppNav.State.NavigationNode.Equals(object? obj) -> bool
+override abstract AdamE.AppNav.State.NavigationNode.GetHashCode() -> int
+static AdamE.AppNav.State.NavigationNode.operator !=(AdamE.AppNav.State.NavigationNode? left, AdamE.AppNav.State.NavigationNode? right) -> bool
+static AdamE.AppNav.State.NavigationNode.operator ==(AdamE.AppNav.State.NavigationNode? left, AdamE.AppNav.State.NavigationNode? right) -> bool
+static AdamE.AppNav.State.StackNode.operator !=(AdamE.AppNav.State.StackNode? left, AdamE.AppNav.State.StackNode? right) -> bool
+static AdamE.AppNav.State.StackNode.operator ==(AdamE.AppNav.State.StackNode? left, AdamE.AppNav.State.StackNode? right) -> bool

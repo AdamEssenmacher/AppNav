@@ -1,0 +1,81 @@
+namespace AdamE.AppNav.State;
+
+/// <summary>
+/// A part of the navigation state that holds content and has an id of its own, such as a
+/// <see cref="StackNode"/>. Only the node types of this library derive from it.
+/// </summary>
+/// <remarks>
+/// <para>
+/// The id names the node in the structure of the state, such as <c>main</c> for the stack of a window; the app
+/// chooses it. The id is kept exactly as given, with any leading or trailing white space, and compared ordinally and
+/// case-sensitively. White space is what <see cref="char.IsWhiteSpace(char)"/> says it is.
+/// </para>
+/// <para>
+/// A node is immutable, and two nodes are equal when they are of the same type and their content is equal, as each
+/// node type describes; <c>==</c> and <c>!=</c> agree with <see cref="Equals(NavigationNode)"/>, whatever the types
+/// of the variables that hold the nodes.
+/// </para>
+/// </remarks>
+public abstract class NavigationNode : IEquatable<NavigationNode>
+{
+    // Private protected, so that only the node types of this assembly derive from this one, and code that receives a
+    // node can know every type it may be.
+    private protected NavigationNode(string id)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(id);
+
+        Id = id;
+    }
+
+    /// <summary>
+    /// Gets the id that names this node in the structure of the state, exactly as it was given.
+    /// </summary>
+    public string Id { get; }
+
+    /// <summary>
+    /// Determines whether this node equals another: whether they are of the same type and their content is equal, as
+    /// the node type describes.
+    /// </summary>
+    /// <param name="other">The node to compare with.</param>
+    /// <returns><see langword="true"/> when the nodes are equal; otherwise <see langword="false"/>.</returns>
+    public bool Equals(NavigationNode? other)
+    {
+        return Equals((object?)other);
+    }
+
+    /// <summary>
+    /// Determines whether this node equals an object: whether it is a node of the same type with equal content.
+    /// </summary>
+    /// <param name="obj">The object to compare with.</param>
+    /// <returns><see langword="true"/> when the object is an equal node; otherwise <see langword="false"/>.</returns>
+    public abstract override bool Equals(object? obj);
+
+    /// <summary>
+    /// Returns a hash code that agrees with <see cref="Equals(NavigationNode)"/>.
+    /// </summary>
+    /// <returns>The hash code.</returns>
+    public abstract override int GetHashCode();
+
+    /// <summary>
+    /// Determines whether two nodes are equal, as <see cref="Equals(NavigationNode)"/> does; two that are both
+    /// <see langword="null"/> are equal.
+    /// </summary>
+    /// <param name="left">The first to compare.</param>
+    /// <param name="right">The second to compare.</param>
+    /// <returns><see langword="true"/> when they are equal; otherwise <see langword="false"/>.</returns>
+    public static bool operator ==(NavigationNode? left, NavigationNode? right)
+    {
+        return left is null ? right is null : left.Equals((object?)right);
+    }
+
+    /// <summary>
+    /// Determines whether two nodes are not equal: the opposite of the equality operator.
+    /// </summary>
+    /// <param name="left">The first to compare.</param>
+    /// <param name="right">The second to compare.</param>
+    /// <returns><see langword="true"/> when they are not equal; otherwise <see langword="false"/>.</returns>
+    public static bool operator !=(NavigationNode? left, NavigationNode? right)
+    {
+        return !(left == right);
+    }
+}

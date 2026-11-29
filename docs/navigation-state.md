@@ -1,6 +1,6 @@
 # Navigation state
 
-[Navigation state](architecture.md#the-central-idea) is where the app is, in application terms, held as immutable values rather than as pages, controls or view models. For now this page describes [route entries](#route-entries), the leaves of the state; the rest of the state arrives with the code that builds it.
+[Navigation state](architecture.md#the-central-idea) is where the app is, in application terms, held as immutable values rather than as pages, controls or view models. For now this page describes [route entries](#route-entries), the leaves of the state, and [stacks](#stacks) of them; the rest of the state arrives with the code that builds it.
 
 ## Route entries
 
@@ -36,3 +36,48 @@ public sealed record ItemRoute(int Id) : AppRoute;
 - Two entries are equal when their ids are equal, compared ordinally and case-sensitively, their routes are equal and their metadata are equal, as [route metadata](routing.md#route-metadata) compares, so two entries can be equal although their metadata hold values that differ in a way their type's equality ignores, such as the scale of a `decimal`. Equal entries have equal hash codes; `==` and `!=` agree with `Equals`, and two `null` entries are equal.
 - An entry's `ToString` does not print its id, its route or its metadata: it prints only its full type name.
 - An entry is immutable and safe to share across threads, provided its route and the values of its metadata are immutable too, as a route whose members cannot be set is. An entry compares and hashes by its route and by the values of its metadata, so changing a member of a route that allows it, or a metadata value that can be changed, changes what the entry equals, and an entry kept in a set or as a dictionary key is then no longer found. Prefer routes and metadata values that cannot be changed: records with members that cannot be set, strings, numbers and enums.
+
+## Stacks
+
+A `StackNode` is a stack of route entries: one or more entries in order, from the root of the stack to its top. The top is the entry the stack shows; the entries under it are what going back returns to. A stack has an id of its own, which names it in the structure of the state, such as `main` for the stack of a window; the app chooses it.
+
+```csharp
+using AdamE.AppNav;
+using AdamE.AppNav.State;
+
+StackNode stack = new("main",
+[
+    new RouteEntry("items", new ItemsRoute()),
+    new RouteEntry("item-42", new ItemRoute(42)),
+]);
+
+Console.WriteLine(stack.Id);                // main
+Console.WriteLine(stack.Entries.Count);     // 2
+Console.WriteLine(stack.Entries[0].Route);  // ItemsRoute { }
+Console.WriteLine(stack.Top.Id);            // item-42
+Console.WriteLine(stack.Top.Route);         // ItemRoute { Id = 42 }
+
+StackNode same = new("main",
+[
+    new RouteEntry("items", new ItemsRoute()),
+    new RouteEntry("item-42", new ItemRoute(42)),
+]);
+Console.WriteLine(stack == same);           // True
+
+public sealed record ItemsRoute : AppRoute;
+public sealed record ItemRoute(int Id) : AppRoute;
+```
+
+A stack is valid from the moment it exists, because a stack that breaks a rule cannot be made: the constructor throws.
+
+- A stack has at least one entry, so `Top` is never `null`. An empty collection of entries throws `ArgumentException`. A place in the state that shows nothing has no stack rather than an empty one.
+- The ids of a stack's entries are distinct, compared ordinally and case-sensitively, so that an id names one entry of the stack. Two entries with the same id throw `ArgumentException`, whether or not their routes are equal. The same route can be in a stack more than once, under different ids.
+- A `null` collection of entries throws `ArgumentNullException`, and a `null` entry in it throws `ArgumentException`. For all of these the `ParamName` is `entries`.
+- The id follows the rules of an entry's id: any text that is not empty and not only white space, kept exactly as given. A `null` id throws `ArgumentNullException`, and an empty or blank one throws `ArgumentException`, both with the `ParamName` `id`. The id is checked before the entries.
+- The messages of these exceptions never contain an id, of the stack or of an entry, or anything from a route, since an entry's id is often built from route values, which can come from a link. They name an entry by its position, counted from zero, as in `The entries at positions 0 and 2 of a stack have the same id.`
+- The entries are enumerated once and copied when the stack is made, so a later change to the collection they came from does not change the stack. `Entries` is a read-only list in the order given, and cannot be cast to a collection that can be changed.
+- Two stacks are equal when their ids are equal, compared ordinally and case-sensitively, and they have equal entries in the same order. Equal stacks have equal hash codes; `==` and `!=` agree with `Equals`, and two `null` stacks are equal.
+- A stack's `ToString` does not print its id or its entries: it prints only its full type name.
+- A stack is a class, not a record, so there is no `with` expression to copy it; a different stack is a new one. It is immutable and safe to share across threads as far as its entries are, as [route entries](#route-entries) describes.
+
+`StackNode` derives from `NavigationNode`, the base of the parts of the state that hold content and have an id. Only the node types of the library derive from it, so code that receives a node can know every type it may be. Two variables of type `NavigationNode` compare by content too: `==`, `!=` and `Equals` give the same answer whatever the type of the variable that holds a node.
