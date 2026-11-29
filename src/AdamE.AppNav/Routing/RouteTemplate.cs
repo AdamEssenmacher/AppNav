@@ -352,6 +352,11 @@ public sealed class RouteTemplate
     // the first required position whose segment is not known. Every position is checked before the path is built,
     // because most templates of one shape in a table differ in a constraint that keeps them apart, and those
     // comparisons then allocate nothing.
+    //
+    // A position that keeps the templates apart without calling an added constraint's function, two built-in
+    // constraints or a declared pair, is looked for first, at every required position. Only when there is none are the
+    // functions asked about the samples. So a table that such a position keeps apart never calls a function to compare
+    // its templates, and one that throws for a sample cannot fail a Build that needs no answer from it.
     internal ConstraintOverlap FindCommonPath(
         RouteTemplate other,
         DisjointConstraints disjoint,
@@ -364,12 +369,16 @@ public sealed class RouteTemplate
         position = -1;
         for (var i = 0; i < _requiredCount; i++)
         {
-            ConstraintOverlap overlap = CommonSegment(other, i, disjoint, out _);
-            if (overlap == ConstraintOverlap.Disjoint)
-            {
-                position = -1;
+            if (IsDisjointWithoutAsking(other, i, disjoint))
                 return ConstraintOverlap.Disjoint;
-            }
+        }
+
+        for (var i = 0; i < _requiredCount; i++)
+        {
+            ConstraintOverlap overlap = CommonSegment(other, i, disjoint, out _);
+            Debug.Assert(
+                overlap != ConstraintOverlap.Disjoint,
+                "A position that keeps the templates apart is found before any function is asked.");
 
             if (overlap == ConstraintOverlap.MayOverlap && position < 0)
                 position = i;
@@ -502,6 +511,23 @@ public sealed class RouteTemplate
         }
 
         return true;
+    }
+
+    // Whether the constraints of the two templates at a position are known to accept no text in common without calling
+    // the function of an added constraint: a pair declared disjoint, or two built-in constraints that accept no sample
+    // together, whose own checks never throw.
+    private bool IsDisjointWithoutAsking(RouteTemplate other, int position, DisjointConstraints disjoint)
+    {
+        RouteConstraint? constraint = _segments[position].Constraint;
+        RouteConstraint? otherConstraint = other._segments[position].Constraint;
+        if (constraint is null || otherConstraint is null)
+            return false;
+
+        if (disjoint.Contains(constraint, otherConstraint))
+            return true;
+
+        return constraint.IsBuiltIn && otherConstraint.IsBuiltIn &&
+            RouteConstraint.FindCommonValue(constraint, otherConstraint, out _) == ConstraintOverlap.Disjoint;
     }
 
     // The text of a path segment that both templates accept at a required position: a literal as Format writes it,

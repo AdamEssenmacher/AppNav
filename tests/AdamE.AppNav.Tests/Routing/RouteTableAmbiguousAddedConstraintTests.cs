@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.RegularExpressions;
 using AdamE.AppNav.Routing;
 using Xunit;
@@ -251,6 +252,131 @@ public sealed class RouteTableAmbiguousAddedConstraintTests
         Assert.Subset(
             new HashSet<string>(["0", "a", "true", "00000000-0000-0000-0000-000000000000"], StringComparer.Ordinal),
             received);
+    }
+
+    // A function that throws for text it does not expect, as a careless one that parses a number does. Which sample it
+    // is asked about, and so what Build throws, does not depend on which template was mapped first: the function is
+    // asked about the sample 'a' even when the constraint mapped earlier has already refused it.
+    [Theory]
+    [InlineData("/n/{x:odd}", "/n/{y:int}")]
+    [InlineData("/n/{y:int}", "/n/{x:odd}")]
+    public void AFunctionThatThrowsFailsBuildTheSameWayInEitherOrder(string earlier, string later)
+    {
+        RouteTableBuilder builder = new RouteTableBuilder()
+            .AddConstraint("odd", value => long.Parse(value, CultureInfo.InvariantCulture) % 2 != 0)
+            .Map(earlier, _ => new SettingsRoute())
+            .Map(later, _ => new ProductRoute("p"));
+
+        Assert.Throws<FormatException>(builder.Build);
+    }
+
+    // Each of two added constraints is asked about the same samples, in the same order, whichever was mapped first
+    // and whatever the other answered, and asking stops at the first sample both accept. Build compares the pair more
+    // than once, to find the conflict and to write its message, so everything the functions were asked is a whole
+    // number of rounds, each exactly the one expected, and nothing else.
+    [Theory]
+    [InlineData("0", "a", new[] { "0", "a", "true", "00000000-0000-0000-0000-000000000000" })]
+    [InlineData("a", "a", new[] { "0", "a" })]
+    [InlineData("0", "0", new[] { "0" })]
+    public void TwoAddedConstraintsAreAskedInTheSameOrderWhicheverWasMappedFirst(
+        string firstAccepts,
+        string secondAccepts,
+        string[] samplesAsked)
+    {
+        string[] round = [.. samplesAsked.SelectMany(sample => new[] { $"first:{sample}", $"second:{sample}" })];
+        var runs = new List<List<string>>();
+        foreach ((string earlier, string later) in new[]
+        {
+            ("/n/{x:first}", "/n/{y:second}"),
+            ("/n/{y:second}", "/n/{x:first}"),
+        })
+        {
+            var asked = new List<string>();
+            RouteTableBuilder builder = new RouteTableBuilder()
+                .AddConstraint("first", value => Record(asked, "first", value) == firstAccepts)
+                .AddConstraint("second", value => Record(asked, "second", value) == secondAccepts)
+                .Map(earlier, _ => new SettingsRoute())
+                .Map(later, _ => new ProductRoute("p"));
+
+            Assert.Throws<InvalidOperationException>(builder.Build);
+
+            Assert.NotEmpty(asked);
+            Assert.Equal(0, asked.Count % round.Length);
+            foreach (string[] chunk in asked.Chunk(round.Length))
+                Assert.Equal(round, chunk);
+
+            runs.Add(asked);
+        }
+
+        Assert.Equal(runs[0], runs[1]);
+    }
+
+    // A required position that keeps two templates apart without calling a function, two built-in constraints here,
+    // settles the comparison before any function is asked, so a function that throws for a sample does not fail a
+    // Build that needs no answer from it, in either order.
+    [Theory]
+    [InlineData("/n/{x:int}/{k:int}", "/n/{y:odd}/{k:alpha}")]
+    [InlineData("/n/{y:odd}/{k:alpha}", "/n/{x:int}/{k:int}")]
+    [InlineData("/n/{k:int}/{x:int}", "/n/{k:alpha}/{y:odd}")]
+    [InlineData("/n/{x:odd}/{k:int}", "/n/{y:odd}/{k:alpha}")]
+    public void APositionThatKeepsTemplatesApartIsFoundBeforeAnyFunctionIsAsked(string earlier, string later)
+    {
+        var asked = new List<string>();
+        RouteTable table = new RouteTableBuilder()
+            .AddConstraint("odd", value => IsOdd(Record(asked, "odd", value)))
+            .Map(earlier, _ => new SettingsRoute())
+            .Map(later, _ => new ProductRoute("p"))
+            .Build();
+
+        Assert.Empty(asked);
+        Assert.Equal(2, table.Definitions.Count);
+    }
+
+    // The same holds for a pair declared disjoint at another position: the declaration is checked against the samples,
+    // which asks its own two constraints, but the constraint at the other position is never asked.
+    [Fact]
+    public void ADeclaredPairElsewhereIsFoundBeforeAnyFunctionIsAsked()
+    {
+        var asked = new List<string>();
+        new RouteTableBuilder()
+            .AddConstraint("odd", value => IsOdd(Record(asked, "odd", value)))
+            .AddConstraint("upper", Added[2].IsSatisfiedBy)
+            .AddConstraint("shout", Added[3].IsSatisfiedBy)
+            .DeclareDisjointConstraints("upper", "shout")
+            .Map("/n/{x:int}/{k:upper}", _ => new SettingsRoute())
+            .Map("/n/{y:odd}/{k:shout}", _ => new ProductRoute("p"))
+            .Build();
+
+        Assert.Empty(asked);
+    }
+
+    // A constraint that both templates have at a position is asked once about each sample, not once for each template.
+    [Fact]
+    public void AConstraintComparedWithItselfIsAskedOnceAboutEachSample()
+    {
+        var asked = new List<string>();
+        RouteTableBuilder builder = new RouteTableBuilder()
+            .AddConstraint("none", value => Record(asked, "none", value).Length < 0)
+            .Map("/n/{x:none}/{k:int}", _ => new SettingsRoute())
+            .Map("/n/{y:none}/{k:long}", _ => new ProductRoute("p"));
+
+        Assert.Throws<InvalidOperationException>(builder.Build);
+
+        Assert.Equal(
+            ["none:0", "none:a", "none:true", "none:00000000-0000-0000-0000-000000000000"],
+            asked);
+    }
+
+    // Throws for text that is not a number, as a careless function does.
+    private static bool IsOdd(string value)
+    {
+        return long.Parse(value, CultureInfo.InvariantCulture) % 2 != 0;
+    }
+
+    private static string Record(List<string> asked, string name, string value)
+    {
+        asked.Add($"{name}:{value}");
+        return value;
     }
 
     private static bool IsSlug(string value)
