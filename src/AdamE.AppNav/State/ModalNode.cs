@@ -100,6 +100,31 @@ public sealed class ModalNode : IEquatable<ModalNode>
     public NavigationNode? Content { get; }
 
     /// <summary>
+    /// Returns a modal with the same id and content as this one, for another route entry.
+    /// </summary>
+    /// <param name="routeEntry">The route entry of the new modal.</param>
+    /// <returns>The new modal. This modal is unchanged.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="routeEntry"/> is <see langword="null"/>.</exception>
+    public ModalNode WithRouteEntry(RouteEntry routeEntry)
+    {
+        return new ModalNode(Id, routeEntry, Content);
+    }
+
+    /// <summary>
+    /// Returns a modal with the same id and route entry as this one, and the given content.
+    /// </summary>
+    /// <param name="content">
+    /// The content of the new modal, which is not a split and holds none, or <see langword="null"/> for a modal that
+    /// shows its route entry.
+    /// </param>
+    /// <returns>The new modal. This modal is unchanged.</returns>
+    /// <exception cref="ArgumentException"><paramref name="content"/> is a split or holds one.</exception>
+    public ModalNode WithContent(NavigationNode? content)
+    {
+        return new ModalNode(Id, RouteEntry, content);
+    }
+
+    /// <summary>
     /// Determines whether this modal equals another: whether their ids are equal, compared ordinally and
     /// case-sensitively, their route entries are equal, and their content is equal or both have none.
     /// </summary>

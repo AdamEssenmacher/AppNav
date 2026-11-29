@@ -196,6 +196,111 @@ public sealed class BranchHostNode : NavigationNode, IEquatable<BranchHostNode>
     public string? DefaultBranchId { get; }
 
     /// <summary>
+    /// Returns a host like this one with another branch selected.
+    /// </summary>
+    /// <param name="selectedBranchId">The id of the branch to select, which must be one of the branches.</param>
+    /// <returns>
+    /// The new host, with the id, the branches and the default branch of this one. This host is unchanged.
+    /// </returns>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="selectedBranchId"/> is <see langword="null"/>.
+    /// </exception>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="selectedBranchId"/> is not the id of one of the branches.
+    /// </exception>
+    public BranchHostNode WithSelectedBranch(string selectedBranchId)
+    {
+        return new BranchHostNode(Id, _branches, selectedBranchId, DefaultBranchId);
+    }
+
+    /// <summary>
+    /// Returns a host like this one with the branch of the same id replaced by the given branch, in the same place.
+    /// </summary>
+    /// <param name="branch">The branch that replaces the one with its id.</param>
+    /// <returns>
+    /// The new host, with the id, the other branches, the selected branch id and the default branch id of this one.
+    /// This host is unchanged.
+    /// </returns>
+    /// <exception cref="ArgumentNullException"><paramref name="branch"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException">
+    /// No branch of this host has the id of <paramref name="branch"/>, so there is none to replace. The message does
+    /// not contain the id.
+    /// </exception>
+    public BranchHostNode WithBranch(NavigationBranch branch)
+    {
+        ArgumentNullException.ThrowIfNull(branch);
+        for (var i = 0; i < _branches.Length; i++)
+        {
+            if (!string.Equals(_branches[i].Id, branch.Id, StringComparison.Ordinal))
+                continue;
+
+            NavigationBranch[] replaced = [.. _branches];
+            replaced[i] = branch;
+            return new BranchHostNode(Id, replaced, SelectedBranchId, DefaultBranchId);
+        }
+
+        throw new ArgumentException(
+            "No branch of the host has the id of the branch given, so there is none to replace. Ids are compared " +
+            "ordinally and case-sensitively. To change which branches a host has, use WithBranches.",
+            nameof(branch));
+    }
+
+    /// <summary>
+    /// Returns a host with the id, the selected branch id and the default branch id of this one, and the given
+    /// branches, by the rules of the constructor.
+    /// </summary>
+    /// <param name="branches">
+    /// The branches of the new host. At least one, none <see langword="null"/>, no two with the same id, and among
+    /// them a branch with the selected branch id of this host and, when this host has a default branch, one with its
+    /// id.
+    /// </param>
+    /// <returns>The new host. This host is unchanged.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="branches"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="branches"/> has no branches, has a branch that is <see langword="null"/>, has two branches
+    /// with the same id, or has no branch with the selected branch id or the default branch id of this host. The
+    /// exception's <see cref="ArgumentException.ParamName"/> is <c>branches</c> in each case.
+    /// </exception>
+    /// <exception cref="Exception">
+    /// Any exception that <paramref name="branches"/> throws while it is enumerated, unchanged.
+    /// </exception>
+    public BranchHostNode WithBranches(IEnumerable<NavigationBranch> branches)
+    {
+        ArgumentNullException.ThrowIfNull(branches);
+
+        // Enumerated here, once, so that the ids this host keeps can be looked for before the constructor reports a
+        // missing one under a parameter this method does not have.
+        var list = new List<NavigationBranch>();
+        foreach (NavigationBranch branch in branches)
+            list.Add(branch);
+
+        ThrowIfKeptIdIsMissing(list, SelectedBranchId, "selected");
+        if (DefaultBranchId is not null)
+            ThrowIfKeptIdIsMissing(list, DefaultBranchId, "default");
+
+        return new BranchHostNode(Id, list, SelectedBranchId, DefaultBranchId);
+    }
+
+    private static void ThrowIfKeptIdIsMissing(List<NavigationBranch> branches, string id, string which)
+    {
+        // An empty list and a null branch are left for the constructor, which reports them in its own words.
+        foreach (NavigationBranch? branch in branches)
+        {
+            if (branch is null || string.Equals(branch.Id, id, StringComparison.Ordinal))
+                return;
+        }
+
+        if (branches.Count == 0)
+            return;
+
+        throw new ArgumentException(
+            $"None of the branches given has the id of the {which} branch of the host. A host made with " +
+            "WithBranches keeps its selected and default branch ids, so the branches must include them; make a new " +
+            "BranchHostNode to change them together with the branches.",
+            nameof(branches));
+    }
+
+    /// <summary>
     /// Determines whether this host equals another: whether their ids are equal, compared ordinally and
     /// case-sensitively, they have equal branches in the same order, the same branch is selected, and they have the
     /// same default branch or none.

@@ -114,6 +114,73 @@ public sealed class StackNode : NavigationNode, IEquatable<StackNode>
     internal override bool ContainsSplit => false;
 
     /// <summary>
+    /// Returns a stack with the same id as this one and the given entries, by the rules of the constructor.
+    /// </summary>
+    /// <param name="entries">
+    /// The entries of the new stack, in order from its root to its top. At least one, none <see langword="null"/>,
+    /// and no two with the same id.
+    /// </param>
+    /// <returns>The new stack. This stack is unchanged.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="entries"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="entries"/> has no entries, has an entry that is <see langword="null"/>, or has two entries
+    /// with the same id.
+    /// </exception>
+    /// <exception cref="Exception">
+    /// Any exception that <paramref name="entries"/> throws while it is enumerated, unchanged.
+    /// </exception>
+    public StackNode WithEntries(IEnumerable<RouteEntry> entries)
+    {
+        return new StackNode(Id, entries);
+    }
+
+    /// <summary>
+    /// Returns a stack with the entries of this one and the given entry on top.
+    /// </summary>
+    /// <param name="entry">The entry that is the top of the new stack.</param>
+    /// <returns>The new stack. This stack is unchanged.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="entry"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="entry"/> has the id of an entry of this stack. The message does not contain the id.
+    /// </exception>
+    public StackNode Push(RouteEntry entry)
+    {
+        ArgumentNullException.ThrowIfNull(entry);
+        foreach (RouteEntry existing in _entries)
+        {
+            if (string.Equals(existing.Id, entry.Id, StringComparison.Ordinal))
+            {
+                throw new ArgumentException(
+                    "The entry has the id of an entry that is already in the stack. The ids of the entries of a " +
+                    "stack must be distinct, compared ordinally and case-sensitively, so that an id names one entry.",
+                    nameof(entry));
+            }
+        }
+
+        return new StackNode(Id, [.. _entries, entry]);
+    }
+
+    /// <summary>
+    /// Returns a stack with the entries of this one except its top.
+    /// </summary>
+    /// <returns>The new stack, whose top is the entry under the top of this one. This stack is unchanged.</returns>
+    /// <exception cref="InvalidOperationException">
+    /// This stack has one entry, so the stack without it would have none, and a stack always has at least one. Check
+    /// the count of <see cref="Entries"/> first; a place that shows nothing has no stack.
+    /// </exception>
+    public StackNode Pop()
+    {
+        if (_entries.Length == 1)
+        {
+            throw new InvalidOperationException(
+                "The stack has one entry, so it cannot be popped: a stack always has at least one entry. Check the " +
+                "count of Entries first; a place in the navigation state that shows nothing has no stack.");
+        }
+
+        return new StackNode(Id, _entries[..^1]);
+    }
+
+    /// <summary>
     /// Determines whether this stack equals another: whether their ids are equal, compared ordinally and
     /// case-sensitively, and they have equal entries in the same order.
     /// </summary>

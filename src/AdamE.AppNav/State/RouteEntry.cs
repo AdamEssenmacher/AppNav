@@ -86,6 +86,28 @@ public sealed class RouteEntry : IEquatable<RouteEntry>
     public RouteMetadata Metadata { get; }
 
     /// <summary>
+    /// Returns an entry with the same id and metadata as this one, for another route.
+    /// </summary>
+    /// <param name="route">The route of the new entry.</param>
+    /// <returns>The new entry. This entry is unchanged.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="route"/> is <see langword="null"/>.</exception>
+    public RouteEntry WithRoute(AppRoute route)
+    {
+        return new RouteEntry(Id, route, Metadata);
+    }
+
+    /// <summary>
+    /// Returns an entry with the same id and route as this one, with other metadata.
+    /// </summary>
+    /// <param name="metadata">The metadata of the new entry.</param>
+    /// <returns>The new entry. This entry is unchanged.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="metadata"/> is <see langword="null"/>.</exception>
+    public RouteEntry WithMetadata(RouteMetadata metadata)
+    {
+        return new RouteEntry(Id, Route, metadata);
+    }
+
+    /// <summary>
     /// Determines whether this entry equals another: whether their ids are equal, compared ordinally and
     /// case-sensitively, their routes are equal and their metadata are equal.
     /// </summary>

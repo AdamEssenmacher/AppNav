@@ -178,3 +178,19 @@ override AdamE.AppNav.State.ModalNode.Equals(object? obj) -> bool
 override AdamE.AppNav.State.ModalNode.GetHashCode() -> int
 static AdamE.AppNav.State.ModalNode.operator !=(AdamE.AppNav.State.ModalNode? left, AdamE.AppNav.State.ModalNode? right) -> bool
 static AdamE.AppNav.State.ModalNode.operator ==(AdamE.AppNav.State.ModalNode? left, AdamE.AppNav.State.ModalNode? right) -> bool
+AdamE.AppNav.State.BranchHostNode.WithBranch(AdamE.AppNav.State.NavigationBranch! branch) -> AdamE.AppNav.State.BranchHostNode!
+AdamE.AppNav.State.BranchHostNode.WithBranches(System.Collections.Generic.IEnumerable<AdamE.AppNav.State.NavigationBranch!>! branches) -> AdamE.AppNav.State.BranchHostNode!
+AdamE.AppNav.State.BranchHostNode.WithSelectedBranch(string! selectedBranchId) -> AdamE.AppNav.State.BranchHostNode!
+AdamE.AppNav.State.ModalNode.WithContent(AdamE.AppNav.State.NavigationNode? content) -> AdamE.AppNav.State.ModalNode!
+AdamE.AppNav.State.ModalNode.WithRouteEntry(AdamE.AppNav.State.RouteEntry! routeEntry) -> AdamE.AppNav.State.ModalNode!
+AdamE.AppNav.State.NavigationBranch.WithContent(AdamE.AppNav.State.NavigationNode! content) -> AdamE.AppNav.State.NavigationBranch!
+AdamE.AppNav.State.RouteEntry.WithMetadata(AdamE.AppNav.RouteMetadata! metadata) -> AdamE.AppNav.State.RouteEntry!
+AdamE.AppNav.State.RouteEntry.WithRoute(AdamE.AppNav.AppRoute! route) -> AdamE.AppNav.State.RouteEntry!
+AdamE.AppNav.State.SplitNode.WithCompactColumn(AdamE.AppNav.State.SplitColumn compactColumn) -> AdamE.AppNav.State.SplitNode!
+AdamE.AppNav.State.SplitNode.WithPrimary(AdamE.AppNav.State.NavigationNode! primary) -> AdamE.AppNav.State.SplitNode!
+AdamE.AppNav.State.SplitNode.WithSecondary(AdamE.AppNav.State.NavigationNode! secondary) -> AdamE.AppNav.State.SplitNode!
+AdamE.AppNav.State.SplitNode.WithSecondary(AdamE.AppNav.State.NavigationNode! secondary, AdamE.AppNav.State.SplitColumn compactColumn) -> AdamE.AppNav.State.SplitNode!
+AdamE.AppNav.State.SplitNode.WithoutSecondary() -> AdamE.AppNav.State.SplitNode!
+AdamE.AppNav.State.StackNode.Pop() -> AdamE.AppNav.State.StackNode!
+AdamE.AppNav.State.StackNode.Push(AdamE.AppNav.State.RouteEntry! entry) -> AdamE.AppNav.State.StackNode!
+AdamE.AppNav.State.StackNode.WithEntries(System.Collections.Generic.IEnumerable<AdamE.AppNav.State.RouteEntry!>! entries) -> AdamE.AppNav.State.StackNode!
