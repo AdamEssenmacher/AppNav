@@ -153,17 +153,25 @@ public sealed class RouteTableSharedSegmentsTests
             $"1 definition: {oneBytes} bytes per miss; 20 definitions: {twentyBytes} bytes per miss.");
     }
 
+    // The least of several rounds, because the runtime now and then allocates a few bytes of its own on the thread
+    // among the measured calls, which a single round would count as the table's.
     private static long AllocatedBytesPerMiss(RouteTable table, Uri uri)
     {
         const int Calls = 20;
         for (var i = 0; i < Calls; i++)
             Assert.False(table.Match(uri).IsSuccess);
 
-        long before = GC.GetAllocatedBytesForCurrentThread();
-        for (var i = 0; i < Calls; i++)
-            table.Match(uri);
+        long least = long.MaxValue;
+        for (var round = 0; round < 5; round++)
+        {
+            long before = GC.GetAllocatedBytesForCurrentThread();
+            for (var i = 0; i < Calls; i++)
+                table.Match(uri);
 
-        return (GC.GetAllocatedBytesForCurrentThread() - before) / Calls;
+            least = Math.Min(least, (GC.GetAllocatedBytesForCurrentThread() - before) / Calls);
+        }
+
+        return least;
     }
 
     // Up to three literals and parameters, then nothing, one or two optional parameters, or a catch-all. The shape
