@@ -258,18 +258,20 @@ internal sealed class RouteConstraint
     // declaration of RouteTableBuilder.DeclareDisjointConstraints, which Build tests with the samples, makes such a
     // pair disjoint, and it is kept by the builder, not here, because a built-in constraint is shared by every
     // builder. The same pair gives the same answer and value in either order, so that a message naming it does not
-    // depend on which template was mapped first. The samples are passed to an added constraint's function, stopping at
-    // the first both accept, and an exception it throws propagates. So that the exception does not depend on that
-    // order either, both constraints are asked about each sample, whatever the other answered, and always in the same
-    // order: a built-in constraint, which never throws, before an added one, and two added ones by name, which is
-    // unique on a builder.
+    // depend on which of the two templates was mapped first. The samples are passed to an added constraint's function,
+    // stopping at the first both accept, and an exception it throws propagates. So that the exception does not depend
+    // on the order of the pair either, both constraints are asked about each sample, whatever the other answered, and
+    // always in the same order: a built-in constraint, which never throws, before an added one, and two added ones by
+    // name, which is unique on a builder. A constraint compared with itself is asked once about each sample. This is
+    // a promise about one pair: which pairs of a table are compared at all, and so whether this is called for one,
+    // is the caller's to decide.
     public static ConstraintOverlap FindCommonValue(RouteConstraint x, RouteConstraint y, out string? value)
     {
         (RouteConstraint first, RouteConstraint second) = IsAskedBefore(x, y) ? (x, y) : (y, x);
         foreach (string sample in SampleValues)
         {
             bool firstAccepts = first.IsSatisfiedBy(sample);
-            bool secondAccepts = second.IsSatisfiedBy(sample);
+            bool secondAccepts = ReferenceEquals(first, second) ? firstAccepts : second.IsSatisfiedBy(sample);
             if (firstAccepts && secondAccepts)
             {
                 value = sample;
