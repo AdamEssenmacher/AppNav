@@ -110,6 +110,9 @@ public sealed class StackNode : NavigationNode, IEquatable<StackNode>
     /// </summary>
     public RouteEntry Top => _entries[^1];
 
+    // A stack holds route entries only.
+    internal override bool ContainsSplit => false;
+
     /// <summary>
     /// Determines whether this stack equals another: whether their ids are equal, compared ordinally and
     /// case-sensitively, and they have equal entries in the same order.
