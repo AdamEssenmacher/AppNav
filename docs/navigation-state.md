@@ -1,6 +1,6 @@
 # Navigation state
 
-[Navigation state](architecture.md#the-central-idea) is where the app is, in application terms, held as immutable values rather than as pages, controls or view models. For now this page describes [route entries](#route-entries), the leaves of the state, [stacks](#stacks) of them, [branch hosts](#branch-hosts), [split layouts](#split-layouts) and [modals](#modals), and how to [make a changed copy](#making-a-changed-copy) of each; the rest of the state arrives with the code that builds it.
+[Navigation state](architecture.md#the-central-idea) is where the app is, in application terms, held as immutable values rather than as pages, controls or view models. For now this page describes [route entries](#route-entries), the leaves of the state, [stacks](#stacks) of them, [branch hosts](#branch-hosts), [split layouts](#split-layouts), [modals](#modals) and [windows](#windows), and how to [make a changed copy](#making-a-changed-copy) of each; the rest of the state arrives with the code that builds it.
 
 ## Route entries
 
@@ -229,6 +229,44 @@ A modal always has a route entry. A modal without content shows that entry, as a
 - A modal's `ToString` prints only its full type name.
 - A modal is a class, not a record, so there is no `with` expression to copy it; a different modal is a new one, made with its constructor or with the methods that [make a changed copy](#making-a-changed-copy). It is immutable and safe to share across threads as far as its entry and its content are.
 
+## Windows
+
+A `WindowNode` is a window: an id that names the window, the content at its root, when it has any, and the modals shown over it.
+
+```csharp
+using AdamE.AppNav;
+using AdamE.AppNav.State;
+
+WindowNode window = new(
+    "main",
+    new StackNode("root", [new RouteEntry("home", new HomeRoute())]),
+    [new ModalNode("scanner-modal", new RouteEntry("scanner", new ScannerRoute()))]);
+
+Console.WriteLine(window.Root is StackNode);    // True
+Console.WriteLine(window.Modals.Count);         // 1
+Console.WriteLine(window.TopModal?.Id);         // scanner-modal
+
+WindowNode empty = new("second");
+Console.WriteLine(empty.Root is null);          // True
+Console.WriteLine(empty.TopModal is null);      // True
+
+public sealed record HomeRoute : AppRoute;
+public sealed record ScannerRoute : AppRoute;
+```
+
+The root is what the window shows under any modals: a stack, a branch host or a split layout. A window that shows nothing has no root, which is how a place with nothing in it is written, since a stack is never empty. The modals are in the order they were shown, so the last is the one on top, and `TopModal` gives it, or `null` when there are none.
+
+- `new WindowNode(id)` has no root and no modals. `new WindowNode(id, root)` has the root given and no modals, and `new WindowNode(id, root, modals)` has both. A `null` root is a window with none, and it can still have modals, as a window with only a sign-in sheet does.
+- The ids of a window's modals are distinct, compared ordinally and case-sensitively, so that an id names one modal. Two modals with the same id throw `ArgumentException`, whatever else they hold.
+- A `null` collection of modals throws `ArgumentNullException`, and a `null` modal in it throws `ArgumentException`. For all of these the `ParamName` is `modals`. An empty collection is a window with no modals.
+- The id names the window among the windows of the state, and follows the rules of an entry's id: any text that is not empty and not only white space, kept exactly as given. A `null` id throws `ArgumentNullException`, and an empty or blank one throws `ArgumentException`, both with the `ParamName` `id`. The id is checked before the modals.
+- The messages of these exceptions never contain an id. They name a modal by its position, counted from zero, as in `The modals at positions 0 and 2 of a window have the same id.`
+- The modals are enumerated once, one at a time, and copied when the window is made, so a later change to the collection they came from does not change the window, and the collection never receives anything of the window's that it could change. An exception the collection throws while it is enumerated propagates unchanged, as for a stack's entries. `Modals` is a read-only list in the order given, and cannot be cast to a collection that can be changed.
+- A window is not a `NavigationNode`, so it cannot be the content of a branch, a column or a modal. The navigation state holds its windows.
+- Two windows are equal when their ids are equal, compared ordinally and case-sensitively, their roots are equal or both have none, and they have equal modals in the same order. Equal windows have equal hash codes; `==` and `!=` agree with `Equals`, and two `null` windows are equal.
+- A window's `ToString` prints only its full type name.
+- A window is a class, not a record, so there is no `with` expression to copy it; a different window is a new one, made with its constructor or with the methods that [make a changed copy](#making-a-changed-copy). It is immutable and safe to share across threads as far as its root and its modals are.
+
 ## Making a changed copy
 
 Every part of the state is immutable, so a change is a new value. Each type has methods that return a copy with one thing changed and leave the original as it was:
@@ -251,6 +289,10 @@ Every part of the state is immutable, so a change is a new value. Each type has 
 | | `WithCompactColumn(column)` | has another compact column |
 | `ModalNode` | `WithRouteEntry(entry)` | has another route entry |
 | | `WithContent(content)` | has other content, or none for `null` |
+| `WindowNode` | `WithRoot(root)` | has another root, or none for `null` |
+| | `PushModal(modal)` | has the modal on top |
+| | `PopModal()` | has every modal but the one on top |
+| | `WithModals(modals)` | has the modals given, or none for an empty collection |
 
 ```csharp
 using AdamE.AppNav;
@@ -283,7 +325,7 @@ public sealed record ItemRoute(int Id) : AppRoute;
 
 - A copy is made by the type's constructor, so every rule of the type holds for it, and a copy that would break one is refused. The exception is the one the constructor throws, except where a method can name the mistake in its own terms, as the next points say. Nothing can make a part of the state that its constructor would refuse.
 - A copy keeps the id of the original. An id names a place in the structure, so a part with another id is a new part: make it with the constructor.
-- `Push` throws `ArgumentException` whose `ParamName` is `entry` for an entry whose id an entry of the stack already has, and `ArgumentNullException` with the same `ParamName` for a `null` one. `Pop` throws `InvalidOperationException` for a stack of one entry, since a stack always has at least one: check `Entries.Count` first, and where the last entry goes, remove the stack from what holds it.
+- `Push` throws `ArgumentException` whose `ParamName` is `entry` for an entry whose id an entry of the stack already has, and `ArgumentNullException` with the same `ParamName` for a `null` one. `Pop` throws `InvalidOperationException` for a stack of one entry, since a stack always has at least one: check `Entries.Count` first, and where the last entry goes, remove the stack from what holds it. `PushModal` and `PopModal` are their counterparts for the modals of a window: `PushModal` throws `ArgumentException` whose `ParamName` is `modal` for a modal whose id the window already has, and `ArgumentNullException` with the same `ParamName` for a `null` one, and `PopModal` throws `InvalidOperationException` for a window with no modals.
 - `WithBranch` replaces the branch that has the id of the one given, and throws `ArgumentException` when the host has none, so a misspelled id is not silently ignored. `WithBranches` keeps the selected and default branch ids, so the branches given must include them; it throws `ArgumentException` whose `ParamName` is `branches` otherwise. To change the branches and the selection together, make a new host.
 - `WithSecondary(content)` and `WithoutSecondary()` set the compact column as the constructors with the same arguments do, whatever it was: selecting something shows it, and clearing the selection shows the primary column. Use `WithSecondary(content, column)` or `WithCompactColumn(column)` to choose. Both overloads of `WithSecondary` throw `ArgumentNullException` for a `null` content, although the constructor that takes a compact column accepts one: use `WithoutSecondary()` to clear the selection.
 - The messages of the exceptions these methods throw never contain an id.

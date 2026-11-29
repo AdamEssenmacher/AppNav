@@ -194,3 +194,20 @@ AdamE.AppNav.State.SplitNode.WithoutSecondary() -> AdamE.AppNav.State.SplitNode!
 AdamE.AppNav.State.StackNode.Pop() -> AdamE.AppNav.State.StackNode!
 AdamE.AppNav.State.StackNode.Push(AdamE.AppNav.State.RouteEntry! entry) -> AdamE.AppNav.State.StackNode!
 AdamE.AppNav.State.StackNode.WithEntries(System.Collections.Generic.IEnumerable<AdamE.AppNav.State.RouteEntry!>! entries) -> AdamE.AppNav.State.StackNode!
+AdamE.AppNav.State.WindowNode
+AdamE.AppNav.State.WindowNode.Equals(AdamE.AppNav.State.WindowNode? other) -> bool
+AdamE.AppNav.State.WindowNode.Id.get -> string!
+AdamE.AppNav.State.WindowNode.Modals.get -> System.Collections.Generic.IReadOnlyList<AdamE.AppNav.State.ModalNode!>!
+AdamE.AppNav.State.WindowNode.PopModal() -> AdamE.AppNav.State.WindowNode!
+AdamE.AppNav.State.WindowNode.PushModal(AdamE.AppNav.State.ModalNode! modal) -> AdamE.AppNav.State.WindowNode!
+AdamE.AppNav.State.WindowNode.Root.get -> AdamE.AppNav.State.NavigationNode?
+AdamE.AppNav.State.WindowNode.TopModal.get -> AdamE.AppNav.State.ModalNode?
+AdamE.AppNav.State.WindowNode.WindowNode(string! id) -> void
+AdamE.AppNav.State.WindowNode.WindowNode(string! id, AdamE.AppNav.State.NavigationNode? root) -> void
+AdamE.AppNav.State.WindowNode.WindowNode(string! id, AdamE.AppNav.State.NavigationNode? root, System.Collections.Generic.IEnumerable<AdamE.AppNav.State.ModalNode!>! modals) -> void
+AdamE.AppNav.State.WindowNode.WithModals(System.Collections.Generic.IEnumerable<AdamE.AppNav.State.ModalNode!>! modals) -> AdamE.AppNav.State.WindowNode!
+AdamE.AppNav.State.WindowNode.WithRoot(AdamE.AppNav.State.NavigationNode? root) -> AdamE.AppNav.State.WindowNode!
+override AdamE.AppNav.State.WindowNode.Equals(object? obj) -> bool
+override AdamE.AppNav.State.WindowNode.GetHashCode() -> int
+static AdamE.AppNav.State.WindowNode.operator !=(AdamE.AppNav.State.WindowNode? left, AdamE.AppNav.State.WindowNode? right) -> bool
+static AdamE.AppNav.State.WindowNode.operator ==(AdamE.AppNav.State.WindowNode? left, AdamE.AppNav.State.WindowNode? right) -> bool
