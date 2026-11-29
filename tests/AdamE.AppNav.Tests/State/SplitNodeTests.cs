@@ -215,18 +215,33 @@ public sealed class SplitNodeTests
         Assert.DoesNotContain(SecretId, exception.Message, StringComparison.Ordinal);
     }
 
-    // The split is found however deep it is: in a branch that is not selected, of a host inside a branch of another.
+    // The split is found however deep it is and wherever it is among the branches: in a branch that is not selected,
+    // first, in the middle or last, of a host inside a branch of another.
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void AColumnCannotHoldASplitAtAnyDepth(bool secondary)
+    [InlineData(false, 0)]
+    [InlineData(false, 1)]
+    [InlineData(false, 2)]
+    [InlineData(true, 0)]
+    [InlineData(true, 1)]
+    [InlineData(true, 2)]
+    public void AColumnCannotHoldASplitAtAnyDepth(bool secondary, int position)
     {
         SplitNode inner = new("inner", Stack("list"));
-        BranchHostNode innerHost = new(
-            "inner-tabs",
-            [new NavigationBranch("plain", Stack("a")), new NavigationBranch("with-split", inner)],
+        NavigationBranch[] branches =
+        [
+            new NavigationBranch("a", Stack("a")),
+            new NavigationBranch("b", Stack("b")),
+            new NavigationBranch("c", Stack("c")),
+        ];
+        string selected = branches[(position + 1) % 3].Id;
+        branches[position] = new NavigationBranch(branches[position].Id, inner);
+        BranchHostNode innerHost = new("inner-tabs", branches, selected);
+        BranchHostNode outerHost = new(
+            "outer-tabs",
+            position == 0
+                ? [new NavigationBranch("nested", innerHost), new NavigationBranch("plain", Stack("p"))]
+                : [new NavigationBranch("plain", Stack("p")), new NavigationBranch("nested", innerHost)],
             "plain");
-        BranchHostNode outerHost = Host("outer-tabs", innerHost);
 
         ArgumentException exception = Assert.Throws<ArgumentException>(() => secondary
             ? new SplitNode("mail", Stack("list"), outerHost, SplitColumn.Primary)
