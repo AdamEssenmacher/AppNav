@@ -17,7 +17,7 @@ dotnet format AppNav.slnx --verify-no-changes
 dotnet pack AppNav.slnx -c Release -o artifacts/packages
 ```
 
-Tests live in `tests/<Project>.Tests` and run on Microsoft.Testing.Platform through xUnit v3, so VSTest options such as `--logger` and `--collect` do not apply. To fix formatting rather than check it, run `dotnet format AppNav.slnx`. Packages are written to `artifacts/packages`, which git ignores.
+Tests live in `tests/<Project>.Tests` and run on Microsoft.Testing.Platform through xUnit v3, so VSTest options such as `--logger` and `--collect` do not apply. A few tests assert an allocation budget that holds only when the library is optimized; in the Debug configuration, which a plain `dotnet test` and most IDEs build, they are skipped with a message that says so, so run the tests with `-c Release` before you open a pull request. To fix formatting rather than check it, run `dotnet format AppNav.slnx`. Packages are written to `artifacts/packages`, which git ignores.
 
 CI runs the same steps on every pull request. The `Build and test (Linux)`, `Build and test (Windows)` and `Build and test (macOS)` checks build and test on each operating system, and `Format and pack` verifies formatting and packs. All four must pass.
 

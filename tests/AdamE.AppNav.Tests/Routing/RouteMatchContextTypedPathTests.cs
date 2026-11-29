@@ -1766,6 +1766,8 @@ public sealed class RouteMatchContextTypedPathTests
     [InlineData("record")]
     public void ACustomStructReadAllocatesNoMoreThanReadingTheStringAndParsingIt(string type)
     {
+        OptimizedLibrary.Require();
+
         const int Reads = 16;
         Func<RouteMatchContext, int> customRead = type switch
         {

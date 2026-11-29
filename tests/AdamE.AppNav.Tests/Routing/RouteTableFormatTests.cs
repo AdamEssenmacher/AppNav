@@ -1031,6 +1031,8 @@ public sealed class RouteTableFormatTests
     [Fact]
     public void AQueryValueOfAValueTypeIsNotBoxed()
     {
+        OptimizedLibrary.Require();
+
         var route = new NumbersRoute(12345, new Guid("6f9619ff-8b86-d011-b42d-00cf4fc964ff"), 12345.678m);
 
         AssertNoBox(route, f => f.Query("v", r => r.Int), f => f.Query("v", r => r.Int.ToString(Invariant)));
@@ -1384,6 +1386,8 @@ public sealed class RouteTableFormatTests
     [Fact]
     public void EachElementAllocatesOnlyItsTextAndItsShareOfTheQuery()
     {
+        OptimizedLibrary.Require();
+
         var random = new Random(41);
         var numbers = new int[110];
         for (var i = 0; i < numbers.Length; i++)
@@ -1692,6 +1696,8 @@ public sealed class RouteTableFormatTests
     [Fact]
     public void ACustomStructIsWrittenWithoutABox()
     {
+        OptimizedLibrary.Require();
+
         var route = new IdRoute(new Custom.ProductId(12345));
         RouteTable typed = Custom.Builder()
             .Map("/p/{id}", _ => route, f => f.Path("id", r => r.Id))

@@ -923,6 +923,8 @@ public sealed class RouteMatchContextTypedQueryTests
     [InlineData("list struct")]
     public void ACustomStructQueryReadAllocatesNoMoreThanTheStringReadAndAParse(string type)
     {
+        OptimizedLibrary.Require();
+
         const int Reads = 16;
         Func<RouteMatchContext, int> customRead = type == "struct"
             ? c => c.TryGetQuery("id", out Custom.ProductId id) ? id.Value : 0
