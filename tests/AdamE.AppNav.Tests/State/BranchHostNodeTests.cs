@@ -191,8 +191,6 @@ public sealed class BranchHostNodeTests
         Assert.IsNotType<ArgumentNullException>(exception);
         Assert.Equal("selectedBranchId", exception.ParamName);
         Assert.DoesNotContain(SecretId, exception.Message, StringComparison.Ordinal);
-        if (selectedBranchId.Trim().Length > 0)
-            Assert.DoesNotContain($"'{selectedBranchId}'", exception.Message, StringComparison.Ordinal);
     }
 
     [Theory]
@@ -208,6 +206,32 @@ public sealed class BranchHostNodeTests
 
         Assert.Equal("defaultBranchId", exception.ParamName);
         Assert.DoesNotContain(SecretId, exception.Message, StringComparison.Ordinal);
+    }
+
+    // No message of the constructor contains an id: not the host's, not a branch's, and not the selected or default
+    // id that names no branch. Each case breaks one rule with the secret id as every id it has.
+    [Fact]
+    public void NoMessageContainsAnId()
+    {
+        NavigationBranch secret = Branch(SecretId);
+        Func<BranchHostNode>[] broken =
+        [
+            () => new BranchHostNode(SecretId, [], SecretId, SecretId),
+            () => new BranchHostNode(SecretId, [secret, null!], SecretId, SecretId),
+            () => new BranchHostNode(SecretId, [secret, Branch(SecretId, "other")], SecretId, SecretId),
+            () => new BranchHostNode(SecretId, [Branch("home")], SecretId, "home"),
+            () => new BranchHostNode(SecretId, [Branch("home")], SecretId),
+            () => new BranchHostNode(SecretId, [Branch("home")], "home", SecretId),
+            () => new BranchHostNode(SecretId, [secret], null!, SecretId),
+            () => new BranchHostNode(SecretId, null!, SecretId, SecretId),
+        ];
+
+        foreach (Func<BranchHostNode> make in broken)
+        {
+            ArgumentException exception = Assert.ThrowsAny<ArgumentException>(make);
+
+            Assert.DoesNotContain(SecretId, exception.ToString(), StringComparison.Ordinal);
+        }
     }
 
     // The arguments are checked in order: the id, the branches, the selected branch, the default branch.
@@ -227,6 +251,10 @@ public sealed class BranchHostNodeTests
             "selectedBranchId",
             Assert.Throws<ArgumentException>(
                 () => new BranchHostNode("tabs", [Branch("home")], "none", "none")).ParamName);
+        Assert.Equal(
+            "selectedBranchId",
+            Assert.Throws<ArgumentNullException>(
+                () => new BranchHostNode("tabs", [Branch("home")], null!, "none")).ParamName);
         Assert.Equal(
             "defaultBranchId",
             Assert.Throws<ArgumentException>(
@@ -358,10 +386,12 @@ public sealed class BranchHostNodeTests
     // Unequal hosts may share a hash code, so this counts the distinct codes of ten hosts that differ in one thing
     // rather than requiring any two to differ.
     [Fact]
-    public void TheHashCodeDependsOnTheIdTheBranchesAndTheSelectedAndDefaultBranches()
+    public void TheHashCodeDependsOnTheIdEveryBranchAndTheSelectedAndDefaultBranches()
     {
         var byId = new HashSet<int>();
-        var byBranch = new HashSet<int>();
+        var byFirstBranch = new HashSet<int>();
+        var byMiddleBranch = new HashSet<int>();
+        var byLastBranch = new HashSet<int>();
         var bySelected = new HashSet<int>();
         var byDefault = new HashSet<int>();
         NavigationBranch[] ten = [.. Enumerable.Range(0, 10).Select(i => Branch("b" + i))];
@@ -369,13 +399,20 @@ public sealed class BranchHostNodeTests
         {
             string text = i.ToString(System.Globalization.CultureInfo.InvariantCulture);
             byId.Add(Host("tabs-" + text, "home", null, Branch("home")).GetHashCode());
-            byBranch.Add(Host("tabs", "home", null, Branch("home"), Branch("x", "entry-" + text)).GetHashCode());
+            byFirstBranch.Add(
+                Host("tabs", "b", null, Branch("a", "entry-" + text), Branch("b"), Branch("c")).GetHashCode());
+            byMiddleBranch.Add(
+                Host("tabs", "a", null, Branch("a"), Branch("b", "entry-" + text), Branch("c")).GetHashCode());
+            byLastBranch.Add(
+                Host("tabs", "a", null, Branch("a"), Branch("b"), Branch("c", "entry-" + text)).GetHashCode());
             bySelected.Add(Host("tabs", "b" + text, null, ten).GetHashCode());
             byDefault.Add(Host("tabs", "b0", "b" + text, ten).GetHashCode());
         }
 
         Assert.True(byId.Count > 1);
-        Assert.True(byBranch.Count > 1);
+        Assert.True(byFirstBranch.Count > 1);
+        Assert.True(byMiddleBranch.Count > 1);
+        Assert.True(byLastBranch.Count > 1);
         Assert.True(bySelected.Count > 1);
         Assert.True(byDefault.Count > 1);
     }

@@ -12,8 +12,9 @@ namespace AdamE.AppNav.State;
 /// </para>
 /// <para>
 /// A node is immutable, and two nodes are equal when they are of the same type and their content is equal, as each
-/// node type describes; <c>==</c> and <c>!=</c> agree with <see cref="Equals(NavigationNode)"/>, whatever the types
-/// of the variables that hold the nodes.
+/// node type describes; <c>==</c> and <c>!=</c> agree with <see cref="Equals(NavigationNode)"/> for variables of
+/// this type or of a node type. For variables of another type, such as <see cref="object"/> or an interface,
+/// <c>==</c> compares references, as it does for any class.
 /// </para>
 /// </remarks>
 public abstract class NavigationNode : IEquatable<NavigationNode>

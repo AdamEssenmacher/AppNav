@@ -305,6 +305,7 @@ public sealed class StackNodeTests
     {
         var byId = new HashSet<int>();
         var byFirstEntry = new HashSet<int>();
+        var byMiddleEntry = new HashSet<int>();
         var byLastEntry = new HashSet<int>();
         var byCount = new HashSet<int>();
         var entries = new List<RouteEntry>();
@@ -312,14 +313,16 @@ public sealed class StackNodeTests
         {
             string text = i.ToString(System.Globalization.CultureInfo.InvariantCulture);
             entries.Add(Entry("more-" + text));
-            byId.Add(new StackNode("main-" + text, [Entry("a"), Entry("b")]).GetHashCode());
-            byFirstEntry.Add(new StackNode("main", [Entry("a-" + text), Entry("b")]).GetHashCode());
-            byLastEntry.Add(new StackNode("main", [Entry("a"), Entry("b-" + text)]).GetHashCode());
+            byId.Add(new StackNode("main-" + text, [Entry("a"), Entry("b"), Entry("c")]).GetHashCode());
+            byFirstEntry.Add(new StackNode("main", [Entry("a-" + text), Entry("b"), Entry("c")]).GetHashCode());
+            byMiddleEntry.Add(new StackNode("main", [Entry("a"), Entry("b-" + text), Entry("c")]).GetHashCode());
+            byLastEntry.Add(new StackNode("main", [Entry("a"), Entry("b"), Entry("c-" + text)]).GetHashCode());
             byCount.Add(new StackNode("main", entries).GetHashCode());
         }
 
         Assert.True(byId.Count > 1);
         Assert.True(byFirstEntry.Count > 1);
+        Assert.True(byMiddleEntry.Count > 1);
         Assert.True(byLastEntry.Count > 1);
         Assert.True(byCount.Count > 1);
     }
@@ -372,6 +375,19 @@ public sealed class StackNodeTests
         Assert.False(none == left);
         Assert.True(none == null);
         Assert.True(left != none);
+    }
+
+    // The operators are those of the node types, so they are not used for variables of another type: there == compares
+    // references, as for any class, and Equals still compares content.
+    [Fact]
+    public void NodesHeldAsObjectsCompareByContentOnlyThroughEquals()
+    {
+        object left = new StackNode("main", [Entry("a")]);
+        object right = new StackNode("main", [Entry("a")]);
+
+        Assert.True(left.Equals(right));
+        Assert.True(Equals(left, right));
+        Assert.False(ReferenceEquals(left, right));
     }
 
     [Fact]
