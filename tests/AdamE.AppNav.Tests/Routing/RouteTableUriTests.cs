@@ -31,6 +31,29 @@ public sealed class RouteTableUriTests
         Assert.Equal(path, ReadPath(new Uri(uri)));
     }
 
+    // System.Uri turns a backslash written in the path of a URI with an authority into a slash, and then removes dot
+    // segments, so such a backslash never reaches a template. Written as %5C, or in a URI without an authority, it is
+    // kept, and a template takes it as ordinary text.
+    [Theory]
+    [InlineData(@"https://example.com/files/a\b", "/files/a/b")]
+    [InlineData(@"https://example.com/files/..\..\secret", "/secret")]
+    [InlineData(@"myapp:///files/..\..\secret", "/secret")]
+    [InlineData(@"myapp://host/files/a\b", "/files/a/b")]
+    [InlineData("https://example.com/files/..%5C..%5Csecret", "/files/..%5C..%5Csecret")]
+    [InlineData("myapp:///files/a%5Cb", "/files/a%5Cb")]
+    [InlineData(@"myapp:/files/a\b", "/files/a%5Cb")]
+    [InlineData(@"myapp:/files/..\..\secret", "/files/..%5C..%5Csecret")]
+    public void AWrittenBackslashBecomesASlashOnlyInAUriWithAnAuthority(string uri, string path)
+    {
+        Assert.Equal(path, ReadPath(new Uri(uri)));
+    }
+
+    [Fact]
+    public void ARelativeUriKeepsAWrittenBackslash()
+    {
+        Assert.Equal(@"/files/..\..\secret", ReadPath(new Uri(@"/files/..\..\secret", UriKind.Relative)));
+    }
+
     [Theory]
     [InlineData("myapp://settings/profile", "settings", "/profile")]
     [InlineData("myapp://open?tab=1", "open", "/")]
