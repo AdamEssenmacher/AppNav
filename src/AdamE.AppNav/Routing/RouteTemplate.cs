@@ -376,11 +376,9 @@ public sealed class RouteTemplate
         for (var i = 0; i < _requiredCount; i++)
         {
             ConstraintOverlap overlap = CommonSegment(other, i, disjoint, out _);
-            if (overlap == ConstraintOverlap.Disjoint)
-            {
-                position = -1;
-                return ConstraintOverlap.Disjoint;
-            }
+            Debug.Assert(
+                overlap != ConstraintOverlap.Disjoint,
+                "A position that keeps the templates apart is found before any function is asked.");
 
             if (overlap == ConstraintOverlap.MayOverlap && position < 0)
                 position = i;

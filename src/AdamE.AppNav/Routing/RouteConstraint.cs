@@ -262,8 +262,8 @@ internal sealed class RouteConstraint
     // stopping at the first both accept, and an exception it throws propagates. So that the exception does not depend
     // on the order of the pair either, both constraints are asked about each sample, whatever the other answered, and
     // always in the same order: a built-in constraint, which never throws, before an added one, and two added ones by
-    // name, which is unique on a builder. A constraint compared with itself is asked once about each sample. This is
-    // a promise about one pair: which pairs of a table are compared at all, and so whether this is called for one,
+    // name, which is unique on a builder. A constraint compared with itself is asked once about each sample in one
+    // call. This is a promise about one pair and one call: which pairs of a table are compared, and how many times,
     // is the caller's to decide.
     public static ConstraintOverlap FindCommonValue(RouteConstraint x, RouteConstraint y, out string? value)
     {
