@@ -48,7 +48,12 @@ Ordinal comparison is fast, unambiguous and the same on every platform and in ev
 
 A dot segment, a segment whose decoded text is exactly `.` or `..`, is never part of a route, because a URI parser may remove it when it resolves a path. `System.Uri` removes it, written or percent-encoded, from a URI with an authority, such as `https://host/a/../b` or `app://host/a/../b`, and keeps it, decoding `%2E`, in one without, such as `app:/a/../b`, as relative URIs and plain strings do. So the rule is enforced here rather than left to the parser: a template cannot have one as a literal, a path that has one in any position does not match, and `Format` never writes one, so a URI parser removes none of the segments of a formatted path as dot segments. Other text that contains dots, such as `...`, `a..b` or `.well-known`, is ordinary.
 
-This is not path-traversal protection for a parameter that is not a catch-all, because an encoded slash stays inside its segment: `/files/{name}` matches `/files/..%2F..%2Fsecret` with `name` set to `../../secret`, so code that uses a value as a file path must validate it.
+This is not path-traversal protection, for any kind of parameter, a catch-all included. The rule exists only so that a URI parser removes no segment of a route; it does not make a captured value safe to use as a file path:
+
+- In a parameter that is not a catch-all, an encoded slash stays inside its segment: `/files/{name}` matches `/files/..%2F..%2Fsecret` with `name` set to `../../secret`.
+- A backslash, written as it is or as `%5C`, is not a separator anywhere in a route, so `..\..\secret` is ordinary text to every parameter: `/files/{*path}` matches `/files/..%5C..%5Csecret` with `path` set to `..\..\secret`, and `Format` writes that value back. On Windows, `\` separates directories.
+
+Code that uses a value as a file path must validate it. For example, resolve it against the directory it must stay in with `Path.GetFullPath(value, root)` and check that the result is still under that directory.
 
 ## Path parameters
 
@@ -247,7 +252,7 @@ Console.WriteLine(docs.Format(values));                                      // 
 - A path matches when it has at least the segments before the catch-all parameter, and those segments match as they would without it. `/{*rest}` matches every path, including `/`.
 - The captured value is the remaining segments, each decoded, joined with a single `/`. Leading, trailing and repeated slashes are not reproduced, so `/docs/v2/a//b/` captures `a/b`. A `%2F` in a remaining segment behaves exactly like `/`, including that it does not create an empty part: `/docs/v2/a%2Fb` and `/docs/v2/a/b` both capture `a/b`, `/docs/v2/a%2F` captures `a`, and `/docs/v2/%2F` captures nothing.
 - When nothing is left of the path, the catch-all parameter has no entry in the dictionary, not an empty value. The path still matches.
-- A path does not match when any remaining segment is a [dot segment](#dot-segments), or has one as a part that a `%2F` divides off, as in `/docs/v2/a%2F..%2Fb`.
+- A path does not match when any remaining segment is a [dot segment](#dot-segments), or has one as a part that a `%2F` divides off, as in `/docs/v2/a%2F..%2Fb`. Only `/` and `%2F` divide a segment into parts: a backslash does not, so this is [not path-traversal protection](#dot-segments).
 
 ## Formatting a path
 

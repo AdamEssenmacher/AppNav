@@ -357,6 +357,27 @@ public sealed class RouteTemplateDotSegmentTests
         }
     }
 
+    // A backslash is not a separator anywhere in a route, so dots between backslashes are ordinary text to every
+    // parameter, a catch-all included, and the value is read back as written. The dot segment rule keeps a URI parser
+    // from removing segments; it is not path-traversal protection, which the guide says, naming this case.
+    [Theory]
+    [InlineData("/files/{name}", "name", @"/files/..\..\secret")]
+    [InlineData("/files/{name}", "name", "/files/..%5C..%5Csecret")]
+    [InlineData("/files/{name}", "name", "/files/..%5c..%5csecret")]
+    [InlineData("/files/{*path}", "path", @"/files/..\..\secret")]
+    [InlineData("/files/{*path}", "path", "/files/..%5C..%5Csecret")]
+    [InlineData("/files/{*path}", "path", "/files/..%5c..%5csecret")]
+    public void ABackslashDoesNotDivideASegmentIntoDotSegments(string text, string name, string path)
+    {
+        RouteTemplate template = RouteTemplate.Parse(text);
+
+        IReadOnlyDictionary<string, string>? values = template.Match(path);
+
+        Assert.NotNull(values);
+        Assert.Equal(@"..\..\secret", values[name]);
+        Assert.Equal("/files/..%5C..%5Csecret", template.Format(values));
+    }
+
     // Asserts that System.Uri, given a formatted path under an authority, removes none of its segments as dot
     // segments. Shared with the generated round trips in the other test classes. Segments are compared decoded,
     // because System.Uri decodes some characters, such as '%7E'. Trailing spaces in the last segment are always
