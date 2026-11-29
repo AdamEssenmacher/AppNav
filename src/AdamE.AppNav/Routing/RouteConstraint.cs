@@ -259,12 +259,18 @@ internal sealed class RouteConstraint
     // pair disjoint, and it is kept by the builder, not here, because a built-in constraint is shared by every
     // builder. The same pair gives the same answer and value in either order, so that a message naming it does not
     // depend on which template was mapped first. The samples are passed to an added constraint's function, stopping at
-    // the first both accept, and an exception it throws propagates.
+    // the first both accept, and an exception it throws propagates. So that the exception does not depend on that
+    // order either, both constraints are asked about each sample, whatever the other answered, and always in the same
+    // order: a built-in constraint, which never throws, before an added one, and two added ones by name, which is
+    // unique on a builder.
     public static ConstraintOverlap FindCommonValue(RouteConstraint x, RouteConstraint y, out string? value)
     {
+        (RouteConstraint first, RouteConstraint second) = IsAskedBefore(x, y) ? (x, y) : (y, x);
         foreach (string sample in SampleValues)
         {
-            if (x.IsSatisfiedBy(sample) && y.IsSatisfiedBy(sample))
+            bool firstAccepts = first.IsSatisfiedBy(sample);
+            bool secondAccepts = second.IsSatisfiedBy(sample);
+            if (firstAccepts && secondAccepts)
             {
                 value = sample;
                 return ConstraintOverlap.CommonValue;
@@ -273,6 +279,14 @@ internal sealed class RouteConstraint
 
         value = null;
         return x.IsBuiltIn && y.IsBuiltIn ? ConstraintOverlap.Disjoint : ConstraintOverlap.MayOverlap;
+    }
+
+    private static bool IsAskedBefore(RouteConstraint x, RouteConstraint y)
+    {
+        if (x.IsBuiltIn != y.IsBuiltIn)
+            return x.IsBuiltIn;
+
+        return string.CompareOrdinal(x.Name, y.Name) <= 0;
     }
 
     private static string ListNames()

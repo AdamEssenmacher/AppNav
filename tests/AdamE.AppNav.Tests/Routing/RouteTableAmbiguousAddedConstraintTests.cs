@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.RegularExpressions;
 using AdamE.AppNav.Routing;
 using Xunit;
@@ -251,6 +252,57 @@ public sealed class RouteTableAmbiguousAddedConstraintTests
         Assert.Subset(
             new HashSet<string>(["0", "a", "true", "00000000-0000-0000-0000-000000000000"], StringComparer.Ordinal),
             received);
+    }
+
+    // A function that throws for text it does not expect, as a careless one that parses a number does. Which sample it
+    // is asked about, and so what Build throws, does not depend on which template was mapped first: the function is
+    // asked about the sample 'a' even when the constraint mapped earlier has already refused it.
+    [Theory]
+    [InlineData("/n/{x:odd}", "/n/{y:int}")]
+    [InlineData("/n/{y:int}", "/n/{x:odd}")]
+    public void AFunctionThatThrowsFailsBuildTheSameWayInEitherOrder(string earlier, string later)
+    {
+        RouteTableBuilder builder = new RouteTableBuilder()
+            .AddConstraint("odd", value => long.Parse(value, CultureInfo.InvariantCulture) % 2 != 0)
+            .Map(earlier, _ => new SettingsRoute())
+            .Map(later, _ => new ProductRoute("p"));
+
+        Assert.Throws<FormatException>(builder.Build);
+    }
+
+    // Each of two added constraints is asked about the same samples, in the same order, whichever was mapped first
+    // and whatever the other answered, up to the first sample both accept.
+    [Theory]
+    [InlineData("0", "a", new[] { "first:0", "second:0", "first:a", "second:a", "first:true", "second:true" })]
+    [InlineData("a", "a", new[] { "first:0", "second:0", "first:a", "second:a" })]
+    public void TwoAddedConstraintsAreAskedInTheSameOrderWhicheverWasMappedFirst(
+        string firstAccepts,
+        string secondAccepts,
+        string[] expected)
+    {
+        foreach ((string earlier, string later) in new[]
+        {
+            ("/n/{x:first}", "/n/{y:second}"),
+            ("/n/{y:second}", "/n/{x:first}"),
+        })
+        {
+            var asked = new List<string>();
+            RouteTableBuilder builder = new RouteTableBuilder()
+                .AddConstraint("first", value => Record(asked, "first", value) == firstAccepts)
+                .AddConstraint("second", value => Record(asked, "second", value) == secondAccepts)
+                .Map(earlier, _ => new SettingsRoute())
+                .Map(later, _ => new ProductRoute("p"));
+
+            Assert.Throws<InvalidOperationException>(builder.Build);
+
+            Assert.Equal(expected, asked.Take(expected.Length));
+        }
+    }
+
+    private static string Record(List<string> asked, string name, string value)
+    {
+        asked.Add($"{name}:{value}");
+        return value;
     }
 
     private static bool IsSlug(string value)
