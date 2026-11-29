@@ -22,8 +22,8 @@ A checked box means the work is merged to `main`.
 
 The core is the `AdamE.AppNav` package. Its milestones are the layers in the [architecture](architecture.md#layers), in the same order.
 
-- [ ] **1. Routing.** Route templates, with literal, required, optional and catch-all parameters; constraints and value codecs; the route table, with match precedence that does not depend on registration order and conflicts reported when the table is built; matching URIs, including their query strings, and formatting routes back to URIs; route metadata.
-- [ ] **2. Navigation state.** `NavigationState` and its nodes: windows, stacks, branch hosts and modals, with their route entries; structural identity, and validation when a state is built.
+- [x] **1. Routing.** Route templates, with literal, required, optional and catch-all parameters; constraints and value codecs; the route table, with match precedence that does not depend on registration order and conflicts reported when the table is built; matching URIs, including their query strings, and formatting routes back to URIs; route metadata.
+- [ ] **2. Navigation state.** `NavigationState` and its nodes: windows, stacks, branch hosts, split layouts and modals, with their route entries; structural identity, and validation when a state is built.
 - [ ] **3. Requests, provenance and deferral.** `RouterNavigationRequest`, with its window, metadata and timestamp; request sources, dispositions and provenance; the deferred-request store contract and an in-memory store.
 - [ ] **4. Planner contracts and policies.** `NavigationPlan`; the planner contract (`IAppNavigationPlanner`), request transformers and policies, and the access gate.
 - [ ] **5. Navigation models.** The stack and branch-host models, route recipes, and the standard planner, which applies them with each disposition, including contextual fallback.
@@ -51,5 +51,6 @@ These are under consideration, with no commitment and no place in the order. Eac
 - A .NET MAUI presenter
 - UIKit and Android view presenters for apps that use neither SwiftUI nor Compose
 - A source generator for route registration: convention routes, which map a route type from its template with no hand-written functions, and route modules for composing tables, would arrive with it
-- Layouts that show more than one destination side by side
+- A navigation model for split layouts: the stack and branch-host models of milestone 5 do not produce one, so until this is scheduled an app reaches a split layout through a planner it writes itself
+- Layouts that show three or more destinations side by side, such as a sidebar, a list and a detail: a split layout shows two
 - Sample applications
