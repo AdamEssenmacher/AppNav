@@ -310,6 +310,74 @@ public sealed class RouteTableFormatUriTests
         { "custom scheme", "myapp://\u00E9", new SpacedRoute(Secret + " ", null, null) },
     };
 
+    // The trailing space can be the template's own: a literal written last that ends with one, written '%20'. No value
+    // can then be changed to fix the link, so the message names the literal and says to change the template, and does
+    // not blame a value. The literal is written last when it is the last segment, or when every parameter after it is
+    // left out.
+    [Theory]
+    [InlineData("/\u00E9/x%20", "https://example.com", "x%20")]
+    [InlineData("/x%20", "https://\u00E9.example", "x%20")]
+    [InlineData("/a/x%20%20", "https://\u00E9.example", "x%20%20")]
+    [InlineData("/x%20/{id?}", "https://\u00E9.example", "x%20")]
+    [InlineData("/x%20/{*rest}", "https://\u00E9.example", "x%20")]
+    public void ALiteralThatWouldLoseATrailingSpaceIsNamed(string template, string baseUri, string literal)
+    {
+        RouteTable table = new RouteTableBuilder()
+            .Map(template, _ => new FileRoute(null), f =>
+            {
+                if (template.Contains("{id?}", StringComparison.Ordinal))
+                    f.Path("id", r => r.Path);
+                else if (template.Contains("{*rest}", StringComparison.Ordinal))
+                    f.Path("rest", r => r.Path);
+            })
+            .Build();
+        var route = new FileRoute(null);
+        Assert.NotNull(table.Match(new Uri(table.Format(route), UriKind.Relative)).Route);
+
+        ArgumentException exception = Assert.Throws<ArgumentException>(() => table.FormatUri(route, new Uri(baseUri)));
+
+        Assert.Equal("route", exception.ParamName);
+        Assert.Null(exception.InnerException);
+        Assert.Contains(
+            $"the literal '{literal}', which is written last, ends with a space",
+            exception.Message,
+            StringComparison.Ordinal);
+        Assert.Contains("Change the template", exception.Message, StringComparison.Ordinal);
+        Assert.Contains($"'{template}'", exception.Message, StringComparison.Ordinal);
+        Assert.Contains($"'{nameof(FileRoute)}'", exception.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain(TrailingSpace, exception.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("example", exception.Message, StringComparison.Ordinal);
+    }
+
+    // A value written after such a literal, in the path or in the query, is what ends the link, so a value that ends
+    // with a space is still reported as a value, and one that does not lets the link be written.
+    [Theory]
+    [InlineData("a ", null, true)]
+    [InlineData(null, "b ", true)]
+    [InlineData("a", null, false)]
+    [InlineData(null, "b", false)]
+    public void AValueWrittenAfterALiteralThatEndsWithASpaceIsReportedAsAValue(string? id, string? q, bool refused)
+    {
+        RouteTable table = new RouteTableBuilder()
+            .Map("/x%20/{id?}", _ => new SpacedRoute(null!, null, null), f => f
+                .Path("id", r => r.Name)
+                .Query("q", r => r.Q))
+            .Build();
+        var route = new SpacedRoute(id!, q, null);
+        var baseUri = new Uri("https://\u00E9.example");
+
+        if (!refused)
+        {
+            Assert.EndsWith(table.Format(route), table.FormatUri(route, baseUri).AbsoluteUri, StringComparison.Ordinal);
+            return;
+        }
+
+        ArgumentException exception = Assert.Throws<ArgumentException>(() => table.FormatUri(route, baseUri));
+
+        Assert.Contains(TrailingSpace, exception.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("the literal", exception.Message, StringComparison.Ordinal);
+    }
+
     // The neighbours of the refused links keep every space, and are written.
     [Theory]
     [MemberData(nameof(KeptSpaceCases))]
