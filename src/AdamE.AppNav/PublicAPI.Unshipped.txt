@@ -131,3 +131,24 @@ static AdamE.AppNav.State.NavigationNode.operator !=(AdamE.AppNav.State.Navigati
 static AdamE.AppNav.State.NavigationNode.operator ==(AdamE.AppNav.State.NavigationNode? left, AdamE.AppNav.State.NavigationNode? right) -> bool
 static AdamE.AppNav.State.StackNode.operator !=(AdamE.AppNav.State.StackNode? left, AdamE.AppNav.State.StackNode? right) -> bool
 static AdamE.AppNav.State.StackNode.operator ==(AdamE.AppNav.State.StackNode? left, AdamE.AppNav.State.StackNode? right) -> bool
+AdamE.AppNav.State.BranchHostNode
+AdamE.AppNav.State.BranchHostNode.BranchHostNode(string! id, System.Collections.Generic.IEnumerable<AdamE.AppNav.State.NavigationBranch!>! branches, string! selectedBranchId) -> void
+AdamE.AppNav.State.BranchHostNode.BranchHostNode(string! id, System.Collections.Generic.IEnumerable<AdamE.AppNav.State.NavigationBranch!>! branches, string! selectedBranchId, string? defaultBranchId) -> void
+AdamE.AppNav.State.BranchHostNode.Branches.get -> System.Collections.Generic.IReadOnlyList<AdamE.AppNav.State.NavigationBranch!>!
+AdamE.AppNav.State.BranchHostNode.DefaultBranchId.get -> string?
+AdamE.AppNav.State.BranchHostNode.Equals(AdamE.AppNav.State.BranchHostNode? other) -> bool
+AdamE.AppNav.State.BranchHostNode.SelectedBranch.get -> AdamE.AppNav.State.NavigationBranch!
+AdamE.AppNav.State.BranchHostNode.SelectedBranchId.get -> string!
+AdamE.AppNav.State.NavigationBranch
+AdamE.AppNav.State.NavigationBranch.Content.get -> AdamE.AppNav.State.NavigationNode!
+AdamE.AppNav.State.NavigationBranch.Equals(AdamE.AppNav.State.NavigationBranch? other) -> bool
+AdamE.AppNav.State.NavigationBranch.Id.get -> string!
+AdamE.AppNav.State.NavigationBranch.NavigationBranch(string! id, AdamE.AppNav.State.NavigationNode! content) -> void
+override AdamE.AppNav.State.BranchHostNode.Equals(object? obj) -> bool
+override AdamE.AppNav.State.BranchHostNode.GetHashCode() -> int
+override AdamE.AppNav.State.NavigationBranch.Equals(object? obj) -> bool
+override AdamE.AppNav.State.NavigationBranch.GetHashCode() -> int
+static AdamE.AppNav.State.BranchHostNode.operator !=(AdamE.AppNav.State.BranchHostNode? left, AdamE.AppNav.State.BranchHostNode? right) -> bool
+static AdamE.AppNav.State.BranchHostNode.operator ==(AdamE.AppNav.State.BranchHostNode? left, AdamE.AppNav.State.BranchHostNode? right) -> bool
+static AdamE.AppNav.State.NavigationBranch.operator !=(AdamE.AppNav.State.NavigationBranch? left, AdamE.AppNav.State.NavigationBranch? right) -> bool
+static AdamE.AppNav.State.NavigationBranch.operator ==(AdamE.AppNav.State.NavigationBranch? left, AdamE.AppNav.State.NavigationBranch? right) -> bool
