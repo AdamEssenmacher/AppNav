@@ -97,6 +97,7 @@ Presenter packages sit on top. Each implements `INavigationPresenter` for one UI
 A presenter **must**:
 
 - map route entries to its own native artifacts;
+- supply what a branch host shows for each of its branches, such as the label and icon of a tab, found from the id of the host and the id of the branch: the state holds no titles, icons or badges, because they can change while the app stays where it is;
 - return from `ApplyAsync` only once the target state is fully shown, and throw or observe cancellation otherwise, finishing its rollback before it throws;
 - report the user's own changes to the navigation surface as reconciliations naming the state they started from;
 - handle native events and the thread affinity of its native artifacts.
