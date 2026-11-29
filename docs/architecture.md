@@ -8,7 +8,7 @@ AppNav treats navigation as durable logical state, not as a sequence of page ope
 
 A **route** is a typed value that names a destination in application terms, such as `InventoryItemRoute(itemId)`. It is not a page, a view model or a command. Routes derive from `AppRoute`, and a **route table** maps each route type to a URI template, for matching and formatting.
 
-**Navigation state** (`NavigationState`) is an immutable tree of windows, stacks, branch hosts (such as tabs), split layouts (two destinations side by side) and modals whose leaves are **route entries**: one occurrence of a route, with a stable ID. It holds no pages, controls or view models.
+**Navigation state** (`NavigationState`) is an immutable tree of windows, stacks, branch hosts (such as tabs), split layouts (two destinations side by side) and modals whose leaves are **route entries**: one occurrence of a route, with a stable ID that is used once in the whole state. When a state has windows, exactly one of them is the active window. It holds no pages, controls or view models. The [navigation state guide](navigation-state.md) describes each part and its rules.
 
 The **router** (`IRouterNavigator`) owns the current navigation state. Every change to it, whether from a request, a Back or the user acting on native UI, goes through the router, which commits a new state only after the presenter has shown it.
 

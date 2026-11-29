@@ -179,6 +179,13 @@ public sealed class BranchHostNode : NavigationNode, IEquatable<BranchHostNode>
     // A host holds a split when the content of any of its branches is one or holds one.
     internal override bool ContainsSplit { get; }
 
+    // Every branch counts, selected or not, since each keeps its content.
+    internal override void AddEntryIds(List<string> ids)
+    {
+        foreach (NavigationBranch branch in _branches)
+            branch.Content.AddEntryIds(ids);
+    }
+
     /// <summary>
     /// Gets the id of the selected branch, the one the host shows.
     /// </summary>

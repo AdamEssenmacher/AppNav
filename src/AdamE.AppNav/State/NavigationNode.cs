@@ -38,6 +38,10 @@ public abstract class NavigationNode : IEquatable<NavigationNode>
     // node without walking its tree.
     internal abstract bool ContainsSplit { get; }
 
+    // Adds the id of every route entry this node holds, at any depth, to a list, in no promised order, so that the
+    // navigation state can check that no id is used twice.
+    internal abstract void AddEntryIds(List<string> ids);
+
     /// <summary>
     /// Determines whether this node equals another: whether they are of the same type and their content is equal, as
     /// the node type describes.
