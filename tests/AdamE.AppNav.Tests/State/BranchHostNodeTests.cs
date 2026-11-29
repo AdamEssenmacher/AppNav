@@ -1,3 +1,5 @@
+using System.Collections;
+using System.Collections.Immutable;
 using AdamE.AppNav.State;
 using AdamE.AppNav.Tests.Routing;
 using Xunit;
@@ -16,7 +18,7 @@ public sealed class BranchHostNodeTests
         "",
         " ",
         "\t",
-        " \t\n\r  ",
+        " \t\n\r\u00A0\u2003",
     };
 
     [Fact]
@@ -246,6 +248,35 @@ public sealed class BranchHostNodeTests
         Assert.Same(home, host.SelectedBranch);
     }
 
+    // A collection that keeps whatever array it is asked to copy itself into, as a hostile or careless one could. The
+    // host never hands it one, so it has nothing of the host's to change.
+    [Fact]
+    public void ACollectionThatKeepsTheArrayItCopiesToCannotChangeTheHost()
+    {
+        NavigationBranch home = Branch("home");
+        NavigationBranch search = Branch("search");
+        var source = new KeepingCollection([home, search]);
+
+        BranchHostNode host = new("tabs", source, "search");
+        foreach (NavigationBranch?[] kept in source.Kept)
+            Array.Clear(kept);
+
+        Assert.Same(home, host.Branches[0]);
+        Assert.Same(search, host.Branches[1]);
+        Assert.Same(search, host.SelectedBranch);
+    }
+
+    // A default ImmutableArray is not null and not empty: enumerating it throws, and that exception is not replaced.
+    [Fact]
+    public void ADefaultImmutableArrayThrowsItsOwnException()
+    {
+        ImmutableArray<NavigationBranch> branches = default;
+
+        Assert.Throws<InvalidOperationException>(() => new BranchHostNode("tabs", branches, "home"));
+        Assert.Throws<ArgumentException>(
+            () => new BranchHostNode("tabs", ImmutableArray<NavigationBranch>.Empty, "home"));
+    }
+
     [Fact]
     public void TheBranchesAreEnumeratedOnce()
     {
@@ -322,7 +353,31 @@ public sealed class BranchHostNodeTests
         Assert.False(other.Equals(host), difference);
         Assert.False(host == other, difference);
         Assert.True(host != other, difference);
-        Assert.NotEqual(host.GetHashCode(), other.GetHashCode());
+    }
+
+    // Unequal hosts may share a hash code, so this counts the distinct codes of ten hosts that differ in one thing
+    // rather than requiring any two to differ.
+    [Fact]
+    public void TheHashCodeDependsOnTheIdTheBranchesAndTheSelectedAndDefaultBranches()
+    {
+        var byId = new HashSet<int>();
+        var byBranch = new HashSet<int>();
+        var bySelected = new HashSet<int>();
+        var byDefault = new HashSet<int>();
+        NavigationBranch[] ten = [.. Enumerable.Range(0, 10).Select(i => Branch("b" + i))];
+        for (var i = 0; i < 10; i++)
+        {
+            string text = i.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            byId.Add(Host("tabs-" + text, "home", null, Branch("home")).GetHashCode());
+            byBranch.Add(Host("tabs", "home", null, Branch("home"), Branch("x", "entry-" + text)).GetHashCode());
+            bySelected.Add(Host("tabs", "b" + text, null, ten).GetHashCode());
+            byDefault.Add(Host("tabs", "b0", "b" + text, ten).GetHashCode());
+        }
+
+        Assert.True(byId.Count > 1);
+        Assert.True(byBranch.Count > 1);
+        Assert.True(bySelected.Count > 1);
+        Assert.True(byDefault.Count > 1);
     }
 
     [Fact]
@@ -369,6 +424,52 @@ public sealed class BranchHostNodeTests
         BranchHostNode host = new(SecretId, [Branch(SecretId)], SecretId, SecretId);
 
         Assert.Equal("AdamE.AppNav.State.BranchHostNode", host.ToString());
+    }
+
+    // Hands out its items like any collection, and keeps every array that CopyTo is given.
+    private sealed class KeepingCollection(NavigationBranch[] items) : ICollection<NavigationBranch>
+    {
+        public List<NavigationBranch?[]> Kept { get; } = [];
+
+        public int Count => items.Length;
+
+        public bool IsReadOnly => true;
+
+        public void CopyTo(NavigationBranch[] array, int arrayIndex)
+        {
+            Kept.Add(array);
+            items.CopyTo(array, arrayIndex);
+        }
+
+        public IEnumerator<NavigationBranch> GetEnumerator()
+        {
+            return ((IEnumerable<NavigationBranch>)items).GetEnumerator();
+        }
+
+        IEnumerator IEnumerable.GetEnumerator()
+        {
+            return GetEnumerator();
+        }
+
+        public bool Contains(NavigationBranch item)
+        {
+            return Array.IndexOf(items, item) >= 0;
+        }
+
+        public void Add(NavigationBranch item)
+        {
+            throw new NotSupportedException();
+        }
+
+        public void Clear()
+        {
+            throw new NotSupportedException();
+        }
+
+        public bool Remove(NavigationBranch item)
+        {
+            throw new NotSupportedException();
+        }
     }
 
     private static NavigationBranch Branch(string id, string entryId = "root")

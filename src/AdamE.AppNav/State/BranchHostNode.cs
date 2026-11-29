@@ -42,7 +42,9 @@ public sealed class BranchHostNode : NavigationNode, IEquatable<BranchHostNode>
     /// </param>
     /// <param name="branches">
     /// The branches, in the order the host has them. At least one, none <see langword="null"/>, and no two with the
-    /// same id. They are enumerated once and copied.
+    /// same id. They are enumerated once, one at a time, and copied, so the collection never receives anything of the
+    /// host's that it could change. A default <c>ImmutableArray&lt;NavigationBranch&gt;</c> is not an empty
+    /// collection: enumerating it throws its own exception, which propagates unchanged.
     /// </param>
     /// <param name="selectedBranchId">The id of the branch that is selected, which must be one of the branches.</param>
     /// <exception cref="ArgumentNullException">
@@ -53,6 +55,9 @@ public sealed class BranchHostNode : NavigationNode, IEquatable<BranchHostNode>
     /// <paramref name="id"/> is empty or only white space; or <paramref name="branches"/> has no branches, has a
     /// branch that is <see langword="null"/>, or has two branches with the same id; or
     /// <paramref name="selectedBranchId"/> is not the id of one of the branches.
+    /// </exception>
+    /// <exception cref="Exception">
+    /// Any exception that <paramref name="branches"/> throws while it is enumerated, unchanged.
     /// </exception>
     public BranchHostNode(string id, IEnumerable<NavigationBranch> branches, string selectedBranchId)
         : this(id, branches, selectedBranchId, null)
@@ -68,7 +73,9 @@ public sealed class BranchHostNode : NavigationNode, IEquatable<BranchHostNode>
     /// </param>
     /// <param name="branches">
     /// The branches, in the order the host has them. At least one, none <see langword="null"/>, and no two with the
-    /// same id. They are enumerated once and copied.
+    /// same id. They are enumerated once, one at a time, and copied, so the collection never receives anything of the
+    /// host's that it could change. A default <c>ImmutableArray&lt;NavigationBranch&gt;</c> is not an empty
+    /// collection: enumerating it throws its own exception, which propagates unchanged.
     /// </param>
     /// <param name="selectedBranchId">The id of the branch that is selected, which must be one of the branches.</param>
     /// <param name="defaultBranchId">
@@ -87,6 +94,10 @@ public sealed class BranchHostNode : NavigationNode, IEquatable<BranchHostNode>
     /// exception's <see cref="ArgumentException.ParamName"/> names the first that is wrong. The message gives the
     /// position of a branch, counted from zero, but no id.
     /// </exception>
+    /// <exception cref="Exception">
+    /// Any exception that <paramref name="branches"/> throws while it is enumerated, unchanged, such as the
+    /// <see cref="InvalidOperationException"/> of a default <c>ImmutableArray&lt;NavigationBranch&gt;</c>.
+    /// </exception>
     public BranchHostNode(
         string id,
         IEnumerable<NavigationBranch> branches,
@@ -96,7 +107,13 @@ public sealed class BranchHostNode : NavigationNode, IEquatable<BranchHostNode>
     {
         ArgumentNullException.ThrowIfNull(branches);
 
-        NavigationBranch[] copy = [.. branches];
+        // Enumerated one branch at a time into a list of the host's own. A collection expression or ToArray may hand
+        // the new array to the source's CopyTo, and a source that kept it could change the host afterwards.
+        var list = new List<NavigationBranch>();
+        foreach (NavigationBranch branch in branches)
+            list.Add(branch);
+
+        NavigationBranch[] copy = list.ToArray();
         if (copy.Length == 0)
         {
             throw new ArgumentException(
@@ -110,17 +127,17 @@ public sealed class BranchHostNode : NavigationNode, IEquatable<BranchHostNode>
         var positions = new Dictionary<string, int>(copy.Length, StringComparer.Ordinal);
         for (var i = 0; i < copy.Length; i++)
         {
-            if (copy[i] is not { } branch)
+            if (copy[i] is not { } current)
             {
                 throw new ArgumentException(
                     $"The branch at position {i} of a branch host is null. Every branch of a host must be a branch.",
                     nameof(branches));
             }
 
-            if (!positions.TryAdd(branch.Id, i))
+            if (!positions.TryAdd(current.Id, i))
             {
                 throw new ArgumentException(
-                    $"The branches at positions {positions[branch.Id]} and {i} of a branch host have the same id. " +
+                    $"The branches at positions {positions[current.Id]} and {i} of a branch host have the same id. " +
                     "The ids of the branches of a host must be distinct, compared ordinally and case-sensitively, " +
                     "so that an id names one branch.",
                     nameof(branches));

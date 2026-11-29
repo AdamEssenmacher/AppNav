@@ -13,7 +13,7 @@ public sealed class NavigationBranchTests
         "",
         " ",
         "\t",
-        " \t\n\r  ",
+        " \t\n\r\u00A0\u2003",
     };
 
     [Fact]
@@ -121,7 +121,24 @@ public sealed class NavigationBranchTests
         Assert.False(other.Equals(branch), difference);
         Assert.False(branch == other, difference);
         Assert.True(branch != other, difference);
-        Assert.NotEqual(branch.GetHashCode(), other.GetHashCode());
+    }
+
+    // Unequal branches may share a hash code, so this counts the distinct codes of ten branches that differ in one
+    // thing rather than requiring any two to differ.
+    [Fact]
+    public void TheHashCodeDependsOnTheIdAndTheContent()
+    {
+        var byId = new HashSet<int>();
+        var byContent = new HashSet<int>();
+        for (var i = 0; i < 10; i++)
+        {
+            string text = i.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            byId.Add(new NavigationBranch("home-" + text, Stack("s", "a")).GetHashCode());
+            byContent.Add(new NavigationBranch("home", Stack("s", "a-" + text)).GetHashCode());
+        }
+
+        Assert.True(byId.Count > 1);
+        Assert.True(byContent.Count > 1);
     }
 
     [Fact]
