@@ -167,3 +167,14 @@ override AdamE.AppNav.State.SplitNode.Equals(object? obj) -> bool
 override AdamE.AppNav.State.SplitNode.GetHashCode() -> int
 static AdamE.AppNav.State.SplitNode.operator !=(AdamE.AppNav.State.SplitNode? left, AdamE.AppNav.State.SplitNode? right) -> bool
 static AdamE.AppNav.State.SplitNode.operator ==(AdamE.AppNav.State.SplitNode? left, AdamE.AppNav.State.SplitNode? right) -> bool
+AdamE.AppNav.State.ModalNode
+AdamE.AppNav.State.ModalNode.Content.get -> AdamE.AppNav.State.NavigationNode?
+AdamE.AppNav.State.ModalNode.Equals(AdamE.AppNav.State.ModalNode? other) -> bool
+AdamE.AppNav.State.ModalNode.Id.get -> string!
+AdamE.AppNav.State.ModalNode.ModalNode(string! id, AdamE.AppNav.State.RouteEntry! routeEntry) -> void
+AdamE.AppNav.State.ModalNode.ModalNode(string! id, AdamE.AppNav.State.RouteEntry! routeEntry, AdamE.AppNav.State.NavigationNode? content) -> void
+AdamE.AppNav.State.ModalNode.RouteEntry.get -> AdamE.AppNav.State.RouteEntry!
+override AdamE.AppNav.State.ModalNode.Equals(object? obj) -> bool
+override AdamE.AppNav.State.ModalNode.GetHashCode() -> int
+static AdamE.AppNav.State.ModalNode.operator !=(AdamE.AppNav.State.ModalNode? left, AdamE.AppNav.State.ModalNode? right) -> bool
+static AdamE.AppNav.State.ModalNode.operator ==(AdamE.AppNav.State.ModalNode? left, AdamE.AppNav.State.ModalNode? right) -> bool

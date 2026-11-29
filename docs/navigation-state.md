@@ -1,6 +1,6 @@
 # Navigation state
 
-[Navigation state](architecture.md#the-central-idea) is where the app is, in application terms, held as immutable values rather than as pages, controls or view models. For now this page describes [route entries](#route-entries), the leaves of the state, [stacks](#stacks) of them, [branch hosts](#branch-hosts) and [split layouts](#split-layouts); the rest of the state arrives with the code that builds it.
+[Navigation state](architecture.md#the-central-idea) is where the app is, in application terms, held as immutable values rather than as pages, controls or view models. For now this page describes [route entries](#route-entries), the leaves of the state, [stacks](#stacks) of them, [branch hosts](#branch-hosts), [split layouts](#split-layouts) and [modals](#modals); the rest of the state arrives with the code that builds it.
 
 ## Route entries
 
@@ -187,3 +187,44 @@ A split is valid from the moment it exists, because a split that breaks a rule c
 - A split is a class, not a record, so there is no `with` expression to copy it; a different split is a new one. It is immutable and safe to share across threads as far as the content of its columns is.
 
 A split has two columns. Layouts of three or more are not part of the state.
+
+## Modals
+
+A `ModalNode` is a modal, such as a sheet or a dialog shown over a window: an id that names the modal, the route entry the modal is for, and, for a modal with navigation of its own, the content it holds.
+
+```csharp
+using AdamE.AppNav;
+using AdamE.AppNav.State;
+
+ModalNode scanner = new("scanner-modal", new RouteEntry("scanner", new ScannerRoute()));
+Console.WriteLine(scanner.RouteEntry.Route);    // ScannerRoute { }
+Console.WriteLine(scanner.Content is null);     // True
+
+ModalNode checkout = new(
+    "checkout-modal",
+    new RouteEntry("checkout", new CheckoutRoute()),
+    new StackNode("checkout-steps",
+    [
+        new RouteEntry("cart", new CartRoute()),
+        new RouteEntry("payment", new PaymentRoute()),
+    ]));
+Console.WriteLine(checkout.RouteEntry.Id);                   // checkout
+Console.WriteLine(((StackNode)checkout.Content!).Top.Id);    // payment
+
+public sealed record ScannerRoute : AppRoute;
+public sealed record CheckoutRoute : AppRoute;
+public sealed record CartRoute : AppRoute;
+public sealed record PaymentRoute : AppRoute;
+```
+
+A modal always has a route entry. A modal without content shows that entry, as a sheet with one screen does. A modal with content, such as a stack for a flow of several steps, shows the content, and the entry is the modal's owner: it stays for as long as the modal does, whatever its content shows, so what belongs to the whole modal rather than to one of its screens belongs to it.
+
+- `new ModalNode(id, routeEntry)` has no content. `new ModalNode(id, routeEntry, content)` has the content given, and a `null` content there is a modal with none.
+- A `null` route entry throws `ArgumentNullException` whose `ParamName` is `routeEntry`.
+- The content is a `NavigationNode` that is not a split and holds none at any depth, in a branch of a host, for example, selected or not. Such content throws `ArgumentException` whose `ParamName` is `content`. What showing a [split layout](#split-layouts) inside a modal means is not defined, so it is refused rather than left for each presenter to decide.
+- A modal is not a `NavigationNode`, so it cannot be the content of a branch, of a column of a split or of another modal, and code that takes content never receives one. A window holds its modals.
+- The id names the modal among the modals of its window, and follows the rules of an entry's id: any text that is not empty and not only white space, kept exactly as given. A `null` id throws `ArgumentNullException`, and an empty or blank one throws `ArgumentException`, both with the `ParamName` `id`. The arguments are checked in order: the id, the route entry, the content.
+- The messages of these exceptions never contain an id.
+- Two modals are equal when their ids are equal, compared ordinally and case-sensitively, their route entries are equal, and their content is equal or both have none. Equal modals have equal hash codes; `==` and `!=` agree with `Equals`, and two `null` modals are equal.
+- A modal's `ToString` prints only its full type name.
+- A modal is a class, not a record, so there is no `with` expression to copy it; a different modal is a new one. It is immutable and safe to share across threads as far as its entry and its content are.
