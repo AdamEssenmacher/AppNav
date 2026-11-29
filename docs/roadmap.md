@@ -51,4 +51,6 @@ These are under consideration, with no commitment and no place in the order. Eac
 - A .NET MAUI presenter
 - UIKit and Android view presenters for apps that use neither SwiftUI nor Compose
 - A source generator for route registration: convention routes, which map a route type from its template with no hand-written functions, and route modules for composing tables, would arrive with it
+- A navigation model for split layouts: the stack and branch-host models of milestone 5 do not produce one, so until this is scheduled an app reaches a split layout through a planner it writes itself
+- Layouts that show three or more destinations side by side, such as a sidebar, a list and a detail: a split layout shows two
 - Sample applications
