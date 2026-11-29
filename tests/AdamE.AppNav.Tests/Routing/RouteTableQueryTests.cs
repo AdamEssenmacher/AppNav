@@ -372,10 +372,10 @@ public sealed class RouteTableQueryTests
         string sizes = $"bytes per match for 1,000 and 50,000 characters: miss {missShort}, {missLong}; never read " +
             $"{neverReadShort}, {neverReadLong}; read {readShort}, {readLong}.";
 
-        // Copying the longer query would cost about 98,000 more bytes for each match. The bound is far below that and
-        // well above the few hundred bytes for each match that a one-off allocation by the runtime adds when it lands
-        // among the measured matches.
-        const long Slack = 8192;
+        // Copying the longer query would cost about 98,000 more bytes for each match. The bound is far below that. The
+        // measurement takes the least of several rounds, which leaves out a one-off allocation by the runtime, so the
+        // two are normally equal, and the bound only leaves room for one that lands in every round.
+        const long Slack = 1024;
         Assert.True(Math.Abs(missLong - missShort) <= Slack, sizes);
         Assert.True(Math.Abs(neverReadLong - neverReadShort) <= Slack, sizes);
         Assert.True(readLong > 10 * readShort, sizes);
@@ -493,8 +493,8 @@ public sealed class RouteTableQueryTests
             Assert.Equal(success, table.Match(makeUri()).IsSuccess);
 
         // The least of several rounds, because the runtime now and then allocates a few bytes of its own on the
-        // thread among the measured calls, which a single round would count as the table's. Each round has its own
-        // URIs, made before it is measured, so that every round matches URIs that have not been read yet.
+        // thread among the measured calls, which a single round would count as the table's. Each round calls
+        // makeUri again before it is measured, so that when it makes a new Uri, no round matches one already read.
         long least = long.MaxValue;
         for (var round = 0; round < 5; round++)
         {
