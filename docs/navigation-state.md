@@ -1,6 +1,6 @@
 # Navigation state
 
-[Navigation state](architecture.md#the-central-idea) is where the app is, in application terms, held as immutable values rather than as pages, controls or view models. For now this page describes [route entries](#route-entries), the leaves of the state, [stacks](#stacks) of them, and [branch hosts](#branch-hosts); the rest of the state arrives with the code that builds it.
+[Navigation state](architecture.md#the-central-idea) is where the app is, in application terms, held as immutable values rather than as pages, controls or view models. For now this page describes [route entries](#route-entries), the leaves of the state, [stacks](#stacks) of them, [branch hosts](#branch-hosts) and [split layouts](#split-layouts); the rest of the state arrives with the code that builds it.
 
 ## Route entries
 
@@ -135,3 +135,55 @@ A host is valid from the moment it exists, because a host that breaks a rule can
 ### What a host shows for a branch
 
 A branch has no title, icon or badge. What a host shows for a branch, such as the label of a tab, is not part of where the app is: it can change with the language or with a count of unread items while the app stays where it is. So it is not in the state, and two states never differ only in a label. A presenter finds what to show for a branch from the id of the host and the id of the branch, by means it provides itself.
+
+## Split layouts
+
+A `SplitNode` is a split layout: two columns side by side. The primary column always has content, such as a list of messages. The secondary column has content when something is selected, such as the message chosen from the list, and none when nothing is. The content of a column is a `NavigationNode`: a stack or a branch host.
+
+```csharp
+using AdamE.AppNav;
+using AdamE.AppNav.State;
+
+StackNode list = new("list", [new RouteEntry("inbox", new InboxRoute())]);
+StackNode message = new("message", [new RouteEntry("message-7", new MessageRoute(7))]);
+
+SplitNode nothingSelected = new("mail", list);
+Console.WriteLine(nothingSelected.Secondary is null);     // True
+Console.WriteLine(nothingSelected.CompactColumn);         // Primary
+
+SplitNode selected = new("mail", list, message);
+Console.WriteLine(selected.Secondary == message);         // True
+Console.WriteLine(selected.CompactColumn);                // Secondary
+
+SplitNode beside = new("mail", list, message, SplitColumn.Primary);
+Console.WriteLine(beside.CompactColumn);                  // Primary
+
+public sealed record InboxRoute : AppRoute;
+public sealed record MessageRoute(int Id) : AppRoute;
+```
+
+A split says where the app is, not how much room there is to show it. With room for both, the columns are shown side by side. Without, they are shown as one, and `CompactColumn` names the column that is then on top:
+
+| Secondary content | `CompactColumn` | With room for both | As one column |
+| --- | --- | --- | --- |
+| none | `Primary` | The primary column, beside an empty place | The primary column |
+| some | `Secondary` | Both columns | The secondary column, over the primary one |
+| some | `Primary` | Both columns | The primary column alone |
+
+The last row is a split that shows something beside the list when there is room, such as the first message, without covering the list when there is not. A change in the room there is, as when a window is resized or a device is turned, changes only how the split is shown, never the split, so showing it narrow and then wide again shows the same content.
+
+A split differs from a [branch host](#branch-hosts). A host shows one branch at a time, and which one is part of the state; its branches are peers. A split's columns are both part of what is shown, whether they are seen together depends only on the room there is, and the secondary column belongs to what the primary column shows.
+
+A split is valid from the moment it exists, because a split that breaks a rule cannot be made: the constructor throws.
+
+- `new SplitNode(id, primary)` has nothing selected: no secondary content, and `Primary` as its compact column. `new SplitNode(id, primary, secondary)` has something selected, and `Secondary` as its compact column; a `null` secondary content there throws `ArgumentNullException`. `new SplitNode(id, primary, secondary, compactColumn)` takes both, and there `secondary` can be `null`.
+- A split always has primary content. A `null` one throws `ArgumentNullException` whose `ParamName` is `primary`.
+- The compact column is `Secondary` only when the split has secondary content. `SplitColumn.Secondary` with no secondary content throws `ArgumentException`, and a value that is not a column throws `ArgumentOutOfRangeException`, both with the `ParamName` `compactColumn`.
+- Neither column is a split or holds one at any depth, in a branch of a host that the column holds, for example, selected or not. Such content throws `ArgumentException` whose `ParamName` is `primary` or `secondary`. What showing a split inside a split as one column means is not defined, so it is refused rather than left for each presenter to decide. A split can be inside a branch of a host, as long as that host is not inside another split.
+- The arguments are checked in order: the id, the primary content, the secondary content, the compact column. The id follows the rules of an entry's id: any text that is not empty and not only white space, kept exactly as given.
+- The messages of these exceptions never contain an id.
+- Two splits are equal when their ids are equal, compared ordinally and case-sensitively, their primary content is equal, their secondary content is equal or both have none, and they have the same compact column. A split never equals a stack or a host, whatever their ids. Equal splits have equal hash codes, and `==` and `!=` agree with `Equals`.
+- A split's `ToString` prints only its full type name.
+- A split is a class, not a record, so there is no `with` expression to copy it; a different split is a new one. It is immutable and safe to share across threads as far as the content of its columns is.
+
+A split has two columns. Layouts of three or more are not part of the state.

@@ -152,3 +152,18 @@ static AdamE.AppNav.State.BranchHostNode.operator !=(AdamE.AppNav.State.BranchHo
 static AdamE.AppNav.State.BranchHostNode.operator ==(AdamE.AppNav.State.BranchHostNode? left, AdamE.AppNav.State.BranchHostNode? right) -> bool
 static AdamE.AppNav.State.NavigationBranch.operator !=(AdamE.AppNav.State.NavigationBranch? left, AdamE.AppNav.State.NavigationBranch? right) -> bool
 static AdamE.AppNav.State.NavigationBranch.operator ==(AdamE.AppNav.State.NavigationBranch? left, AdamE.AppNav.State.NavigationBranch? right) -> bool
+AdamE.AppNav.State.SplitColumn
+AdamE.AppNav.State.SplitColumn.Primary = 0 -> AdamE.AppNav.State.SplitColumn
+AdamE.AppNav.State.SplitColumn.Secondary = 1 -> AdamE.AppNav.State.SplitColumn
+AdamE.AppNav.State.SplitNode
+AdamE.AppNav.State.SplitNode.CompactColumn.get -> AdamE.AppNav.State.SplitColumn
+AdamE.AppNav.State.SplitNode.Equals(AdamE.AppNav.State.SplitNode? other) -> bool
+AdamE.AppNav.State.SplitNode.Primary.get -> AdamE.AppNav.State.NavigationNode!
+AdamE.AppNav.State.SplitNode.Secondary.get -> AdamE.AppNav.State.NavigationNode?
+AdamE.AppNav.State.SplitNode.SplitNode(string! id, AdamE.AppNav.State.NavigationNode! primary) -> void
+AdamE.AppNav.State.SplitNode.SplitNode(string! id, AdamE.AppNav.State.NavigationNode! primary, AdamE.AppNav.State.NavigationNode! secondary) -> void
+AdamE.AppNav.State.SplitNode.SplitNode(string! id, AdamE.AppNav.State.NavigationNode! primary, AdamE.AppNav.State.NavigationNode? secondary, AdamE.AppNav.State.SplitColumn compactColumn) -> void
+override AdamE.AppNav.State.SplitNode.Equals(object? obj) -> bool
+override AdamE.AppNav.State.SplitNode.GetHashCode() -> int
+static AdamE.AppNav.State.SplitNode.operator !=(AdamE.AppNav.State.SplitNode? left, AdamE.AppNav.State.SplitNode? right) -> bool
+static AdamE.AppNav.State.SplitNode.operator ==(AdamE.AppNav.State.SplitNode? left, AdamE.AppNav.State.SplitNode? right) -> bool

@@ -33,6 +33,11 @@ public abstract class NavigationNode : IEquatable<NavigationNode>
     /// </summary>
     public string Id { get; }
 
+    // Whether this node is a split or holds one at any depth. Each node works it out once, when it is made, from the
+    // nodes it holds, so that a place that cannot hold a split, such as a column of another split, can refuse a
+    // node without walking its tree.
+    internal abstract bool ContainsSplit { get; }
+
     /// <summary>
     /// Determines whether this node equals another: whether they are of the same type and their content is equal, as
     /// the node type describes.

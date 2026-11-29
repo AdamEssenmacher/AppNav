@@ -162,6 +162,8 @@ public sealed class BranchHostNode : NavigationNode, IEquatable<BranchHostNode>
         }
 
         _branches = copy;
+        foreach (NavigationBranch branch in copy)
+            ContainsSplit |= branch.Content.ContainsSplit;
 
         // A read-only wrapper, so that a caller cannot cast Branches back to the array and change the host.
         Branches = Array.AsReadOnly(copy);
@@ -173,6 +175,9 @@ public sealed class BranchHostNode : NavigationNode, IEquatable<BranchHostNode>
     /// Gets the branches, in the order the host has them. There is always at least one.
     /// </summary>
     public IReadOnlyList<NavigationBranch> Branches { get; }
+
+    // A host holds a split when the content of any of its branches is one or holds one.
+    internal override bool ContainsSplit { get; }
 
     /// <summary>
     /// Gets the id of the selected branch, the one the host shows.
