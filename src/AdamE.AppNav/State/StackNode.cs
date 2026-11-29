@@ -36,7 +36,9 @@ public sealed class StackNode : NavigationNode, IEquatable<StackNode>
     /// </param>
     /// <param name="entries">
     /// The entries, in order from the root of the stack to its top. At least one, none <see langword="null"/>, and no
-    /// two with the same id. They are enumerated once and copied.
+    /// two with the same id. They are enumerated once, one at a time, and copied, so the collection never receives
+    /// anything of the stack's that it could change. A default <c>ImmutableArray&lt;RouteEntry&gt;</c> is not an empty
+    /// collection: enumerating it throws its own exception, which propagates unchanged.
     /// </param>
     /// <exception cref="ArgumentNullException">
     /// <paramref name="id"/> or <paramref name="entries"/> is <see langword="null"/>.
@@ -46,12 +48,22 @@ public sealed class StackNode : NavigationNode, IEquatable<StackNode>
     /// that is <see langword="null"/>, or has two entries with the same id. For <paramref name="entries"/>, the
     /// message gives the positions of the entries, counted from zero, but not their ids.
     /// </exception>
+    /// <exception cref="Exception">
+    /// Any exception that <paramref name="entries"/> throws while it is enumerated, unchanged, such as the
+    /// <see cref="InvalidOperationException"/> of a default <c>ImmutableArray&lt;RouteEntry&gt;</c>.
+    /// </exception>
     public StackNode(string id, IEnumerable<RouteEntry> entries)
         : base(id)
     {
         ArgumentNullException.ThrowIfNull(entries);
 
-        RouteEntry[] copy = [.. entries];
+        // Enumerated one entry at a time into a list of the stack's own. A collection expression or ToArray may hand
+        // the new array to the source's CopyTo, and a source that kept it could change the stack afterwards.
+        var list = new List<RouteEntry>();
+        foreach (RouteEntry entry in entries)
+            list.Add(entry);
+
+        RouteEntry[] copy = list.ToArray();
         if (copy.Length == 0)
         {
             throw new ArgumentException(

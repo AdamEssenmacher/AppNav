@@ -1,3 +1,5 @@
+using System.Collections;
+using System.Collections.Immutable;
 using AdamE.AppNav.State;
 using AdamE.AppNav.Tests.Routing;
 using Xunit;
@@ -18,7 +20,7 @@ public sealed class StackNodeTests
         "",
         " ",
         "\t",
-        " \t\n\r  ",
+        " \t\n\r\u00A0\u2003",
     };
 
     [Fact]
@@ -186,6 +188,34 @@ public sealed class StackNodeTests
         Assert.Equal("second", stack.Top.Id);
     }
 
+    // A collection that keeps whatever array it is asked to copy itself into, as a hostile or careless one could. The
+    // stack never hands it one, so it has nothing of the stack's to change.
+    [Fact]
+    public void ACollectionThatKeepsTheArrayItCopiesToCannotChangeTheStack()
+    {
+        RouteEntry first = Entry("first");
+        RouteEntry second = Entry("second");
+        var source = new KeepingCollection([first, second]);
+
+        StackNode stack = new("main", source);
+        foreach (RouteEntry?[] kept in source.Kept)
+            Array.Clear(kept);
+
+        Assert.Same(first, stack.Entries[0]);
+        Assert.Same(second, stack.Entries[1]);
+        Assert.Same(second, stack.Top);
+    }
+
+    // A default ImmutableArray is not null and not empty: enumerating it throws, and that exception is not replaced.
+    [Fact]
+    public void ADefaultImmutableArrayThrowsItsOwnException()
+    {
+        ImmutableArray<RouteEntry> entries = default;
+
+        Assert.Throws<InvalidOperationException>(() => new StackNode("main", entries));
+        Assert.Throws<ArgumentException>(() => new StackNode("main", ImmutableArray<RouteEntry>.Empty));
+    }
+
     [Fact]
     public void TheEntriesAreEnumeratedOnce()
     {
@@ -266,7 +296,32 @@ public sealed class StackNodeTests
         Assert.False(other.Equals(stack), difference);
         Assert.False(stack == other, difference);
         Assert.True(stack != other, difference);
-        Assert.NotEqual(stack.GetHashCode(), other.GetHashCode());
+    }
+
+    // Unequal stacks may share a hash code, so this counts the distinct codes of ten stacks that differ in one thing
+    // rather than requiring any two to differ.
+    [Fact]
+    public void TheHashCodeDependsOnTheIdAndOnEveryEntry()
+    {
+        var byId = new HashSet<int>();
+        var byFirstEntry = new HashSet<int>();
+        var byLastEntry = new HashSet<int>();
+        var byCount = new HashSet<int>();
+        var entries = new List<RouteEntry>();
+        for (var i = 0; i < 10; i++)
+        {
+            string text = i.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            entries.Add(Entry("more-" + text));
+            byId.Add(new StackNode("main-" + text, [Entry("a"), Entry("b")]).GetHashCode());
+            byFirstEntry.Add(new StackNode("main", [Entry("a-" + text), Entry("b")]).GetHashCode());
+            byLastEntry.Add(new StackNode("main", [Entry("a"), Entry("b-" + text)]).GetHashCode());
+            byCount.Add(new StackNode("main", entries).GetHashCode());
+        }
+
+        Assert.True(byId.Count > 1);
+        Assert.True(byFirstEntry.Count > 1);
+        Assert.True(byLastEntry.Count > 1);
+        Assert.True(byCount.Count > 1);
     }
 
     [Fact]
@@ -325,6 +380,52 @@ public sealed class StackNodeTests
         StackNode stack = new(SecretId, [new RouteEntry(SecretId, new ProductRoute(SecretId))]);
 
         Assert.Equal("AdamE.AppNav.State.StackNode", stack.ToString());
+    }
+
+    // Hands out its items like any collection, and keeps every array that CopyTo is given.
+    private sealed class KeepingCollection(RouteEntry[] items) : ICollection<RouteEntry>
+    {
+        public List<RouteEntry?[]> Kept { get; } = [];
+
+        public int Count => items.Length;
+
+        public bool IsReadOnly => true;
+
+        public void CopyTo(RouteEntry[] array, int arrayIndex)
+        {
+            Kept.Add(array);
+            items.CopyTo(array, arrayIndex);
+        }
+
+        public IEnumerator<RouteEntry> GetEnumerator()
+        {
+            return ((IEnumerable<RouteEntry>)items).GetEnumerator();
+        }
+
+        IEnumerator IEnumerable.GetEnumerator()
+        {
+            return GetEnumerator();
+        }
+
+        public bool Contains(RouteEntry item)
+        {
+            return Array.IndexOf(items, item) >= 0;
+        }
+
+        public void Add(RouteEntry item)
+        {
+            throw new NotSupportedException();
+        }
+
+        public void Clear()
+        {
+            throw new NotSupportedException();
+        }
+
+        public bool Remove(RouteEntry item)
+        {
+            throw new NotSupportedException();
+        }
     }
 
     private static RouteEntry Entry(string id, string? campaign = null)
