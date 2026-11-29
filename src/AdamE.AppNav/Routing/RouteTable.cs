@@ -335,8 +335,9 @@ public sealed class RouteTable
     /// text, as the remarks on <see cref="Match(Uri)"/> describe. This method writes a non-ASCII character as
     /// percent-encoded bytes from <c>%80</c> to <c>%FF</c>, which count too. So the last value written, the last query
     /// value or the last path value when no query is written, loses its trailing spaces in such a link, and a path
-    /// value that is only spaces then no longer matches. An absolute URI that is all ASCII, and any relative URI, keep
-    /// them. With <c>/&#233;/new</c> and <c>/&#233;/{name}</c>, the name <c>new </c> is written as
+    /// value that is only spaces then no longer matches. A literal of the template that ends with a space, written
+    /// <c>%20</c>, loses it the same way when it is the last thing written. An absolute URI that is all ASCII, and any
+    /// relative URI, keep them. With <c>/&#233;/new</c> and <c>/&#233;/{name}</c>, the name <c>new </c> is written as
     /// <c>/%C3%A9/new%20</c>, which matches as that name as a relative URI, while <c>https://app/%C3%A9/new%20</c>
     /// opens the route of <c>/&#233;/new</c>. To write an absolute link, use <see cref="FormatUri(AppRoute, Uri)"/>,
     /// which has no such limit: it checks the link it builds, and throws for one that would be read back differently
@@ -511,17 +512,18 @@ public sealed class RouteTable
     /// exactly the text that was written. So everything <see cref="Format(AppRoute)"/> promises for that text as a
     /// relative URI holds for the result: <see cref="Match(Uri)"/> of it selects the mapping that wrote it, and each
     /// value reads back equal through the typed read of its type. Where <see cref="Uri"/> would read the link back
-    /// differently, this method throws rather than return it. That happens when the last value written ends with a
-    /// space and the URI contains a non-ASCII character, as the remarks on <see cref="Match(Uri)"/> describe, whether
-    /// the character is in a value, a literal, the user information or the host of the base. It also happens under a
-    /// scheme for which <see cref="Uri"/> changes the path or the query: <c>ftp</c> and the other schemes that have no
-    /// query in <see cref="Uri"/> refuse a link with a query; <c>file</c> and <c>vsmacros</c> refuse a value that
-    /// contains <c>/</c> in a segment that is not a catch-all, which they decode from <c>%2F</c>, while a catch-all
-    /// value's <c>/</c> is written as it is and is unaffected; and <c>net.tcp</c> and <c>net.pipe</c> refuse a path
-    /// value that contains <c>\</c>, which they read as <c>/</c>. The behaviour of <c>file</c> was established on
-    /// Unix-like platforms and can differ on Windows, where <see cref="Uri"/> treats file URIs differently; the check
-    /// runs on every platform, so the promise holds everywhere, even where which links are refused differs. No
-    /// shorter or changed link is ever returned in place of one that is refused.
+    /// differently, this method throws rather than return it. That happens when the last value written, or a literal
+    /// of the template written after every value, ends with a space and the URI contains a non-ASCII character, as
+    /// the remarks on <see cref="Match(Uri)"/> describe, whether the character is in a value, a literal, the user
+    /// information or the host of the base. It also happens under a scheme for which <see cref="Uri"/> changes the
+    /// path or the query: <c>ftp</c> and the other schemes that have no query in <see cref="Uri"/> refuse a link with
+    /// a query; <c>file</c> and <c>vsmacros</c> refuse a value that contains <c>/</c> in a segment that is not a
+    /// catch-all, which they decode from <c>%2F</c>, while a catch-all value's <c>/</c> is written as it is and is
+    /// unaffected; and <c>net.tcp</c> and <c>net.pipe</c> refuse a path value that contains <c>\</c>, which they read
+    /// as <c>/</c>. The behaviour of <c>file</c> was established on Unix-like platforms and can differ on Windows,
+    /// where <see cref="Uri"/> treats file URIs differently; the check runs on every platform, so the promise holds
+    /// everywhere, even where which links are refused differs. No shorter or changed link is ever returned in place
+    /// of one that is refused.
     /// </para>
     /// <para>
     /// This method checks the read-back with one <see cref="Uri"/>, the result, and calls no create function. The
@@ -553,6 +555,11 @@ public sealed class RouteTable
     /// The last value written ends with a space, and the URI contains a non-ASCII character, so <see cref="Uri"/>
     /// drops the space. The exception's <see cref="ArgumentException.ParamName"/> is <c>route</c>, and its message
     /// names the route type and the template, but neither the value, the text nor the base.
+    /// <para>-or-</para>
+    /// A literal of the template that ends with a space, written <c>%20</c>, is the last thing written, and the URI
+    /// contains a non-ASCII character, so <see cref="Uri"/> drops the space. The exception's
+    /// <see cref="ArgumentException.ParamName"/> is <c>route</c>, and its message names the route type, the template
+    /// and the literal, and says to change the template, since no value of the route can be changed to fix the link.
     /// <para>-or-</para>
     /// A value of the route cannot be written, or the path written for it is matched first by the template of
     /// another mapping, as for <see cref="Format(AppRoute)"/>, with the same
@@ -607,9 +614,10 @@ public sealed class RouteTable
     /// <see cref="FormatUri(AppRoute, Uri)"/>, and the exception's <see cref="ArgumentException.ParamName"/> is
     /// <c>baseUri</c>.
     /// <para>-or-</para>
-    /// The last value written ends with a space and the URI contains a non-ASCII character, or a value cannot be
-    /// written, or the path is matched first by another template, as for <see cref="Format(AppRouteRequest)"/>. The
-    /// exception's <see cref="ArgumentException.ParamName"/> is <c>request</c>.
+    /// The last value written, or a literal written last, ends with a space and the URI contains a non-ASCII
+    /// character, as for <see cref="FormatUri(AppRoute, Uri)"/>, or a value cannot be written, or the path is matched
+    /// first by another template, as for <see cref="Format(AppRouteRequest)"/>. The exception's
+    /// <see cref="ArgumentException.ParamName"/> is <c>request</c>.
     /// </exception>
     /// <exception cref="Exception">
     /// Any exception that <see cref="Format(AppRouteRequest)"/> lets through, unchanged.
@@ -651,6 +659,22 @@ public sealed class RouteTable
         if (readFromStart && read == written.Length)
             return uri;
 
+        // The space can also be the template's own: a literal written last whose text ends with one, written '%20' in
+        // the template. Then no value can be changed to fix the link, so the message names the literal, quoted as the
+        // template writes it, which is text the application wrote and no secret, and says to change it.
+        if (readFromStart && IsEncodedSpaces(written[read..]) &&
+            FindLiteralWrittenLast(owner.Template, text) is { } literal)
+        {
+            throw new ArgumentException(
+                $"The route type '{RouteValueTypes.DisplayName(route.GetType())}' cannot be written by the template " +
+                $"'{owner.Template.Value}' as an absolute URI: the literal '{literal}', which is written last, " +
+                "ends with a space, which System.Uri drops from the end of an absolute URI that contains a " +
+                "non-ASCII character, so the link would be read back differently. Change the template so that the " +
+                "literal does not end with a space, or use the relative text that Format returns. A base whose host " +
+                "and user information are ASCII avoids this only when nothing else in the link is non-ASCII.",
+                paramName);
+        }
+
         // The message never quotes the value, the text or the base, any of which can carry a secret.
         if (readFromStart && IsEncodedSpaces(written[read..]))
         {
@@ -665,6 +689,25 @@ public sealed class RouteTable
         }
 
         throw SchemeChangesLink(baseUri);
+    }
+
+    // Returns the literal that the text written for a route ends with, as the template writes it, or null when the
+    // text ends with a value. A query, when one is written, ends the text, and it ends with a value. Otherwise the
+    // path's last segment does: each segment before a catch-all is written as one segment, since a '/' in its value is
+    // encoded, so the last segment written is the template's segment in the same position, unless a catch-all wrote
+    // it or one before it. The literal is taken from the template's own text, which divides into the same segments,
+    // because the text Format writes for it can differ: a non-ASCII character is written percent-encoded, and a
+    // percent sequence in upper case.
+    private static string? FindLiteralWrittenLast(RouteTemplate template, string text)
+    {
+        if (text.Contains('?', StringComparison.Ordinal))
+            return null;
+
+        int last = RouteText.SplitSegments(text).Length - 1;
+        ReadOnlySpan<RouteSegment> segments = template.Segments;
+        return last >= 0 && last < segments.Length && !segments[last].IsParameter
+            ? RouteText.SplitSegments(template.Value)[last]
+            : null;
     }
 
     // Names the scheme alone: the rest of the base can carry user information.
