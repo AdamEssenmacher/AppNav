@@ -312,14 +312,19 @@ public sealed class RouteTableFormatUriTests
 
     // The trailing space can be the template's own: a literal written last that ends with one, written '%20'. No value
     // can then be changed to fix the link, so the message names the literal and says to change the template, and does
-    // not blame a value. The literal is written last when it is the last segment, or when every parameter after it is
-    // left out.
+    // not blame a value. The literal is quoted as the template writes it, not as Format writes it, so that it can be
+    // found in the template quoted beside it: a non-ASCII character, a space inside it and a percent sequence in
+    // lower case are all as written. The literal is written last when it is the last segment, or when every parameter
+    // after it is left out.
     [Theory]
     [InlineData("/\u00E9/x%20", "https://example.com", "x%20")]
     [InlineData("/x%20", "https://\u00E9.example", "x%20")]
     [InlineData("/a/x%20%20", "https://\u00E9.example", "x%20%20")]
     [InlineData("/x%20/{id?}", "https://\u00E9.example", "x%20")]
     [InlineData("/x%20/{*rest}", "https://\u00E9.example", "x%20")]
+    [InlineData("/\u00E9%20", "https://example.com", "\u00E9%20")]
+    [InlineData("/\u00E9/my file%20", "https://example.com", "my file%20")]
+    [InlineData("/\u00E9/%7ba%7d%20", "https://example.com", "%7ba%7d%20")]
     public void ALiteralThatWouldLoseATrailingSpaceIsNamed(string template, string baseUri, string literal)
     {
         RouteTable table = new RouteTableBuilder()
