@@ -55,6 +55,17 @@ public sealed class NavigationBranch : IEquatable<NavigationBranch>
     public NavigationNode Content { get; }
 
     /// <summary>
+    /// Returns a branch with the same id as this one and the given content.
+    /// </summary>
+    /// <param name="content">The content of the new branch.</param>
+    /// <returns>The new branch. This branch is unchanged.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="content"/> is <see langword="null"/>.</exception>
+    public NavigationBranch WithContent(NavigationNode content)
+    {
+        return new NavigationBranch(Id, content);
+    }
+
+    /// <summary>
     /// Determines whether this branch equals another: whether their ids are equal, compared ordinally and
     /// case-sensitively, and their content is equal.
     /// </summary>

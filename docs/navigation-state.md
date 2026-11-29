@@ -1,6 +1,6 @@
 # Navigation state
 
-[Navigation state](architecture.md#the-central-idea) is where the app is, in application terms, held as immutable values rather than as pages, controls or view models. For now this page describes [route entries](#route-entries), the leaves of the state, [stacks](#stacks) of them, [branch hosts](#branch-hosts), [split layouts](#split-layouts) and [modals](#modals); the rest of the state arrives with the code that builds it.
+[Navigation state](architecture.md#the-central-idea) is where the app is, in application terms, held as immutable values rather than as pages, controls or view models. For now this page describes [route entries](#route-entries), the leaves of the state, [stacks](#stacks) of them, [branch hosts](#branch-hosts), [split layouts](#split-layouts) and [modals](#modals), and how to [make a changed copy](#making-a-changed-copy) of each; the rest of the state arrives with the code that builds it.
 
 ## Route entries
 
@@ -32,7 +32,7 @@ public sealed record ItemRoute(int Id) : AppRoute;
 - An id is any text that is not empty and not only white space. A `null` id throws `ArgumentNullException`, and an empty or blank one throws `ArgumentException`, both with the `ParamName` `id`. White space is what `char.IsWhiteSpace` says it is, so an id of other characters that cannot be seen, such as a zero-width space, is accepted. The id is kept exactly as given: it is not trimmed, so leading and trailing white space are part of it, and its case is not changed.
 - A `null` route or metadata throws `ArgumentNullException` whose `ParamName` is `route` or `metadata`. The arguments are checked in order: id, route, metadata.
 - The messages of these exceptions never contain the id or anything from the route, since an id is often built from route values, which can come from a link.
-- `Id`, `Route` and `Metadata` are get-only and never hold `null`. A route entry is a class, not a record, so there is no `with` expression to copy it.
+- `Id`, `Route` and `Metadata` are get-only and never hold `null`. A route entry is a class, not a record, so there is no `with` expression to copy it; the methods that [make a changed copy](#making-a-changed-copy) do that.
 - Two entries are equal when their ids are equal, compared ordinally and case-sensitively, their routes are equal and their metadata are equal, as [route metadata](routing.md#route-metadata) compares, so two entries can be equal although their metadata hold values that differ in a way their type's equality ignores, such as the scale of a `decimal`. Equal entries have equal hash codes; `==` and `!=` agree with `Equals`, and two `null` entries are equal.
 - An entry's `ToString` does not print its id, its route or its metadata: it prints only its full type name.
 - An entry is immutable and safe to share across threads, provided its route and the values of its metadata are immutable too, as a route whose members cannot be set is. An entry compares and hashes by its route and by the values of its metadata, so changing a member of a route that allows it, or a metadata value that can be changed, changes what the entry equals, and an entry kept in a set or as a dictionary key is then no longer found. Prefer routes and metadata values that cannot be changed: records with members that cannot be set, strings, numbers and enums.
@@ -78,7 +78,7 @@ A stack is valid from the moment it exists, because a stack that breaks a rule c
 - The entries are enumerated once, one at a time, and copied when the stack is made, so a later change to the collection they came from does not change the stack, and the collection never receives anything of the stack's that it could change. An exception the collection throws while it is enumerated propagates unchanged; a default `ImmutableArray<RouteEntry>`, which is neither `null` nor empty, throws `InvalidOperationException` that way. `Entries` is a read-only list in the order given, and cannot be cast to a collection that can be changed.
 - Two stacks are equal when their ids are equal, compared ordinally and case-sensitively, and they have equal entries in the same order. Equal stacks have equal hash codes; `==` and `!=` agree with `Equals`, and two `null` stacks are equal.
 - A stack's `ToString` does not print its id or its entries: it prints only its full type name.
-- A stack is a class, not a record, so there is no `with` expression to copy it; a different stack is a new one. It is immutable and safe to share across threads as far as its entries are, as [route entries](#route-entries) describes.
+- A stack is a class, not a record, so there is no `with` expression to copy it; a different stack is a new one, made with its constructor or with the methods that [make a changed copy](#making-a-changed-copy). It is immutable and safe to share across threads as far as its entries are, as [route entries](#route-entries) describes.
 
 `StackNode` derives from `NavigationNode`, the base of the parts of the state that hold content and have an id. Only the node types of the library derive from it, so code that receives a node can know every type it may be. Two variables of type `NavigationNode` compare by content too: `==` and `!=` give the same answer as `Equals` for variables of type `NavigationNode` or of a node type such as `StackNode`. For variables of another type, such as `object` or an interface, `==` compares references, as it does for any class, and only `Equals` compares content.
 
@@ -130,7 +130,7 @@ A host is valid from the moment it exists, because a host that breaks a rule can
 - The content of a branch can be any `NavigationNode`, another branch host included. A `null` content throws `ArgumentNullException` whose `ParamName` is `content`.
 - Two hosts are equal when their ids are equal, they have equal branches in the same order, the same branch is selected and they have the same default branch or none. Two branches are equal when their ids are equal and their content is equal. A host never equals a stack, whatever their ids. Equal values have equal hash codes, and `==` and `!=` agree with `Equals`.
 - `ToString` of a host or a branch prints only its full type name.
-- A host and a branch are classes, not records, so there is no `with` expression to copy one; a different host is a new one. Both are immutable and safe to share across threads as far as their content is.
+- A host and a branch are classes, not records, so there is no `with` expression to copy one; a different host is a new one, made with its constructor or with the methods that [make a changed copy](#making-a-changed-copy). Both are immutable and safe to share across threads as far as their content is.
 
 ### What a host shows for a branch
 
@@ -184,7 +184,7 @@ A split is valid from the moment it exists, because a split that breaks a rule c
 - The messages of these exceptions never contain an id.
 - Two splits are equal when their ids are equal, compared ordinally and case-sensitively, their primary content is equal, their secondary content is equal or both have none, and they have the same compact column. A split never equals a stack or a host, whatever their ids. Equal splits have equal hash codes, and `==` and `!=` agree with `Equals`.
 - A split's `ToString` prints only its full type name.
-- A split is a class, not a record, so there is no `with` expression to copy it; a different split is a new one. It is immutable and safe to share across threads as far as the content of its columns is.
+- A split is a class, not a record, so there is no `with` expression to copy it; a different split is a new one, made with its constructor or with the methods that [make a changed copy](#making-a-changed-copy). It is immutable and safe to share across threads as far as the content of its columns is.
 
 A split has two columns. Layouts of three or more are not part of the state.
 
@@ -227,4 +227,64 @@ A modal always has a route entry. A modal without content shows that entry, as a
 - The messages of these exceptions never contain an id.
 - Two modals are equal when their ids are equal, compared ordinally and case-sensitively, their route entries are equal, and their content is equal or both have none. Equal modals have equal hash codes; `==` and `!=` agree with `Equals`, and two `null` modals are equal.
 - A modal's `ToString` prints only its full type name.
-- A modal is a class, not a record, so there is no `with` expression to copy it; a different modal is a new one. It is immutable and safe to share across threads as far as its entry and its content are.
+- A modal is a class, not a record, so there is no `with` expression to copy it; a different modal is a new one, made with its constructor or with the methods that [make a changed copy](#making-a-changed-copy). It is immutable and safe to share across threads as far as its entry and its content are.
+
+## Making a changed copy
+
+Every part of the state is immutable, so a change is a new value. Each type has methods that return a copy with one thing changed and leave the original as it was:
+
+| Type | Method | The copy |
+| --- | --- | --- |
+| `RouteEntry` | `WithRoute(route)` | has another route, and the same id and metadata |
+| | `WithMetadata(metadata)` | has other metadata, and the same id and route |
+| `StackNode` | `Push(entry)` | has the entry on top |
+| | `Pop()` | has every entry but the top |
+| | `WithEntries(entries)` | has the entries given, and the same id |
+| `NavigationBranch` | `WithContent(content)` | has other content, and the same id |
+| `BranchHostNode` | `WithSelectedBranch(id)` | has another branch selected |
+| | `WithBranch(branch)` | has the branch of the same id replaced, in the same place |
+| | `WithBranches(branches)` | has the branches given, and the same selected and default branch ids |
+| `SplitNode` | `WithPrimary(content)` | has other primary content |
+| | `WithSecondary(content)` | has something selected, with `Secondary` as its compact column |
+| | `WithSecondary(content, column)` | has the secondary content and the compact column given |
+| | `WithoutSecondary()` | has nothing selected, with `Primary` as its compact column |
+| | `WithCompactColumn(column)` | has another compact column |
+| `ModalNode` | `WithRouteEntry(entry)` | has another route entry |
+| | `WithContent(content)` | has other content, or none for `null` |
+
+```csharp
+using AdamE.AppNav;
+using AdamE.AppNav.State;
+
+BranchHostNode tabs = new(
+    "tabs",
+    [
+        new NavigationBranch("home", new StackNode("home-stack", [new RouteEntry("home", new HomeRoute())])),
+        new NavigationBranch("items", new StackNode("items-stack", [new RouteEntry("items", new ItemsRoute())])),
+    ],
+    selectedBranchId: "home");
+
+// Select the items tab and push an item onto its stack.
+NavigationBranch items = tabs.Branches[1];
+var stack = (StackNode)items.Content;
+BranchHostNode opened = tabs
+    .WithBranch(items.WithContent(stack.Push(new RouteEntry("item-42", new ItemRoute(42)))))
+    .WithSelectedBranch("items");
+
+Console.WriteLine(opened.SelectedBranchId);                             // items
+Console.WriteLine(((StackNode)opened.SelectedBranch.Content).Top.Id);   // item-42
+Console.WriteLine(tabs.SelectedBranchId);                               // home: the original is unchanged
+Console.WriteLine(((StackNode)tabs.Branches[1].Content).Top.Id);        // items
+
+public sealed record HomeRoute : AppRoute;
+public sealed record ItemsRoute : AppRoute;
+public sealed record ItemRoute(int Id) : AppRoute;
+```
+
+- A copy is made by the type's constructor, so every rule of the type holds for it, and a copy that would break one is refused. The exception is the one the constructor throws, except where a method can name the mistake in its own terms, as the next points say. Nothing can make a part of the state that its constructor would refuse.
+- A copy keeps the id of the original. An id names a place in the structure, so a part with another id is a new part: make it with the constructor.
+- `Push` throws `ArgumentException` whose `ParamName` is `entry` for an entry whose id an entry of the stack already has, and `ArgumentNullException` with the same `ParamName` for a `null` one. `Pop` throws `InvalidOperationException` for a stack of one entry, since a stack always has at least one: check `Entries.Count` first, and where the last entry goes, remove the stack from what holds it.
+- `WithBranch` replaces the branch that has the id of the one given, and throws `ArgumentException` when the host has none, so a misspelled id is not silently ignored. `WithBranches` keeps the selected and default branch ids, so the branches given must include them; it throws `ArgumentException` whose `ParamName` is `branches` otherwise. To change the branches and the selection together, make a new host.
+- `WithSecondary(content)` and `WithoutSecondary()` set the compact column as the constructors with the same arguments do, whatever it was: selecting something shows it, and clearing the selection shows the primary column. Use `WithSecondary(content, column)` or `WithCompactColumn(column)` to choose. Both overloads of `WithSecondary` throw `ArgumentNullException` for a `null` content, although the constructor that takes a compact column accepts one: use `WithoutSecondary()` to clear the selection.
+- The messages of the exceptions these methods throw never contain an id.
+- A copy shares the parts it did not change with the original, which is safe because they are immutable.

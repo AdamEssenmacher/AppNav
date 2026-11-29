@@ -173,6 +173,80 @@ public sealed class SplitNode : NavigationNode, IEquatable<SplitNode>
     internal override bool ContainsSplit => true;
 
     /// <summary>
+    /// Returns a split like this one with other primary content.
+    /// </summary>
+    /// <param name="primary">The content of the primary column, which is not a split and holds none.</param>
+    /// <returns>
+    /// The new split, with the id, the secondary content and the compact column of this one. This split is unchanged.
+    /// </returns>
+    /// <exception cref="ArgumentNullException"><paramref name="primary"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException"><paramref name="primary"/> is a split or holds one.</exception>
+    public SplitNode WithPrimary(NavigationNode primary)
+    {
+        return new SplitNode(Id, primary, Secondary, CompactColumn);
+    }
+
+    /// <summary>
+    /// Returns a split like this one with something selected: the given secondary content, and the secondary column
+    /// as its compact column, whatever the compact column of this one.
+    /// </summary>
+    /// <param name="secondary">The content of the secondary column, which is not a split and holds none.</param>
+    /// <returns>The new split, with the id and the primary content of this one. This split is unchanged.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="secondary"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException"><paramref name="secondary"/> is a split or holds one.</exception>
+    public SplitNode WithSecondary(NavigationNode secondary)
+    {
+        return new SplitNode(Id, Primary, secondary);
+    }
+
+    /// <summary>
+    /// Returns a split like this one with the given secondary content and compact column.
+    /// </summary>
+    /// <param name="secondary">The content of the secondary column, which is not a split and holds none.</param>
+    /// <param name="compactColumn">The column that is on top when the new split is shown as one column.</param>
+    /// <returns>The new split, with the id and the primary content of this one. This split is unchanged.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="secondary"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException"><paramref name="secondary"/> is a split or holds one.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">
+    /// <paramref name="compactColumn"/> is not a value of <see cref="SplitColumn"/>.
+    /// </exception>
+    public SplitNode WithSecondary(NavigationNode secondary, SplitColumn compactColumn)
+    {
+        ArgumentNullException.ThrowIfNull(secondary);
+
+        return new SplitNode(Id, Primary, secondary, compactColumn);
+    }
+
+    /// <summary>
+    /// Returns a split like this one with nothing selected: no secondary content, and the primary column as its
+    /// compact column, whatever the compact column of this one.
+    /// </summary>
+    /// <returns>The new split, with the id and the primary content of this one. This split is unchanged.</returns>
+    public SplitNode WithoutSecondary()
+    {
+        return new SplitNode(Id, Primary);
+    }
+
+    /// <summary>
+    /// Returns a split like this one with another compact column.
+    /// </summary>
+    /// <param name="compactColumn">The column that is on top when the new split is shown as one column.</param>
+    /// <returns>
+    /// The new split, with the id and the content of both columns of this one. This split is unchanged.
+    /// </returns>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="compactColumn"/> is <see cref="SplitColumn.Secondary"/> and this split has no secondary
+    /// content.
+    /// </exception>
+    /// <exception cref="ArgumentOutOfRangeException">
+    /// <paramref name="compactColumn"/> is not a value of <see cref="SplitColumn"/>.
+    /// </exception>
+    public SplitNode WithCompactColumn(SplitColumn compactColumn)
+    {
+        return new SplitNode(Id, Primary, Secondary, compactColumn);
+    }
+
+    /// <summary>
     /// Determines whether this split equals another: whether their ids are equal, compared ordinally and
     /// case-sensitively, their primary content is equal, their secondary content is equal or both have none, and they
     /// have the same compact column.
