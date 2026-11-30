@@ -55,7 +55,7 @@ public sealed record ItemRoute(int Id) : AppRoute;
 | `Reconcile` | takes in a change the user made directly on the navigation surface. The router makes it, and its target state is the state the host already shows |
 | `Refresh` | reapplies the current state, as after the host has recreated what it shows. The router makes it, and its target state is the current state, unchanged |
 
-Every operation that changes or reapplies the state is carried out from a plan, so that the code that shows a state is told in one way what it is to show and why. Nothing is planned for a reconciliation or a refresh: the router makes their plans itself, from a state it already has.
+Every operation that changes or reapplies the state is carried out from a plan, so that the code that shows a state is told in one way what it is to show and why. No planner runs for a reconciliation or a refresh: the router makes their plans itself, from a state it already has.
 
 The numbers of these values are not a storage format: nothing in the library stores a kind by its number, and code that stores one should store its name. The numbers are still fixed once released, because a value is compiled into the code that uses it: a new kind takes a number that none has had, and none is renumbered.
 

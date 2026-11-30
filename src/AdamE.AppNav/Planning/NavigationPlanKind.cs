@@ -7,8 +7,8 @@ namespace AdamE.AppNav.Planning;
 /// <para>
 /// Every operation that changes or reapplies the navigation state is carried out from a plan, so that the code that
 /// shows a state is told in one way what it is to show and why. A planner makes the plan of a navigation and a back
-/// navigator that of a Back. Nothing is planned for a reconciliation or a refresh: the router makes their plans
-/// itself, from a state it already has.
+/// navigator that of a Back. No planner runs for a reconciliation or a refresh: the router makes their plans itself,
+/// from a state it already has.
 /// </para>
 /// <para>
 /// The numbers of these values are not a storage format: nothing in the library stores a kind by its number, and
