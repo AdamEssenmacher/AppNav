@@ -109,7 +109,7 @@ A `RouterNavigationDisposition` says how a request's destination relates to wher
 | `ReplaceCurrent` | put in place of what is on top, so that going back does not return to what was replaced |
 
 - A planner that follows the source takes `Auto` as `Contextual` for a request from inside the app, `InAppCommand` or `Test`, and as `Canonical` for one from outside, `Unknown`, `AppLink`, `Push` or `QrCode`. So a button in the app pushes, and a link from outside opens its destination the same way whatever the user was looking at. The requests the router makes itself are not planned from a disposition.
-- The source does not change a disposition that a request names: `Contextual`, `Canonical` and `ReplaceCurrent` mean the same from any source. A planner can still fall back. The standard planner builds the canonical state, and marks the plan as a fallback, when a `Contextual` or `ReplaceCurrent` request cannot be carried out as it says, as when it targets a window that is not the active one; [the path of one navigation](architecture.md#the-path-of-one-navigation) describes it.
+- The source does not change a disposition that a request names: `Contextual`, `Canonical` and `ReplaceCurrent` mean the same from any source. A planner can still fall back. The standard planner builds the canonical state, and marks the plan as a fallback, when a `Contextual` or `ReplaceCurrent` request cannot be carried out as it says, as when it targets a window that is not the active one; [the path of one navigation](architecture.md#the-path-of-one-navigation) describes it, and [Contextual fallback](planning.md#contextual-fallback) how a plan says so.
 
 ## Provenance
 
