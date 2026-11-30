@@ -46,7 +46,7 @@ flowchart TD
    | `Contextual` | Push onto a compatible current stack |
    | `ReplaceCurrent` | Replace the top entry of the current stack |
    | `Canonical` | Build the route's declared shape, whatever the current state |
-   | `Auto` | The standard planner treats it as `Contextual` for in-app and test requests and `Canonical` otherwise; a hand-written planner receives `Auto` as is |
+   | `Auto` | The standard planner treats it as `Contextual` for in-app and test requests and as `Canonical` for requests from outside the app, whose source is unknown, an app link, a push notification or a QR code; a hand-written planner receives `Auto` as is. The requests the router makes itself, for a reconciliation or a host Back, are not planned from a disposition |
 
    When a `Contextual` or `ReplaceCurrent` request cannot be satisfied, including when it targets a window that is not active, the standard planner builds the canonical state instead and marks the plan as a fallback.
 
