@@ -41,10 +41,14 @@ namespace AdamE.AppNav.Requests;
 /// </item>
 /// <item>
 /// <description>
-/// <b>Deferred again.</b> A request enqueued while a lease holds the same request, as one that is replayed and
-/// deferred once more is, counts as a new deferral, and is the one exception to keeping the request the store
-/// already holds: the new request takes the leased one's place in the queue, so that the order of the queue does
-/// not change, acknowledging the leased one does not remove it, and it is there for the next replay.
+/// <b>Deferred again.</b> A request enqueued while a lease holds the same request, and that leased request is
+/// still in the queue, as one that is replayed and deferred once more is, counts as a new deferral, and is the one
+/// exception to keeping the request the store already holds: the new request takes the leased one's place in the
+/// queue, so that the order of the queue does not change, acknowledging the leased one does not remove it, and it
+/// is there for the next replay. That happens once for a leased request. The request now in its place was not
+/// given to the lease, so a further repeat during the same lease is an ordinary repeat, and the store keeps the
+/// first new deferral. And when the leased request has already been acknowledged, the store no longer holds it,
+/// so a repeat is added after the others like any new request.
 /// </description>
 /// </item>
 /// <item>
@@ -72,8 +76,8 @@ public interface IDeferredNavigationRequestStore
 
     /// <summary>
     /// Adds a request after those the store holds, unless it already holds the same request. Then the store keeps
-    /// the one it holds, except when a lease holds it: the new request then takes its place in the queue, as a new
-    /// deferral that the lease's acknowledgement does not remove.
+    /// the one it holds, except when that one was given to the lease now held: the new request then takes its place
+    /// in the queue, as a new deferral that the lease's acknowledgement does not remove.
     /// </summary>
     /// <param name="request">The request to keep.</param>
     /// <param name="cancellationToken">A token that cancels the call.</param>

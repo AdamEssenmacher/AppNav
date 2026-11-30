@@ -8,6 +8,7 @@ namespace AdamE.AppNav.Tests.Requests;
 public sealed class InMemoryDeferredNavigationRequestStoreTests
 {
     private static readonly DateTimeOffset Noon = new(2026, 3, 14, 12, 0, 0, TimeSpan.Zero);
+    private static readonly RouteMetadataKey<string> Campaign = new("campaign");
 
     [Fact]
     public async Task ANewStoreHoldsNothing()
@@ -119,7 +120,8 @@ public sealed class InMemoryDeferredNavigationRequestStoreTests
         Assert.Same(first, lease.Requests[0]);
     }
 
-    // Requests that differ in any part but the time are different requests, and both are kept.
+    // Requests that differ in any one part but the time are different requests, and both are kept: the window, the
+    // disposition, the target, the source, the metadata and the provenance.
     [Fact]
     public async Task RequestsThatDifferInAnyPartButTheTimeAreBothKept()
     {
@@ -131,6 +133,12 @@ public sealed class InMemoryDeferredNavigationRequestStoreTests
             request.WithDisposition(RouterNavigationDisposition.Canonical),
             request.WithTarget(new Uri("/products/a", UriKind.Relative)),
             RouterNavigationRequest.FromRoute(new ProductRoute("a"), NavigationRequestSource.Push, timestamp: Noon),
+            request.WithMetadata(RouteMetadata.Empty.With(Campaign, "spring")),
+            RouterNavigationRequest.FromRoute(
+                new ProductRoute("a"),
+                NavigationRequestSource.AppLink,
+                provenance: new NavigationRequestProvenance(provider: "branch"),
+                timestamp: Noon),
         ];
 
         await store.EnqueueAsync(request, TestContext.Current.CancellationToken);
@@ -138,7 +146,30 @@ public sealed class InMemoryDeferredNavigationRequestStoreTests
             await store.EnqueueAsync(other, TestContext.Current.CancellationToken);
 
         await using IDeferredNavigationRequestLease lease = await Lease(store);
-        Assert.Equal(5, lease.Requests.Count);
+        Assert.Equal(7, lease.Requests.Count);
+        Assert.Same(request, lease.Requests[0]);
+        for (var i = 0; i < different.Length; i++)
+            Assert.Same(different[i], lease.Requests[i + 1]);
+    }
+
+    // During a lease, a repeat of a leased request that was already acknowledged is a new request: the store no
+    // longer holds the leased one, so the repeat goes after the others, not back to the old place.
+    [Fact]
+    public async Task ARepeatOfALeasedRequestAlreadyAcknowledgedIsAddedAfterTheOthers()
+    {
+        InMemoryDeferredNavigationRequestStore store = await StoreWith("a", "b");
+        RouterNavigationRequest again = Request("a", Noon.AddMinutes(5));
+
+        await using (IDeferredNavigationRequestLease lease = await Lease(store))
+        {
+            await lease.AcknowledgeAsync(0, TestContext.Current.CancellationToken);
+            await store.EnqueueAsync(again, TestContext.Current.CancellationToken);
+            await lease.AcknowledgeAsync(0, TestContext.Current.CancellationToken);
+        }
+
+        await using IDeferredNavigationRequestLease next = await Lease(store);
+        Assert.Equal(["b", "a"], Ids(next));
+        Assert.Same(again, next.Requests[1]);
     }
 
     // Once a request has been acknowledged the store no longer holds it, so the same request can be deferred anew.
