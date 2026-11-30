@@ -172,6 +172,14 @@ public sealed class SplitNode : NavigationNode, IEquatable<SplitNode>
     // A split is one.
     internal override bool ContainsSplit => true;
 
+    internal override bool TryAddEntryIds(Dictionary<string, int> owners, int window, out int earlier)
+    {
+        if (!Primary.TryAddEntryIds(owners, window, out earlier))
+            return false;
+
+        return Secondary is null || Secondary.TryAddEntryIds(owners, window, out earlier);
+    }
+
     /// <summary>
     /// Returns a split like this one with other primary content.
     /// </summary>

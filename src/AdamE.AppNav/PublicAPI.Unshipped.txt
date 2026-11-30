@@ -211,3 +211,19 @@ override AdamE.AppNav.State.WindowNode.Equals(object? obj) -> bool
 override AdamE.AppNav.State.WindowNode.GetHashCode() -> int
 static AdamE.AppNav.State.WindowNode.operator !=(AdamE.AppNav.State.WindowNode? left, AdamE.AppNav.State.WindowNode? right) -> bool
 static AdamE.AppNav.State.WindowNode.operator ==(AdamE.AppNav.State.WindowNode? left, AdamE.AppNav.State.WindowNode? right) -> bool
+AdamE.AppNav.State.NavigationState
+AdamE.AppNav.State.NavigationState.ActiveWindow.get -> AdamE.AppNav.State.WindowNode?
+AdamE.AppNav.State.NavigationState.ActiveWindowId.get -> string?
+AdamE.AppNav.State.NavigationState.AddWindow(AdamE.AppNav.State.WindowNode! window) -> AdamE.AppNav.State.NavigationState!
+AdamE.AppNav.State.NavigationState.Equals(AdamE.AppNav.State.NavigationState? other) -> bool
+AdamE.AppNav.State.NavigationState.FindWindow(string! id) -> AdamE.AppNav.State.WindowNode?
+AdamE.AppNav.State.NavigationState.NavigationState(System.Collections.Generic.IEnumerable<AdamE.AppNav.State.WindowNode!>! windows) -> void
+AdamE.AppNav.State.NavigationState.NavigationState(System.Collections.Generic.IEnumerable<AdamE.AppNav.State.WindowNode!>! windows, string! activeWindowId) -> void
+AdamE.AppNav.State.NavigationState.Windows.get -> System.Collections.Generic.IReadOnlyList<AdamE.AppNav.State.WindowNode!>!
+AdamE.AppNav.State.NavigationState.WithActiveWindow(string! activeWindowId) -> AdamE.AppNav.State.NavigationState!
+AdamE.AppNav.State.NavigationState.WithWindow(AdamE.AppNav.State.WindowNode! window) -> AdamE.AppNav.State.NavigationState!
+override AdamE.AppNav.State.NavigationState.Equals(object? obj) -> bool
+override AdamE.AppNav.State.NavigationState.GetHashCode() -> int
+static AdamE.AppNav.State.NavigationState.Empty.get -> AdamE.AppNav.State.NavigationState!
+static AdamE.AppNav.State.NavigationState.operator !=(AdamE.AppNav.State.NavigationState? left, AdamE.AppNav.State.NavigationState? right) -> bool
+static AdamE.AppNav.State.NavigationState.operator ==(AdamE.AppNav.State.NavigationState? left, AdamE.AppNav.State.NavigationState? right) -> bool

@@ -38,6 +38,12 @@ public abstract class NavigationNode : IEquatable<NavigationNode>
     // node without walking its tree.
     internal abstract bool ContainsSplit { get; }
 
+    // Records the id of every route entry this node holds, at any depth, as used by the window at a position, so that
+    // the navigation state can check that no id is used twice. It stops at the first id that is already recorded and
+    // returns false, with the position of the window that used it first, which can be the same window. Checking each
+    // id as the walk reaches it keeps the walk short for a tree that repeats one, however the tree is shaped.
+    internal abstract bool TryAddEntryIds(Dictionary<string, int> owners, int window, out int earlier);
+
     /// <summary>
     /// Determines whether this node equals another: whether they are of the same type and their content is equal, as
     /// the node type describes.

@@ -113,6 +113,21 @@ public sealed class StackNode : NavigationNode, IEquatable<StackNode>
     // A stack holds route entries only.
     internal override bool ContainsSplit => false;
 
+    internal override bool TryAddEntryIds(Dictionary<string, int> owners, int window, out int earlier)
+    {
+        foreach (RouteEntry entry in _entries)
+        {
+            if (!owners.TryAdd(entry.Id, window))
+            {
+                earlier = owners[entry.Id];
+                return false;
+            }
+        }
+
+        earlier = -1;
+        return true;
+    }
+
     /// <summary>
     /// Returns a stack with the same id as this one and the given entries, by the rules of the constructor.
     /// </summary>

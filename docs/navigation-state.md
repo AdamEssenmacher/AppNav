@@ -1,6 +1,13 @@
 # Navigation state
 
-[Navigation state](architecture.md#the-central-idea) is where the app is, in application terms, held as immutable values rather than as pages, controls or view models. For now this page describes [route entries](#route-entries), the leaves of the state, [stacks](#stacks) of them, [branch hosts](#branch-hosts), [split layouts](#split-layouts), [modals](#modals) and [windows](#windows), and how to [make a changed copy](#making-a-changed-copy) of each; the rest of the state arrives with the code that builds it.
+[Navigation state](architecture.md#the-central-idea) is where the app is, in application terms, held as immutable values rather than as pages, controls or view models. It is a tree:
+
+- a [`NavigationState`](#the-state) holds windows, and says which is active;
+- a [`WindowNode`](#windows) holds the content at its root and the [modals](#modals) over it;
+- content is a [stack](#stacks) of route entries, a [branch host](#branch-hosts), such as tabs, or a [split layout](#split-layouts) of two columns;
+- the leaves are [route entries](#route-entries), each one occurrence of a route.
+
+Every part is valid from the moment it exists, because a part that breaks a rule cannot be made: its constructor throws. A change is a new value, and each type has methods that [make a changed copy](#making-a-changed-copy).
 
 ## Route entries
 
@@ -267,6 +274,53 @@ The root is what the window shows under any modals: a stack, a branch host or a 
 - A window's `ToString` prints only its full type name.
 - A window is a class, not a record, so there is no `with` expression to copy it; a different window is a new one, made with its constructor or with the methods that [make a changed copy](#making-a-changed-copy). It is immutable and safe to share across threads as far as its root and its modals are.
 
+## The state
+
+A `NavigationState` is the whole of where the app is: its windows, and which of them is the active one.
+
+```csharp
+using AdamE.AppNav;
+using AdamE.AppNav.State;
+
+NavigationState state = new(
+[
+    new WindowNode("main", new StackNode("root", [new RouteEntry("home", new HomeRoute())])),
+    new WindowNode("second", new StackNode("root", [new RouteEntry("item-42", new ItemRoute(42))])),
+]);
+
+Console.WriteLine(state.Windows.Count);              // 2
+Console.WriteLine(state.ActiveWindowId);             // main: the first window, since none was named
+Console.WriteLine(state.FindWindow("second")?.Id);   // second
+
+NavigationState other = state.WithActiveWindow("second");
+Console.WriteLine(other.ActiveWindowId);             // second
+Console.WriteLine(state.ActiveWindowId);             // main: the original is unchanged
+
+Console.WriteLine(NavigationState.Empty.ActiveWindow is null);   // True
+
+public sealed record HomeRoute : AppRoute;
+public sealed record ItemRoute(int Id) : AppRoute;
+```
+
+A state is valid from the moment it exists. Three rules hold for every state, and a state that would break one cannot be made:
+
+- **The ids of its windows are distinct**, so that an id names one window.
+- **When it has windows, exactly one is the active window.** `new NavigationState(windows)` makes the first window active, and `new NavigationState(windows, activeWindowId)` the one named, which must be one of the windows. So `ActiveWindow` and `ActiveWindowId` are `null` only for a state with no windows, and there is one way to write a state whose first window is active: the two constructors give equal states for it.
+- **The id of every route entry is used once in the whole state.** That counts every entry of every window: in the root and in the modals, in every branch of a host, selected or not, in both columns of a split, and a modal's own entry as well as those of its content. So the id of a route entry names one occurrence of a route, wherever it is, and whatever is kept for an entry, by its id, is kept for exactly one. The same route can be in a state any number of times, under different entry ids.
+
+All ids are compared ordinally and case-sensitively. The ids of stacks, hosts, splits and modals need not be distinct across a state: only a stack's entries, a host's branches, a window's modals and a state's windows are told apart by them, each within what holds them.
+
+- `NavigationState.Empty` is the state with no windows. `new NavigationState([])` equals it. An active window id cannot be given with no windows: it throws `ArgumentException` whose `ParamName` is `activeWindowId`, as an id that names no window does.
+- A `null` collection of windows throws `ArgumentNullException`, and a `null` window in it, two windows with the same id, or a route-entry id used twice throws `ArgumentException`. For all of these the `ParamName` is `windows`. The windows are checked before the active window id.
+- The messages of these exceptions never contain an id. They name a window by its position, counted from zero, as in `The windows at positions 0 and 2 of a navigation state both use the id of a route entry.` or `The window at position 1 of a navigation state uses the id of a route entry twice.`
+- A window on its own does not check that its route-entry ids are used once: two branches of a host, or a root and a modal, can share one until the window is in a state. A stack does check its own entries. So a window that no state would accept can exist, but no state can hold it.
+- Each route-entry id is checked as the state reaches it, so a state that repeats one is refused at the first repeat, without reading the rest of its windows.
+- The windows are enumerated once, one at a time, and copied when the state is made, so a later change to the collection they came from does not change the state. `Windows` is a read-only list in the order given, and cannot be cast to a collection that can be changed.
+- `FindWindow(id)` returns the window with an id, or `null` when the state has none with it.
+- Two states are equal when they have equal windows in the same order and the same active window. Equal states have equal hash codes; `==` and `!=` agree with `Equals`, and two `null` states are equal.
+- A state's `ToString` prints only its full type name.
+- A state is a class, not a record, so there is no `with` expression to copy it; a different state is a new one, made with its constructor or with the methods that [make a changed copy](#making-a-changed-copy). It is immutable and safe to share across threads as far as the routes and metadata values of its entries are.
+
 ## Making a changed copy
 
 Every part of the state is immutable, so a change is a new value. Each type has methods that return a copy with one thing changed and leave the original as it was:
@@ -293,6 +347,9 @@ Every part of the state is immutable, so a change is a new value. Each type has 
 | | `PushModal(modal)` | has the modal on top |
 | | `PopModal()` | has every modal but the one on top |
 | | `WithModals(modals)` | has the modals given, or none for an empty collection |
+| `NavigationState` | `WithWindow(window)` | has the window of the same id replaced, in the same place |
+| | `AddWindow(window)` | has the window after the others |
+| | `WithActiveWindow(id)` | has another window active |
 
 ```csharp
 using AdamE.AppNav;
@@ -328,5 +385,6 @@ public sealed record ItemRoute(int Id) : AppRoute;
 - `Push` throws `ArgumentException` whose `ParamName` is `entry` for an entry whose id an entry of the stack already has, and `ArgumentNullException` with the same `ParamName` for a `null` one. `Pop` throws `InvalidOperationException` for a stack of one entry, since a stack always has at least one: check `Entries.Count` first, and where the last entry goes, remove the stack from what holds it. `PushModal` and `PopModal` are their counterparts for the modals of a window: `PushModal` throws `ArgumentException` whose `ParamName` is `modal` for a modal whose id the window already has, and `ArgumentNullException` with the same `ParamName` for a `null` one, and `PopModal` throws `InvalidOperationException` for a window with no modals.
 - `WithBranch` replaces the branch that has the id of the one given, and throws `ArgumentException` when the host has none, so a misspelled id is not silently ignored. `WithBranches` keeps the selected and default branch ids, so the branches given must include them; it throws `ArgumentException` whose `ParamName` is `branches` otherwise. To change the branches and the selection together, make a new host.
 - `WithSecondary(content)` and `WithoutSecondary()` set the compact column as the constructors with the same arguments do, whatever it was: selecting something shows it, and clearing the selection shows the primary column. Use `WithSecondary(content, column)` or `WithCompactColumn(column)` to choose. Both overloads of `WithSecondary` throw `ArgumentNullException` for a `null` content, although the constructor that takes a compact column accepts one: use `WithoutSecondary()` to clear the selection.
+- `WithWindow` replaces the window that has the id of the one given, keeps the active window id, and throws `ArgumentException` when the state has no such window; `AddWindow` throws it for a window whose id the state already has. A window added to a state with no windows becomes the active one. Both check the new window against the rest of the state, so one that uses a route-entry id already used throws `ArgumentException` whose `ParamName` is `window`, and whose message says whether the window uses the id twice itself or shares it with another window, which it names by its position. To remove a window, make a new state from the windows that stay, and say which is active.
 - The messages of the exceptions these methods throw never contain an id.
 - A copy shares the parts it did not change with the original, which is safe because they are immutable.
