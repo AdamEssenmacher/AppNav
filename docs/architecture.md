@@ -27,7 +27,7 @@ flowchart TD
     T -. redirect .-> T
     P -. redirect .-> T
     T -->|error, cancellation, redirect limit or loop| F[State and history unchanged]
-    M -->|no match or invalid value| F
+    M -->|no match, invalid value or error| F
     P -->|error, cancellation, redirect limit or loop| F
     L -->|error or cancellation| F
     A -->|failure or cancellation| F
@@ -54,7 +54,7 @@ flowchart TD
 6. **Present.** The router passes the plan to the presenter's `ApplyAsync`, which changes the navigation surface to match.
 7. **Commit.** Only after `ApplyAsync` succeeds does the router make the target its current state and add an entry to its **history**, a bounded record of committed operations.
 
-A successful navigation returns a `NavigationResult` with the final route, the applied plan and the committed state. Every navigation failure throws instead: an unmatched URI, a URI that matches a template but carries an invalid value, a redirect beyond the limit, a redirect loop, an exception from a transformer, policy, planner or presenter, or from a route's own `Equals` or `GetHashCode` where the router compares targets, or from the `Equals` of a route or of a metadata value where the context of a policy or of the planner is made, a transformer or a policy that returns no request or a request whose source, time or provenance is not equal to the given request's, a planner that returns no plan or a plan that is not for a navigation, or cancellation. A cancellation is such a failure, and throws `OperationCanceledException`, whichever step observed it. A policy that sends a request somewhere else does not fail the navigation, which goes on to the other target and succeeds if nothing else stops it; a policy that refuses a request throws, which is one of the failures above. A navigation that fails at any step leaves state and history unchanged.
+A successful navigation returns a `NavigationResult` with the final route, the applied plan and the committed state. Every navigation failure throws instead: an unmatched URI, a URI that matches a template but carries an invalid value, an exception from matching a URI, the application's create functions, constraints and codecs included, a redirect beyond the limit, a redirect loop, an exception from a transformer, policy, planner or presenter, or from a route's own `Equals` or `GetHashCode` where the router compares targets, or from the `Equals` of a route or of a metadata value where the context of a policy or of the planner is made, a transformer or a policy that returns no request or a request whose source, time or provenance is not equal to the given request's, a planner that returns no plan or a plan that is not for a navigation, or cancellation. A cancellation is such a failure, and throws `OperationCanceledException`, whichever step observed it. A policy that sends a request somewhere else does not fail the navigation, which goes on to the other target and succeeds if nothing else stops it; a policy that refuses a request throws, which is one of the failures above. A navigation that fails at any step leaves state and history unchanged.
 
 The pipeline emits structured diagnostic events, correlated by an operation ID, to observers, `ILogger` and an `ActivitySource`.
 
