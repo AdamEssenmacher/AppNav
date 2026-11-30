@@ -38,6 +38,10 @@ namespace AdamE.AppNav.Policies;
 /// link, which only the <see cref="NavigationRequestPolicyContext.Metadata"/> of the context has. So a policy that
 /// sends a request somewhere else says what metadata goes there: it leaves out what was meant for the screen that was
 /// asked for, and puts in what it wants kept, with <see cref="RouterNavigationRequest.WithMetadata(RouteMetadata)"/>.
+/// The disposition and the window the request named stay as well, unless the policy changes them with
+/// <see cref="RouterNavigationRequest.WithDisposition(RouterNavigationDisposition)"/> or
+/// <see cref="RouterNavigationRequest.WithWindowId(string)"/>: a request that asked to replace what is on top still asks
+/// for that at the sign-in screen.
 /// </para>
 /// <para>
 /// <b>How the request arrived stays.</b> The source, the time and the provenance of a request say how it arrived,
@@ -87,7 +91,8 @@ namespace AdamE.AppNav.Policies;
 /// <para>
 /// <b>Failing.</b> An exception a policy throws fails the navigation, and the state the app is in does not change.
 /// It makes no difference whether the exception is thrown by the call or carried by the task it returns, which is
-/// awaited once.
+/// awaited once. An exception from the <see cref="object.Equals(object)"/> of a route or of a metadata value, which
+/// making the context can call, fails the navigation as well, before the policy that context is for is called.
 /// </para>
 /// <para>
 /// <b>Cancelling.</b> The token is cancelled when the navigation is. A policy that waits for anything passes it on.

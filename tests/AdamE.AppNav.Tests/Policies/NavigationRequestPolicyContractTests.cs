@@ -337,6 +337,16 @@ public sealed class NavigationRequestPolicyContractTests
             request, route, RouteMetadata.Empty, NavigationState.Empty, "operation-1");
     }
 
+    // Whether a source is outside the app, as the requests guide groups them. The requests the router makes itself are
+    // neither inside nor outside.
+    private static bool IsFromOutside(NavigationRequestSource source)
+    {
+        return source is NavigationRequestSource.Unknown
+            or NavigationRequestSource.AppLink
+            or NavigationRequestSource.Push
+            or NavigationRequestSource.QrCode;
+    }
+
     // The state of an app that shows a product over its settings screen, in its one window.
     private static NavigationState OnAProduct()
     {
@@ -412,7 +422,7 @@ public sealed class NavigationRequestPolicyContractTests
             CancellationToken cancellationToken = default)
         {
             RouterNavigationRequest request = context.Request;
-            bool fromOutside = request.Source is NavigationRequestSource.AppLink or NavigationRequestSource.Push;
+            bool fromOutside = IsFromOutside(request.Source);
             bool onAProduct = context.CurrentState.ActiveWindow is { Root: StackNode { Top.Route: ProductRoute } };
             return ValueTask.FromResult(
                 context.Route is ProductRoute
@@ -442,7 +452,7 @@ public sealed class NavigationRequestPolicyContractTests
                     : throw new OperationCanceledException(cancellationToken);
             }
 
-            if (context.Route is not FileRoute || context.Request.Source is NavigationRequestSource.InAppCommand)
+            if (context.Route is not FileRoute || !IsFromOutside(context.Request.Source))
                 return ValueTask.FromResult(context.Request);
 
             var refused = new UnauthorizedAccessException("A file cannot be opened from outside the app.");
