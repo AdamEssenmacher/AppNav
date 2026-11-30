@@ -310,3 +310,12 @@ override AdamE.AppNav.Planning.NavigationPlan.Equals(object? obj) -> bool
 override AdamE.AppNav.Planning.NavigationPlan.GetHashCode() -> int
 static AdamE.AppNav.Planning.NavigationPlan.operator !=(AdamE.AppNav.Planning.NavigationPlan? left, AdamE.AppNav.Planning.NavigationPlan? right) -> bool
 static AdamE.AppNav.Planning.NavigationPlan.operator ==(AdamE.AppNav.Planning.NavigationPlan? left, AdamE.AppNav.Planning.NavigationPlan? right) -> bool
+AdamE.AppNav.Planning.IAppNavigationPlanner
+AdamE.AppNav.Planning.IAppNavigationPlanner.CreatePlanAsync(AdamE.AppNav.Planning.NavigationPlanningContext! context, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<AdamE.AppNav.Planning.NavigationPlan!>
+AdamE.AppNav.Planning.NavigationPlanningContext
+AdamE.AppNav.Planning.NavigationPlanningContext.CurrentState.get -> AdamE.AppNav.State.NavigationState!
+AdamE.AppNav.Planning.NavigationPlanningContext.Metadata.get -> AdamE.AppNav.RouteMetadata!
+AdamE.AppNav.Planning.NavigationPlanningContext.NavigationPlanningContext(AdamE.AppNav.Requests.RouterNavigationRequest! request, AdamE.AppNav.AppRoute! route, AdamE.AppNav.RouteMetadata! metadata, AdamE.AppNav.State.NavigationState! currentState, string! operationId) -> void
+AdamE.AppNav.Planning.NavigationPlanningContext.OperationId.get -> string!
+AdamE.AppNav.Planning.NavigationPlanningContext.Request.get -> AdamE.AppNav.Requests.RouterNavigationRequest!
+AdamE.AppNav.Planning.NavigationPlanningContext.Route.get -> AdamE.AppNav.AppRoute!
