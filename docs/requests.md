@@ -151,7 +151,7 @@ Console.WriteLine(provenance);                          // AdamE.AppNav.Requests
 
 ## Keeping requests for later
 
-Some requests cannot be carried out when they arrive: a link opened before the user has signed in, for example. An `IDeferredNavigationRequestStore` keeps such requests so that they can be replayed later, and `InMemoryDeferredNavigationRequestStore` is one that keeps them in memory for as long as the app runs.
+Some requests cannot be carried out when they arrive: a link opened before the user has signed in, for example. An `IDeferredNavigationRequestStore` keeps such requests so that they can be replayed later, and `InMemoryDeferredNavigationRequestStore` is one that keeps them in memory for as long as the app runs. The [access gate](access-gate.md) is a request policy that puts a request in the store when the app decides it has to wait.
 
 ```csharp
 using AdamE.AppNav;

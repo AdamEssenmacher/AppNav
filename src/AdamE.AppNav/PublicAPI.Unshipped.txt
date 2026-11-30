@@ -335,3 +335,17 @@ AdamE.AppNav.Policies.NavigationRequestPolicyContext.NavigationRequestPolicyCont
 AdamE.AppNav.Policies.NavigationRequestPolicyContext.OperationId.get -> string!
 AdamE.AppNav.Policies.NavigationRequestPolicyContext.Request.get -> AdamE.AppNav.Requests.RouterNavigationRequest!
 AdamE.AppNav.Policies.NavigationRequestPolicyContext.Route.get -> AdamE.AppNav.AppRoute!
+AdamE.AppNav.Policies.AccessGateNavigationPolicy
+AdamE.AppNav.Policies.AccessGateNavigationPolicy.AccessGateNavigationPolicy(AdamE.AppNav.Policies.INavigationAccessEvaluator! evaluator, AdamE.AppNav.Requests.IDeferredNavigationRequestStore! deferredRequests) -> void
+AdamE.AppNav.Policies.AccessGateNavigationPolicy.ApplyAsync(AdamE.AppNav.Policies.NavigationRequestPolicyContext! context, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<AdamE.AppNav.Requests.RouterNavigationRequest!>
+AdamE.AppNav.Policies.INavigationAccessEvaluator
+AdamE.AppNav.Policies.INavigationAccessEvaluator.EvaluateAsync(AdamE.AppNav.Policies.NavigationRequestPolicyContext! context, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<AdamE.AppNav.Policies.NavigationAccessDecision!>
+AdamE.AppNav.Policies.NavigationAccessDecision
+AdamE.AppNav.Policies.NavigationAccessDecision.DefersRequest.get -> bool
+AdamE.AppNav.Policies.NavigationAccessDecision.IsAllowed.get -> bool
+AdamE.AppNav.Policies.NavigationAccessDecision.RedirectDisposition.get -> AdamE.AppNav.Requests.RouterNavigationDisposition?
+AdamE.AppNav.Policies.NavigationAccessDecision.RedirectMetadata.get -> AdamE.AppNav.RouteMetadata?
+AdamE.AppNav.Policies.NavigationAccessDecision.RedirectRoute.get -> AdamE.AppNav.AppRoute?
+static AdamE.AppNav.Policies.NavigationAccessDecision.Allow() -> AdamE.AppNav.Policies.NavigationAccessDecision!
+static AdamE.AppNav.Policies.NavigationAccessDecision.DeferAndRedirect(AdamE.AppNav.AppRoute! route, AdamE.AppNav.RouteMetadata? metadata = null, AdamE.AppNav.Requests.RouterNavigationDisposition? disposition = null) -> AdamE.AppNav.Policies.NavigationAccessDecision!
+static AdamE.AppNav.Policies.NavigationAccessDecision.Redirect(AdamE.AppNav.AppRoute! route, AdamE.AppNav.RouteMetadata? metadata = null, AdamE.AppNav.Requests.RouterNavigationDisposition? disposition = null) -> AdamE.AppNav.Policies.NavigationAccessDecision!

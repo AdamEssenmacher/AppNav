@@ -6,6 +6,8 @@ Once a [request](requests.md) has been resolved to a route, the app's own code d
 
 An `INavigationRequestPolicy` decides what becomes of a navigation request once the route it stands for is known: it lets it go on, as it is or with a part changed, sends it somewhere else, or refuses it, which fails the navigation. An app supplies any number of policies, or none. A policy is where the app says whether a request is allowed as it is. A [request transformer](transformers.md), which runs before the route is known, is for putting a request into the form the app uses.
 
+The library supplies one policy, the [access gate](access-gate.md), for the usual case of screens that need a signed-in user: it can keep a request for later as well as send the navigation to the sign-in screen. The policy below is written by hand, to show what a policy is.
+
 This policy sends every request to the sign-in screen while no user is signed in. It lets a request for the sign-in screen itself go on, and it leaves the metadata of a request it sends there behind, since that was meant for the screen that was asked for.
 
 ```csharp

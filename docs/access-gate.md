@@ -1,0 +1,126 @@
+# The access gate
+
+Most apps have screens that need a signed-in user. The access gate is the [request policy](policies.md) the library supplies for that: the app says who may go where, and the gate sends a navigation that is not allowed to another screen, keeping the request for later where the app says so. This guide describes the gate, the evaluator the app writes for it, and the decision the evaluator returns. The types are in the `AdamE.AppNav.Policies` namespace.
+
+## The gate
+
+An `AccessGateNavigationPolicy` is made from an `INavigationAccessEvaluator`, which the app writes, and an [`IDeferredNavigationRequestStore`](requests.md#keeping-requests-for-later), the store the app replays from. Each time the gate is given a request it asks the evaluator, which returns a `NavigationAccessDecision`: allow the request, redirect the navigation, or defer the request and redirect.
+
+This evaluator sends every request to the sign-in screen while no user is signed in. A link from outside the app is kept, so that it can be replayed once the user has signed in, and a request from inside the app is dropped.
+
+```csharp
+using AdamE.AppNav;
+using AdamE.AppNav.Policies;
+using AdamE.AppNav.Requests;
+using AdamE.AppNav.State;
+
+bool signedIn = false;
+var store = new InMemoryDeferredNavigationRequestStore();
+INavigationRequestPolicy gate = new AccessGateNavigationPolicy(new SignedInOnly(() => signedIn), store);
+RouterNavigationRequest link = RouterNavigationRequest.FromUri(
+    new Uri("/account", UriKind.Relative), NavigationRequestSource.AppLink);
+
+RouterNavigationRequest sent = await gate.ApplyAsync(
+    new NavigationRequestPolicyContext(
+        link, new AccountRoute(), link.Metadata, NavigationState.Empty, "operation-1"));
+RouterNavigationRequest atSignIn = await gate.ApplyAsync(
+    new NavigationRequestPolicyContext(
+        sent, new SignInRoute(), sent.Metadata, NavigationState.Empty, "operation-1"));
+
+Console.WriteLine(sent.Route);                              // SignInRoute { }
+Console.WriteLine(sent.Source);                             // AppLink
+Console.WriteLine(sent.Timestamp == link.Timestamp);        // True
+Console.WriteLine(ReferenceEquals(atSignIn, sent));         // True
+
+signedIn = true;
+await using (IDeferredNavigationRequestLease lease = await store.AcquireReplayLeaseAsync())
+{
+    RouterNavigationRequest kept = lease.Requests[0];
+    RouterNavigationRequest allowed = await gate.ApplyAsync(
+        new NavigationRequestPolicyContext(
+            kept, new AccountRoute(), kept.Metadata, NavigationState.Empty, "operation-2"));
+
+    Console.WriteLine(lease.Requests.Count);                // 1
+    Console.WriteLine(ReferenceEquals(kept, link));         // True
+    Console.WriteLine(ReferenceEquals(allowed, link));      // True
+}
+
+public sealed class SignedInOnly(Func<bool> signedIn) : INavigationAccessEvaluator
+{
+    public ValueTask<NavigationAccessDecision> EvaluateAsync(
+        NavigationRequestPolicyContext context,
+        CancellationToken cancellationToken = default)
+    {
+        if (signedIn() || context.Route is SignInRoute)
+            return ValueTask.FromResult(NavigationAccessDecision.Allow());
+
+        bool fromOutside = context.Request.Source
+            is NavigationRequestSource.AppLink or NavigationRequestSource.Push or NavigationRequestSource.QrCode;
+
+        return ValueTask.FromResult(
+            fromOutside
+                ? NavigationAccessDecision.DeferAndRedirect(new SignInRoute())
+                : NavigationAccessDecision.Redirect(new SignInRoute()));
+    }
+}
+
+public sealed record SignInRoute : AppRoute;
+public sealed record AccountRoute : AppRoute;
+```
+
+The gate is a request policy like any other, and [what a policy must keep to](policies.md#the-policy) holds for it. It runs where the app puts it among its policies, and is given the request as the transformers and the policies before it left it.
+
+- **An allowed request goes on as it is.** For `Allow` the gate returns the request it was given, the same instance, and the store is not touched.
+- **A redirect is a copy of the request that goes to the route of the decision.** For `Redirect` and `DeferAndRedirect` the gate returns a copy of the request it was given whose target is the route of the decision, also when the request was made for a URI. Its metadata is the metadata of the decision, which is none unless the evaluator gave some: the metadata of the request that was asked was meant for the screen that was asked for, and does not go along. Its disposition is the one of the decision, or the one the request has when the decision names none.
+- **How the request arrived stays, and so does its window.** The source, the time and the provenance of the copy are those of the request, [as every policy must keep them](policies.md#the-policy): a navigation that began as a link from outside the app is still one at the sign-in screen. The copy is for the window the request was for. A decision names no window.
+- **A redirect starts the navigation again.** The copy has another target, so the navigation starts again with it, and the gate is given it in turn and asks the evaluator about it. The example is then given the request for the sign-in screen, and allows it.
+- **A deferred request is kept whole.** For `DeferAndRedirect` the gate first enqueues the request it was given in the store, the same instance, with its own target, metadata and disposition, and waits for that before it returns. A request made for a URI is kept with the URI and with the metadata it carried, not with what the match read from the link, which a replay reads again. [The store keeps one of each request](requests.md#keeping-requests-for-later), so a request that is deferred again is not kept twice.
+- **The request stays in the store whether or not the navigation to the other route then succeeds.** It is kept because it could not be carried out, which is so either way. Nothing in the gate replays it: the app does, when the request can be carried out, as after sign-in.
+- **A mistake of the evaluator fails the navigation.** The gate throws `InvalidOperationException` when the evaluator returns `null`, and when it redirects to a route that equals the route the request already resolved to, the `Route` of the context. In each case no request is kept, and the message contains no part of the request, of a route or of metadata. The route of the context is asked whether it equals the one of the decision, with its `Equals`, and an exception that throws propagates unchanged.
+- **The gate catches nothing.** An exception from the evaluator, which is how an evaluator refuses a request, and an exception from the store both fail the navigation, as one from any policy does.
+- **The gate passes its token to the evaluator and to the store, and does not look at it itself.** A store that is given a cancelled token keeps nothing and its call is cancelled, which ends the navigation. Where the evaluator allows or redirects a request although the token is cancelled, the gate returns the request.
+- **A policy whose work is only for requests that are allowed goes after the gate.** A policy that runs before the gate has run by the time a request is turned away, and what it changed is in the request that is kept. A policy that runs after the gate is not given a request the gate turned away, since a redirect starts the policies again from the first.
+- **A gate can be shared.** It holds nothing but its evaluator and its store, so several routers can share one and call it at once, as far as its evaluator can be. A gate cannot be made without an evaluator or without a store: the constructor throws `ArgumentNullException` whose `ParamName` is `evaluator` or `deferredRequests`, the evaluator checked first. A `null` context throws `ArgumentNullException` whose `ParamName` is `context`, and the evaluator is not asked.
+
+## The evaluator
+
+An `INavigationAccessEvaluator` is the app's part of the gate. Its one method, `EvaluateAsync`, is given the [context the gate was given](policies.md#what-a-policy-is-given) and the token of the navigation, and returns a decision.
+
+- **The gate calls the evaluator once each time the gate is given a request:** once the request has been resolved to a route, and again for the request a redirect led to, the gate's own redirect included. The context is never `null`.
+- **The destination is the context's.** An evaluator reads where the request goes from the `Route` and `Metadata` of the context, not from the request, whose route is `null` when it was made for a URI.
+- **An evaluator returns a decision,** which is not `null`. One that returns `null` fails the navigation.
+- **An evaluator allows the route it sends to.** A redirect runs the policies again, so the evaluator is asked about the request for the route it sent the navigation to, and must allow it, as the example allows a request for the sign-in screen. A decision that redirects to a route that equals the one the request already resolved to fails the navigation, and no request is kept.
+- **An evaluator refuses a request by throwing,** which fails the navigation, and no request is kept. It makes no difference whether the exception is thrown by the call or carried by the task it returns, which is awaited once. There is no decision that refuses.
+- **What an evaluator does besides deciding** is done whether or not the navigation then succeeds, and can be done more than once in one navigation, as [for any policy](policies.md#the-policy).
+- **The token is cancelled when the navigation is.** An evaluator that waits for anything passes it on. One that stops because of the token throws `OperationCanceledException`, or returns a task that is cancelled, which ends the navigation as any exception from a policy does. An evaluator need not look at the token.
+- **The call can come from any thread.** An evaluator of a gate that several routers share can be called by them at once. An evaluator must not start another operation on the router that called it and wait for it: operations run one at a time, so the two would wait for each other forever.
+
+## The decision
+
+A `NavigationAccessDecision` is made with one of three methods.
+
+| Method | What becomes of the request | Where the navigation goes |
+| --- | --- | --- |
+| `Allow()` | it goes on as it is | where the request asked |
+| `Redirect(route, metadata, disposition)` | it is dropped | to the route |
+| `DeferAndRedirect(route, metadata, disposition)` | it is kept in the store of the gate | to the route |
+
+The metadata and the disposition can be left out.
+
+- `metadata` is the metadata that goes to the route. Left out or `null`, none goes.
+- `disposition` is the [disposition](requests.md#dispositions) the navigation goes on with. Left out or `null`, the navigation keeps the one the request has. `Auto` is a disposition like the others: a decision that names it puts it in place of the request's.
+
+A decision has these parts.
+
+| Part | What it is |
+| --- | --- |
+| `IsAllowed` | whether the request is allowed. When it is `false`, `RedirectRoute` and `RedirectMetadata` are not `null` |
+| `DefersRequest` | whether the request is kept in the store before the navigation is sent elsewhere: `true` only for a decision made with `DeferAndRedirect` |
+| `RedirectRoute` | the route the navigation is sent to, or `null` when the request is allowed |
+| `RedirectMetadata` | the metadata that goes to the route, which has no entries when none was given, or `null` when the request is allowed |
+| `RedirectDisposition` | the disposition the navigation goes on with, or `null` when it keeps the one the request has, as it does when none was given and when the request is allowed |
+
+- A `null` route throws `ArgumentNullException` whose `ParamName` is `route`. A disposition that is not a value of `RouterNavigationDisposition` throws `ArgumentOutOfRangeException` whose `ParamName` is `disposition`, and which gives the number that was passed. The route is checked first.
+- A decision is compared by reference: two decisions made from the same parts are different decisions. `Allow()` returns the same decision every time.
+- Its `ToString` prints only the full name of its type, and the exceptions its methods raise contain no part of a route or of metadata. Making a decision calls no code of the app.
+- A decision is a class, not a record, so there is no `with` expression to copy it. It is immutable and safe to share across threads as far as its route and the values of its metadata are.
