@@ -28,12 +28,13 @@ namespace AdamE.AppNav.Policies;
 /// <b>The route it sends to is allowed.</b> A redirect runs the policies again, so the evaluator is asked about the
 /// request for the route it sent the navigation to, and must allow it. A decision that redirects to a route that
 /// equals the one the request already resolved to is a mistake of the evaluator, and fails the navigation: the gate
-/// throws <see cref="InvalidOperationException"/>, and keeps no request.
+/// throws <see cref="InvalidOperationException"/>, and that call of the gate keeps no request. A request the gate
+/// kept when it sent the navigation there stays in the store.
 /// </para>
 /// <para>
 /// <b>Refusing.</b> An evaluator refuses a request by throwing. The gate does not catch the exception, so it fails
-/// the navigation as one from any policy does, and no request is kept. It makes no difference whether the exception
-/// is thrown by the call or carried by the task it returns, which is awaited once.
+/// the navigation as one from any policy does, and that call of the gate keeps no request. It makes no difference
+/// whether the exception is thrown by the call or carried by the task it returns, which is awaited once.
 /// </para>
 /// <para>
 /// <b>What else an evaluator does.</b> An evaluator is part of a policy, and what a request policy must keep to

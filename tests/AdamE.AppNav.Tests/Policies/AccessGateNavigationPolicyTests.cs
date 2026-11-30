@@ -454,6 +454,89 @@ public sealed class AccessGateNavigationPolicyTests
         Assert.Equal(0, store.Calls);
     }
 
+    // A context keeps the route it was given, which can be another instance than the request's. It is the one asked.
+    [Fact]
+    public async Task ForARequestMadeForARouteTheRouteOfTheContextIsAskedNotTheRequests()
+    {
+        AskedRoute ofTheRequest = new();
+        AskedRoute ofTheContext = new();
+        AskedRoute ofTheDecision = new();
+        var gate = new AccessGateNavigationPolicy(
+            new Evaluator(_ => NavigationAccessDecision.Redirect(ofTheDecision)), new RecordingStore());
+        NavigationRequestPolicyContext context = Context(RouteRequest(ofTheRequest), ofTheContext);
+        int askedByTheContext = ofTheRequest.TimesAsked;
+
+        await Assert.ThrowsAsync<InvalidOperationException>(
+            async () => await gate.ApplyAsync(context, TestContext.Current.CancellationToken));
+
+        Assert.Equal(askedByTheContext, ofTheRequest.TimesAsked);
+        Assert.Equal(1, ofTheContext.TimesAsked);
+        Assert.Equal(0, ofTheDecision.TimesAsked);
+    }
+
+    // The call that fails keeps nothing, and what an earlier call of the same navigation kept stays: an evaluator
+    // that defers a link and does not allow the route it sent to fails on the second call, with the link kept.
+    [Fact]
+    public async Task ARequestKeptByAnEarlierCallStaysWhenALaterCallFails()
+    {
+        var store = new InMemoryDeferredNavigationRequestStore();
+        var gate = new AccessGateNavigationPolicy(
+            new Evaluator(_ => NavigationAccessDecision.DeferAndRedirect(new SignInRoute())), store);
+        RouterNavigationRequest link = Link("/account");
+
+        RouterNavigationRequest sent = await gate.ApplyAsync(
+            Context(link, new AccountRoute()), TestContext.Current.CancellationToken);
+        InvalidOperationException exception = await Assert.ThrowsAsync<InvalidOperationException>(
+            async () => await gate.ApplyAsync(
+                Context(sent, new SignInRoute()), TestContext.Current.CancellationToken));
+
+        Assert.Equal(SameRouteMessage, exception.Message);
+        await using IDeferredNavigationRequestLease lease =
+            await store.AcquireReplayLeaseAsync(TestContext.Current.CancellationToken);
+        Assert.Same(link, Assert.Single(lease.Requests));
+    }
+
+    // A replayed request that is deferred again while the lease of the replay holds it is a new deferral to the
+    // store: acknowledging the replayed one does not remove it. One that is only redirected is removed for good.
+    [Theory]
+    [InlineData(true, 1)]
+    [InlineData(false, 0)]
+    public async Task AReplayedRequestThatIsTurnedAwayAgainStaysOnlyWhenItIsDeferredAgain(bool defersAgain, int left)
+    {
+        bool defers = true;
+        var store = new InMemoryDeferredNavigationRequestStore();
+        var gate = new AccessGateNavigationPolicy(new Evaluator(_ => Decide(defers, new SignInRoute())), store);
+        RouterNavigationRequest link = Link("/account");
+        await gate.ApplyAsync(Context(link, new AccountRoute()), TestContext.Current.CancellationToken);
+
+        defers = defersAgain;
+        await using (IDeferredNavigationRequestLease lease =
+            await store.AcquireReplayLeaseAsync(TestContext.Current.CancellationToken))
+        {
+            RouterNavigationRequest replayed = await gate.ApplyAsync(
+                Context(lease.Requests[0], new AccountRoute()), TestContext.Current.CancellationToken);
+            await lease.AcknowledgeAsync(0, TestContext.Current.CancellationToken);
+
+            Assert.Equal(new SignInRoute(), replayed.Route);
+        }
+
+        await using IDeferredNavigationRequestLease next =
+            await store.AcquireReplayLeaseAsync(TestContext.Current.CancellationToken);
+        Assert.Equal(left, next.Requests.Count);
+    }
+
+    // A null context fails through the task, like every failure of the gate: the call itself does not throw.
+    [Fact]
+    public void ANullContextFailsThroughTheTask()
+    {
+        var gate = new AccessGateNavigationPolicy(
+            new Evaluator(_ => NavigationAccessDecision.Allow()), new RecordingStore());
+
+        ValueTask<RouterNavigationRequest> applying = gate.ApplyAsync(null!, TestContext.Current.CancellationToken);
+
+        Assert.True(applying.IsFaulted);
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
