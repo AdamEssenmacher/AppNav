@@ -32,13 +32,27 @@ public sealed class NavigationRequestEnumTests
             Enum.GetNames<NavigationRequestSource>());
     }
 
+    // A value is compiled into the code that uses it, so the number of a source never changes once released.
+    [Theory]
+    [InlineData(NavigationRequestSource.Unknown, 0)]
+    [InlineData(NavigationRequestSource.InAppCommand, 1)]
+    [InlineData(NavigationRequestSource.AppLink, 2)]
+    [InlineData(NavigationRequestSource.Push, 3)]
+    [InlineData(NavigationRequestSource.QrCode, 4)]
+    [InlineData(NavigationRequestSource.Test, 5)]
+    [InlineData(NavigationRequestSource.HostReconciliation, 6)]
+    [InlineData(NavigationRequestSource.HostBack, 7)]
+    public void EverySourceKeepsItsNumber(NavigationRequestSource source, int number)
+    {
+        Assert.Equal(number, (int)source);
+    }
+
     [Fact]
     public void EverySourceHasItsOwnValue()
     {
         NavigationRequestSource[] values = Enum.GetValues<NavigationRequestSource>();
 
         Assert.Equal(values.Length, values.Distinct().Count());
-        Assert.All(values, value => Assert.True(Enum.IsDefined(value)));
     }
 
     [Fact]
@@ -56,12 +70,22 @@ public sealed class NavigationRequestEnumTests
             Enum.GetNames<RouterNavigationDisposition>());
     }
 
+    // A value is compiled into the code that uses it, so the number of a disposition never changes once released.
+    [Theory]
+    [InlineData(RouterNavigationDisposition.Auto, 0)]
+    [InlineData(RouterNavigationDisposition.Contextual, 1)]
+    [InlineData(RouterNavigationDisposition.Canonical, 2)]
+    [InlineData(RouterNavigationDisposition.ReplaceCurrent, 3)]
+    public void EveryDispositionKeepsItsNumber(RouterNavigationDisposition disposition, int number)
+    {
+        Assert.Equal(number, (int)disposition);
+    }
+
     [Fact]
     public void EveryDispositionHasItsOwnValue()
     {
         RouterNavigationDisposition[] values = Enum.GetValues<RouterNavigationDisposition>();
 
         Assert.Equal(values.Length, values.Distinct().Count());
-        Assert.All(values, value => Assert.True(Enum.IsDefined(value)));
     }
 }

@@ -10,7 +10,9 @@ namespace AdamE.AppNav.Requests;
 /// request is to be carried out, not of where it goes: the same destination can be reached with any of them.
 /// </para>
 /// <para>
-/// The numbers of these values are not a format: nothing in the library stores a disposition by its number.
+/// The numbers of these values are not a storage format: nothing in the library stores a disposition by its number,
+/// and code that stores one should store its name. The numbers are still fixed once released, because a value is
+/// compiled into the code that uses it: a new disposition takes a number that none has had, and none is renumbered.
 /// </para>
 /// </remarks>
 public enum RouterNavigationDisposition
@@ -18,25 +20,26 @@ public enum RouterNavigationDisposition
     /// <summary>
     /// The planner chooses. It is the default value. A planner that follows the request's
     /// <see cref="NavigationRequestSource"/> takes <see cref="Contextual"/> for a request from inside the app or a
-    /// test, which continues from where the user is, and <see cref="Canonical"/> for any other, which arrives from
-    /// outside and so cannot rely on where the user is.
+    /// test, which continues from where the user is, and <see cref="Canonical"/> for one from outside, of an unknown
+    /// source, a link, a notification or a QR code, which cannot rely on where the user is. The sources of the
+    /// requests the router makes itself do not come into it: those requests are not planned from a disposition.
     /// </summary>
     Auto = 0,
 
     /// <summary>
     /// Add the destination to where the app is, as pushing it onto the current stack does.
     /// </summary>
-    Contextual,
+    Contextual = 1,
 
     /// <summary>
     /// Show the destination in the shape declared for its route, whatever the app shows now, as a link opened from
     /// outside the app does.
     /// </summary>
-    Canonical,
+    Canonical = 2,
 
     /// <summary>
     /// Put the destination in place of what is on top, as replacing the top entry of the current stack does, so that
     /// going back does not return to what was replaced.
     /// </summary>
-    ReplaceCurrent,
+    ReplaceCurrent = 3,
 }

@@ -16,51 +16,55 @@ namespace AdamE.AppNav.Requests;
 /// are for the requests the router makes itself, for a change that started on the navigation surface.
 /// </para>
 /// <para>
-/// The numbers of these values are not a format: nothing in the library stores a source by its number, and a new
-/// source can be added between two others.
+/// The numbers of these values are not a storage format: nothing in the library stores a source by its number, and
+/// code that stores one should store its name. The numbers are still fixed once released, because a value is
+/// compiled into the code that uses it: a new source takes a number that none has had, and none is renumbered.
 /// </para>
 /// </remarks>
 public enum NavigationRequestSource
 {
     /// <summary>
     /// The source is not known, or the caller did not say. It is the default value, and is treated as coming from
-    /// outside the app.
+    /// outside the app, as <see cref="AppLink"/>, <see cref="Push"/> and <see cref="QrCode"/> are.
     /// </summary>
     Unknown = 0,
 
     /// <summary>
     /// The app's own code or UI asked for the navigation, as when the user taps a button.
     /// </summary>
-    InAppCommand,
+    InAppCommand = 1,
 
     /// <summary>
     /// The platform handed the app a link: an app link, a universal link or a custom-scheme deep link.
     /// </summary>
-    AppLink,
+    AppLink = 2,
 
     /// <summary>
     /// The user acted on a push notification.
     /// </summary>
-    Push,
+    Push = 3,
 
     /// <summary>
     /// The user scanned a QR code.
     /// </summary>
-    QrCode,
+    QrCode = 4,
 
     /// <summary>
     /// A test or a test helper made the request.
     /// </summary>
-    Test,
+    Test = 5,
 
     /// <summary>
     /// The router made the request to take in a change the user made directly on the navigation surface, such as a
-    /// swipe back or the selection of a tab, which the host already shows.
+    /// swipe back or the selection of a tab, which the host already shows. Such a request comes with the state it
+    /// leads to, so it is neither a command from inside the app nor a request from outside it.
     /// </summary>
-    HostReconciliation,
+    HostReconciliation = 6,
 
     /// <summary>
-    /// The router made the request for a Back that the host started, such as a system Back gesture or button.
+    /// The router made the request for a Back that the host started, such as a system Back gesture or button. A
+    /// Back is planned from the current state, so it is neither a command from inside the app nor a request from
+    /// outside it.
     /// </summary>
-    HostBack,
+    HostBack = 7,
 }

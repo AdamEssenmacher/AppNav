@@ -21,7 +21,7 @@ A `NavigationRequestSource` says where a request came from.
 
 - The app names the source of each request it makes. `HostReconciliation` and `HostBack` are for the requests the router makes itself.
 - The source is for the code that decides what to do with a request. A policy can treat a link from outside the app differently from a command inside it, and diagnostics and history record it.
-- `InAppCommand` and `Test` are the sources inside the app: such a request continues from where the user is. Every other source, `Unknown` included, is taken to come from outside, where nothing can be assumed about what the app shows.
+- The sources fall into three groups. `InAppCommand` and `Test` are inside the app: such a request continues from where the user is. `Unknown`, `AppLink`, `Push` and `QrCode` are outside it, where nothing can be assumed about what the app shows. `HostReconciliation` and `HostBack` are neither: the router makes those requests for an operation that already has its state, the one the host shows or the one a Back is planned from, so code that tells inside from outside should leave them out of both.
 
 ## Dispositions
 
@@ -34,9 +34,9 @@ A `RouterNavigationDisposition` says how a request's destination relates to wher
 | `Canonical` | shown in the shape declared for its route, whatever the app shows now |
 | `ReplaceCurrent` | put in place of what is on top, so that going back does not return to what was replaced |
 
-- A planner that follows the source takes `Auto` as `Contextual` for a request from inside the app, `InAppCommand` or `Test`, and as `Canonical` for any other. So a button in the app pushes, and a link from outside opens its destination the same way whatever the user was looking at.
-- A request that names another disposition is carried out as it says, whatever its source.
+- A planner that follows the source takes `Auto` as `Contextual` for a request from inside the app, `InAppCommand` or `Test`, and as `Canonical` for one from outside, `Unknown`, `AppLink`, `Push` or `QrCode`. So a button in the app pushes, and a link from outside opens its destination the same way whatever the user was looking at. The requests the router makes itself are not planned from a disposition.
+- The source does not change a disposition that a request names: `Contextual`, `Canonical` and `ReplaceCurrent` mean the same from any source. A planner can still fall back. The standard planner builds the canonical state, and marks the plan as a fallback, when a `Contextual` or `ReplaceCurrent` request cannot be carried out as it says, as when it targets a window that is not the active one; [the path of one navigation](architecture.md#the-path-of-one-navigation) describes it.
 
 ## The numbers of the values
 
-`Unknown` and `Auto` are zero, so a request whose maker says nothing has them. Otherwise the numbers of these values are not a format: nothing in the library stores a source or a disposition by its number, and a new value can be added between two others. Code that stores one should store its name.
+`Unknown` and `Auto` are zero, so a request whose maker says nothing has them. The numbers of these values are not a storage format: nothing in the library stores a source or a disposition by its number, and code that stores one should store its name. The numbers are still fixed once released, because a value is compiled into the code that uses it: a new value takes a number that none has had, and none is renumbered.
