@@ -6,7 +6,7 @@ Before a [request](requests.md) is matched to a route, the app's own code can ch
 
 An `INavigationRequestTransformer` changes a navigation request before it is matched to a route: it rewrites a link that is written in an old way, for example, into the link the route table knows. An app supplies any number of transformers, or none. A transformer is for putting a request into the form the app uses. Whether a request is allowed is for a request policy, which runs once the route is known, as [the path of one navigation](architecture.md#the-path-of-one-navigation) describes.
 
-This transformer rewrites the links an app once gave out for an item, `/i/42`, into the ones its route table knows, `/items/42`. It rewrites a relative link, as the app's own code writes one, and an absolute link to the app's host, as the platform hands one over, and keeps what follows the item in either. It keeps every other request: one made for a route, a link to another host, and a link that is not an old one.
+This transformer rewrites the links an app once gave out for an item, `/i/42`, into the ones its route table knows, `/items/42`. It rewrites a relative link, as the app's own code writes one, an absolute link to the app's host, as the platform hands one over, and an absolute link with no host, as a custom-scheme link written `myapp:///i/42` is, and keeps what follows the item in each. It keeps every other request: one made for a route, a link to another host, and a link that is not an old one.
 
 ```csharp
 using AdamE.AppNav.Policies;
@@ -24,12 +24,16 @@ RouterNavigationRequest kept = await transformer.TransformAsync(
 RouterNavigationRequest relative = await transformer.TransformAsync(
     new NavigationRequestTransformContext(
         old.WithTarget(new Uri("/i/42", UriKind.Relative)), NavigationState.Empty, "operation-1"));
+RouterNavigationRequest custom = await transformer.TransformAsync(
+    new NavigationRequestTransformContext(
+        old.WithTarget(new Uri("myapp:///i/42")), NavigationState.Empty, "operation-1"));
 
 Console.WriteLine(rewritten.Uri);                         // https://shop.example/items/42?ref=mail
 Console.WriteLine(rewritten.Source);                      // AppLink
 Console.WriteLine(rewritten.Timestamp == old.Timestamp);  // True
 Console.WriteLine(ReferenceEquals(kept, rewritten));      // True
 Console.WriteLine(relative.Uri);                          // /items/42
+Console.WriteLine(custom.Uri);                            // myapp:///items/42
 
 public sealed class OldItemLinks : INavigationRequestTransformer
 {
@@ -42,7 +46,9 @@ public sealed class OldItemLinks : INavigationRequestTransformer
     {
         RouterNavigationRequest request = context.Request;
         if (request.Uri is not { } uri
-            || (uri.IsAbsoluteUri && !string.Equals(uri.Host, Host, StringComparison.OrdinalIgnoreCase)))
+            || (uri.IsAbsoluteUri
+                && uri.Host.Length > 0
+                && !string.Equals(uri.Host, Host, StringComparison.OrdinalIgnoreCase)))
         {
             return ValueTask.FromResult(request);
         }
