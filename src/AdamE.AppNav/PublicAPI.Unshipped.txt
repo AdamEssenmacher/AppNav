@@ -293,3 +293,20 @@ AdamE.AppNav.Requests.InMemoryDeferredNavigationRequestStore.ClearAsync(System.T
 AdamE.AppNav.Requests.InMemoryDeferredNavigationRequestStore.EnqueueAsync(AdamE.AppNav.Requests.RouterNavigationRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask
 AdamE.AppNav.Requests.InMemoryDeferredNavigationRequestStore.HasDeferredRequestsAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<bool>
 AdamE.AppNav.Requests.InMemoryDeferredNavigationRequestStore.InMemoryDeferredNavigationRequestStore() -> void
+AdamE.AppNav.Planning.NavigationPlan
+AdamE.AppNav.Planning.NavigationPlan.ContextualFallback.get -> bool
+AdamE.AppNav.Planning.NavigationPlan.Equals(AdamE.AppNav.Planning.NavigationPlan? other) -> bool
+AdamE.AppNav.Planning.NavigationPlan.Kind.get -> AdamE.AppNav.Planning.NavigationPlanKind
+AdamE.AppNav.Planning.NavigationPlan.NavigationPlan(AdamE.AppNav.State.NavigationState! targetState) -> void
+AdamE.AppNav.Planning.NavigationPlan.NavigationPlan(AdamE.AppNav.State.NavigationState! targetState, AdamE.AppNav.Planning.NavigationPlanKind kind, bool contextualFallback, string? reason) -> void
+AdamE.AppNav.Planning.NavigationPlan.Reason.get -> string?
+AdamE.AppNav.Planning.NavigationPlan.TargetState.get -> AdamE.AppNav.State.NavigationState!
+AdamE.AppNav.Planning.NavigationPlanKind
+AdamE.AppNav.Planning.NavigationPlanKind.Back = 1 -> AdamE.AppNav.Planning.NavigationPlanKind
+AdamE.AppNav.Planning.NavigationPlanKind.Navigate = 0 -> AdamE.AppNav.Planning.NavigationPlanKind
+AdamE.AppNav.Planning.NavigationPlanKind.Reconcile = 2 -> AdamE.AppNav.Planning.NavigationPlanKind
+AdamE.AppNav.Planning.NavigationPlanKind.Refresh = 3 -> AdamE.AppNav.Planning.NavigationPlanKind
+override AdamE.AppNav.Planning.NavigationPlan.Equals(object? obj) -> bool
+override AdamE.AppNav.Planning.NavigationPlan.GetHashCode() -> int
+static AdamE.AppNav.Planning.NavigationPlan.operator !=(AdamE.AppNav.Planning.NavigationPlan? left, AdamE.AppNav.Planning.NavigationPlan? right) -> bool
+static AdamE.AppNav.Planning.NavigationPlan.operator ==(AdamE.AppNav.Planning.NavigationPlan? left, AdamE.AppNav.Planning.NavigationPlan? right) -> bool
