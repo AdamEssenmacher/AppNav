@@ -567,6 +567,40 @@ public sealed class RouterNavigationRequestTests
         Assert.All(thrown, exception => Assert.DoesNotContain(Secret, exception.ToString(), StringComparison.Ordinal));
     }
 
+    // Comparing and hashing a request runs the route's own Equals and GetHashCode, which are the app's code. An
+    // exception one of them throws is not the request's: it leaves unchanged, with its own message, so the promise
+    // that a message holds no part of a request covers only what the request's own methods raise.
+    [Fact]
+    public void AnExceptionFromTheRoutesEqualityPropagatesUnchanged()
+    {
+        RouterNavigationRequest left = RouterNavigationRequest.FromRoute(
+            new ThrowingRoute(), NavigationRequestSource.Test, timestamp: Noon);
+        RouterNavigationRequest right = RouterNavigationRequest.FromRoute(
+            new ThrowingRoute(), NavigationRequestSource.Test, timestamp: Noon);
+        var set = new HashSet<RouterNavigationRequest>(RouterNavigationRequest.EquivalenceComparer);
+
+        Assert.Same(ThrowingRoute.Thrown, Assert.Throws<InvalidOperationException>(() => left.Equals(right)));
+        Assert.Same(ThrowingRoute.Thrown, Assert.Throws<InvalidOperationException>(() => left.IsEquivalentTo(right)));
+        Assert.Same(ThrowingRoute.Thrown, Assert.Throws<InvalidOperationException>(() => left.GetHashCode()));
+        Assert.Same(ThrowingRoute.Thrown, Assert.Throws<InvalidOperationException>(() => set.Add(left)));
+    }
+
+    // A route whose equality throws, with a message that quotes a value.
+    private sealed record ThrowingRoute : AppRoute
+    {
+        public static InvalidOperationException Thrown { get; } = new("quotes " + Secret);
+
+        public bool Equals(ThrowingRoute? other)
+        {
+            throw Thrown;
+        }
+
+        public override int GetHashCode()
+        {
+            throw Thrown;
+        }
+    }
+
     private static RouterNavigationRequest Route(
         RouterNavigationDisposition disposition = RouterNavigationDisposition.Auto,
         string? windowId = null,

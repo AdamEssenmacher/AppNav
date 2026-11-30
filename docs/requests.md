@@ -50,7 +50,7 @@ public sealed record ItemRoute(int Id) : AppRoute;
 | `Provenance` | what is known of how the request reached the app, as [Provenance](#provenance) describes, or `null` |
 | `Timestamp` | when the request was made |
 
-Only the target says where the request goes. Requests that differ in anything else lead to the same route.
+Only the target says where the request asks to go. Requests that differ in anything else ask for the same destination. Where a navigation ends can still differ: a [policy](architecture.md#the-path-of-one-navigation) can send a request elsewhere by any part of it, as one that sends a link from outside the app to sign in first does.
 
 ### Making a request
 
@@ -76,7 +76,7 @@ An `AppRouteRequest` is a route with its metadata, which is what a link stands f
 - A URI is compared by the text it was made from, its `OriginalString`, ordinally and case-sensitively, and by whether it is absolute, as a [provenance](#provenance) compares its own. So links that differ only in a fragment, in user information or in the case of the host are different requests, although `System.Uri` calls them equal.
 - A route is compared as the route compares, and the metadata as [route metadata](routing.md#route-metadata) compares.
 
-A link, a route and metadata can carry values that are private to the user. So a request's `ToString` prints only its full type name, and the messages of the exceptions these methods raise contain no part of a request.
+A link, a route and metadata can carry values that are private to the user. So a request's `ToString` prints only its full type name, and the messages of the exceptions the request's own methods raise contain no part of a request. Comparing and hashing a request calls the `Equals` and `GetHashCode` of its route and of the values of its metadata, which are the app's code: an exception one of them throws is not the request's, and propagates unchanged, with whatever its message says, as it does from putting a request in a set.
 
 ## Sources
 

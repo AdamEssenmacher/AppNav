@@ -142,8 +142,8 @@ public sealed class NavigationRequestProvenance : IEquatable<NavigationRequestPr
         if (!string.Equals(Provider, other.Provider, StringComparison.Ordinal)
             || !string.Equals(CorrelationId, other.CorrelationId, StringComparison.Ordinal)
             || IsColdStart != other.IsColdStart
-            || !SameText(OriginalUri, other.OriginalUri)
-            || !SameText(ReferrerUri, other.ReferrerUri)
+            || !UriText.Same(OriginalUri, other.OriginalUri)
+            || !UriText.Same(ReferrerUri, other.ReferrerUri)
             || _attributes.Count != other._attributes.Count)
         {
             return false;
@@ -190,8 +190,8 @@ public sealed class NavigationRequestProvenance : IEquatable<NavigationRequestPr
 
         var hash = new HashCode();
         hash.Add(Provider, StringComparer.Ordinal);
-        hash.Add(OriginalUri?.OriginalString, StringComparer.Ordinal);
-        hash.Add(ReferrerUri?.OriginalString, StringComparer.Ordinal);
+        UriText.AddTo(ref hash, OriginalUri);
+        UriText.AddTo(ref hash, ReferrerUri);
         hash.Add(CorrelationId, StringComparer.Ordinal);
         hash.Add(IsColdStart);
         hash.Add(_attributes.Count);
@@ -220,18 +220,6 @@ public sealed class NavigationRequestProvenance : IEquatable<NavigationRequestPr
     public static bool operator !=(NavigationRequestProvenance? left, NavigationRequestProvenance? right)
     {
         return !(left == right);
-    }
-
-    // Whether two URIs were made from the same text and are of the same kind. Uri's own equality ignores the fragment
-    // and the user information of an absolute URI, and the case of its scheme and host, any of which can be what
-    // tells one link from another, such as a token in a fragment.
-    private static bool SameText(Uri? x, Uri? y)
-    {
-        if (x is null || y is null)
-            return x is null && y is null;
-
-        return x.IsAbsoluteUri == y.IsAbsoluteUri
-            && string.Equals(x.OriginalString, y.OriginalString, StringComparison.Ordinal);
     }
 
     // The message does not contain the text, which for a correlation id can come from outside the app.

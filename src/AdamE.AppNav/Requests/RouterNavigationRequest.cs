@@ -19,7 +19,9 @@ namespace AdamE.AppNav.Requests;
 /// </para>
 /// <para>
 /// Everything but the target says how the request arrived or how it is to be carried out, and none of it is part of
-/// where the request goes: requests that differ only in those lead to the same route.
+/// where the request asks to go: requests that differ only in those ask for the same destination. Where a
+/// navigation ends can still differ, because a policy can send a request elsewhere by any part of it, as one that
+/// asks a link from outside the app to sign in first does.
 /// </para>
 /// <para>
 /// A request is immutable, and safe to share across threads as far as its route and the values of its metadata are.
@@ -31,7 +33,10 @@ namespace AdamE.AppNav.Requests;
 /// </para>
 /// <para>
 /// A link, a route and metadata can carry values that are private to the user. So a request's
-/// <see cref="object.ToString"/> prints nothing it holds, and the exceptions its methods raise contain none of it.
+/// <see cref="object.ToString"/> prints nothing it holds, and the exceptions its own methods raise contain none of
+/// it. Comparing and hashing a request calls the <see cref="object.Equals(object)"/> and
+/// <see cref="object.GetHashCode"/> of its route and of the values of its metadata, which are the app's code: an
+/// exception one of them throws is not the request's, and propagates unchanged, with whatever its message says.
 /// </para>
 /// </remarks>
 public sealed class RouterNavigationRequest : IEquatable<RouterNavigationRequest>
@@ -318,7 +323,7 @@ public sealed class RouterNavigationRequest : IEquatable<RouterNavigationRequest
         return Source == other.Source
             && Disposition == other.Disposition
             && string.Equals(WindowId, other.WindowId, StringComparison.Ordinal)
-            && SameText(Uri, other.Uri)
+            && UriText.Same(Uri, other.Uri)
             && Equals(Route, other.Route)
             && Metadata.Equals(other.Metadata)
             && Equals(Provenance, other.Provenance);
@@ -408,7 +413,7 @@ public sealed class RouterNavigationRequest : IEquatable<RouterNavigationRequest
     private int EquivalenceHashCode()
     {
         var hash = new HashCode();
-        hash.Add(Uri?.OriginalString, StringComparer.Ordinal);
+        UriText.AddTo(ref hash, Uri);
         hash.Add(Route);
         hash.Add(Metadata);
         hash.Add(Source);
@@ -416,17 +421,6 @@ public sealed class RouterNavigationRequest : IEquatable<RouterNavigationRequest
         hash.Add(WindowId, StringComparer.Ordinal);
         hash.Add(Provenance);
         return hash.ToHashCode();
-    }
-
-    // Whether two URIs were made from the same text and are of the same kind, as a provenance compares its own:
-    // Uri's equality ignores a fragment and user information, either of which can tell one link from another.
-    private static bool SameText(Uri? x, Uri? y)
-    {
-        if (x is null || y is null)
-            return x is null && y is null;
-
-        return x.IsAbsoluteUri == y.IsAbsoluteUri
-            && string.Equals(x.OriginalString, y.OriginalString, StringComparison.Ordinal);
     }
 
     private static void ThrowIfNotDefined<TEnum>(TEnum value, string paramName)
