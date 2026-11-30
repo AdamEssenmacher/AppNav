@@ -180,10 +180,16 @@ public sealed class BranchHostNode : NavigationNode, IEquatable<BranchHostNode>
     internal override bool ContainsSplit { get; }
 
     // Every branch counts, selected or not, since each keeps its content.
-    internal override void AddEntryIds(List<string> ids)
+    internal override bool TryAddEntryIds(Dictionary<string, int> owners, int window, out int earlier)
     {
         foreach (NavigationBranch branch in _branches)
-            branch.Content.AddEntryIds(ids);
+        {
+            if (!branch.Content.TryAddEntryIds(owners, window, out earlier))
+                return false;
+        }
+
+        earlier = -1;
+        return true;
     }
 
     /// <summary>

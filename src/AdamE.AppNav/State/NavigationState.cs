@@ -29,6 +29,11 @@ namespace AdamE.AppNav.State;
 /// </remarks>
 public sealed class NavigationState : IEquatable<NavigationState>
 {
+    private const string EntryIdRule =
+        "The id of a route entry must be used once in the whole state, compared ordinally and case-sensitively, so " +
+        "that it names one occurrence of a route: across windows, in the root and the modals of each, in every " +
+        "branch, selected or not, and in both columns of a split, a modal's own entry included.";
+
     private readonly WindowNode[] _windows;
 
     /// <summary>
@@ -211,7 +216,7 @@ public sealed class NavigationState : IEquatable<NavigationState>
     /// <exception cref="ArgumentException">
     /// No window of this state has the id of <paramref name="window"/>, so there is none to replace; or the new
     /// window uses a route-entry id that another window of the state uses, or uses one twice itself. The message
-    /// does not contain an id.
+    /// says which, and gives the position of the other window, counted from zero, but no id.
     /// </exception>
     public NavigationState WithWindow(WindowNode window)
     {
@@ -223,7 +228,7 @@ public sealed class NavigationState : IEquatable<NavigationState>
 
             WindowNode[] replaced = [.. _windows];
             replaced[i] = window;
-            return Rebuild(replaced, ActiveWindowId!, nameof(window));
+            return Rebuild(replaced, i, ActiveWindowId!, nameof(window));
         }
 
         throw new ArgumentException(
@@ -243,7 +248,8 @@ public sealed class NavigationState : IEquatable<NavigationState>
     /// <exception cref="ArgumentNullException"><paramref name="window"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException">
     /// <paramref name="window"/> has the id of a window of this state; or it uses a route-entry id that a window of
-    /// the state uses, or uses one twice itself. The message does not contain an id.
+    /// the state uses, or uses one twice itself. The message says which, and gives the position of the other window,
+    /// counted from zero, but no id.
     /// </exception>
     public NavigationState AddWindow(WindowNode window)
     {
@@ -256,7 +262,7 @@ public sealed class NavigationState : IEquatable<NavigationState>
                 nameof(window));
         }
 
-        return Rebuild([.. _windows, window], ActiveWindowId ?? window.Id, nameof(window));
+        return Rebuild([.. _windows, window], _windows.Length, ActiveWindowId ?? window.Id, nameof(window));
     }
 
     /// <summary>
@@ -324,52 +330,61 @@ public sealed class NavigationState : IEquatable<NavigationState>
         return !(left == right);
     }
 
-    // Makes the state for a copy method, whose one parameter is the window it was given, so that a rule the new
-    // window breaks is reported under that parameter rather than under one of the constructor's.
-    private static NavigationState Rebuild(WindowNode[] windows, string activeWindowId, string paramName)
+    // Makes the state for a copy method, whose one parameter is the window it was given, at a position among the new
+    // windows. The state this is called on is valid, so the only rule the new windows can break is that a route-entry
+    // id is used once, and only through the new window. That is looked for here, before the constructor would report
+    // it under a parameter the method does not have, and reported with what the constructor would say: whether the
+    // window repeats an id itself or shares one with another window, and the position of that window.
+    private static NavigationState Rebuild(WindowNode[] windows, int position, string activeWindowId, string paramName)
     {
-        try
-        {
-            return new NavigationState(windows, activeWindowId);
-        }
-        catch (ArgumentException exception) when (exception.ParamName == nameof(windows))
+        if (FindEntryIdUsedTwice(windows, out int earlier, out int later))
         {
             throw new ArgumentException(
-                "The window uses a route-entry id that is already used: by another window of the state, or twice " +
-                "by the window itself. The id of a route entry must be used once in the whole state, compared " +
-                "ordinally and case-sensitively, so that it names one occurrence of a route.",
+                (earlier == later
+                    ? "The window uses the id of a route entry twice. "
+                    : $"The window uses the id of a route entry that the window at position " +
+                      $"{(earlier == position ? later : earlier)} of the state also uses. ") +
+                EntryIdRule,
                 paramName);
         }
+
+        return new NavigationState(windows, activeWindowId);
     }
 
     // The messages give the positions of windows, not ids: the id of a route entry is often built from route values,
     // which can come from a link.
     private static void ThrowIfAnEntryIdIsUsedTwice(WindowNode[] windows)
     {
+        if (!FindEntryIdUsedTwice(windows, out int earlier, out int later))
+            return;
+
+        throw new ArgumentException(
+            (earlier == later
+                ? $"The window at position {later} of a navigation state uses the id of a route entry twice. "
+                : $"The windows at positions {earlier} and {later} of a navigation state both use the id of a " +
+                  "route entry. ") +
+            EntryIdRule,
+            nameof(windows));
+    }
+
+    // Says whether the id of a route entry is used twice among the windows and, when one is, gives the positions of
+    // the window that used it first and of the one that used it again, which are the same for a window that repeats
+    // an id itself. Each id is looked up as the walk reaches it, so the walk stops at the first repeat.
+    private static bool FindEntryIdUsedTwice(WindowNode[] windows, out int earlier, out int later)
+    {
         // The position of the window that first used each id.
         var owners = new Dictionary<string, int>(StringComparer.Ordinal);
-        var ids = new List<string>();
         for (var i = 0; i < windows.Length; i++)
         {
-            ids.Clear();
-            windows[i].AddEntryIds(ids);
-            foreach (string id in ids)
+            if (!windows[i].TryAddEntryIds(owners, i, out earlier))
             {
-                if (owners.TryAdd(id, i))
-                    continue;
-
-                int earlier = owners[id];
-                throw new ArgumentException(
-                    (earlier == i
-                        ? $"The window at position {i} of a navigation state uses the id of a route entry twice. "
-                        : $"The windows at positions {earlier} and {i} of a navigation state both use the id of a " +
-                          "route entry. ") +
-                    "The id of a route entry must be used once in the whole state, compared ordinally and " +
-                    "case-sensitively, so that it names one occurrence of a route: across windows, in the root and " +
-                    "the modals of each, in every branch, selected or not, and in both columns of a split, a " +
-                    "modal's own entry included.",
-                    nameof(windows));
+                later = i;
+                return true;
             }
         }
+
+        earlier = -1;
+        later = -1;
+        return false;
     }
 }

@@ -471,21 +471,44 @@ public sealed class NavigationStateTests
             Assert.Throws<ArgumentException>(() => NavigationState.Empty.WithWindow(Window("main", "a"))).ParamName);
     }
 
-    // A replacement is checked against the rest of the state, and the failure names the method's own parameter.
+    // A replacement is checked against the rest of the state. The failure names the method's own parameter, and says
+    // which window of the state the id is shared with, by its position, whichever side of the replacement it is on.
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void AReplacementThatUsesAnEntryIdAlreadyUsedThrows(bool twiceItself)
+    [InlineData("first", 2)]
+    [InlineData("third", 0)]
+    public void AReplacementThatSharesAnEntryIdWithAnotherWindowNamesThatWindow(string sharedWith, int position)
     {
-        NavigationState state = new([Window("main", "a"), Window("second", SecretId)]);
-        WindowNode replacement = twiceItself
-            ? new WindowNode("main", Stack("root", "x"), [new ModalNode("m", Entry("x"))])
-            : Window("main", SecretId);
+        NavigationState state = new(
+        [
+            Window("first", sharedWith == "first" ? SecretId : "a"),
+            Window("second", "b"),
+            Window("third", sharedWith == "third" ? SecretId : "c"),
+        ]);
+        string replaced = sharedWith == "first" ? "third" : "first";
+
+        ArgumentException exception = Assert.Throws<ArgumentException>(
+            () => state.WithWindow(Window(replaced, SecretId)));
+
+        Assert.Equal("window", exception.ParamName);
+        Assert.Contains(
+            $"the window at position {2 - position} of the state also uses",
+            exception.Message,
+            StringComparison.Ordinal);
+        Assert.DoesNotContain("twice", exception.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain(SecretId, exception.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AReplacementThatUsesAnEntryIdTwiceItselfSaysSo()
+    {
+        NavigationState state = new([Window("main", "a"), Window("second", "b")]);
+        WindowNode replacement = new("second", Stack("root", SecretId), [new ModalNode("m", Entry(SecretId))]);
 
         ArgumentException exception = Assert.Throws<ArgumentException>(() => state.WithWindow(replacement));
 
         Assert.Equal("window", exception.ParamName);
-        Assert.Contains("route-entry id", exception.Message, StringComparison.Ordinal);
+        Assert.Contains("The window uses the id of a route entry twice", exception.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("position", exception.Message, StringComparison.Ordinal);
         Assert.DoesNotContain(SecretId, exception.ToString(), StringComparison.Ordinal);
     }
 
@@ -531,17 +554,59 @@ public sealed class NavigationStateTests
         Assert.Equal("window", Assert.Throws<ArgumentNullException>(() => state.AddWindow(null!)).ParamName);
     }
 
-    [Fact]
-    public void AddingAWindowThatUsesAnEntryIdAlreadyUsedThrows()
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    public void AddingAWindowThatSharesAnEntryIdWithAnotherWindowNamesThatWindow(int position)
     {
-        NavigationState state = new([Window("main", SecretId)]);
+        string[] entryIds = ["a", "b"];
+        entryIds[position] = SecretId;
+        NavigationState state = new([Window("main", entryIds[0]), Window("second", entryIds[1])]);
 
         ArgumentException exception = Assert.Throws<ArgumentException>(
-            () => state.AddWindow(Window("second", SecretId)));
+            () => state.AddWindow(Window("third", SecretId)));
 
         Assert.Equal("window", exception.ParamName);
-        Assert.Contains("route-entry id", exception.Message, StringComparison.Ordinal);
+        Assert.Contains(
+            $"the window at position {position} of the state also uses",
+            exception.Message,
+            StringComparison.Ordinal);
         Assert.DoesNotContain(SecretId, exception.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AddingAWindowThatUsesAnEntryIdTwiceItselfSaysSo()
+    {
+        NavigationState state = new([Window("main", "a")]);
+        WindowNode added = new("second", Stack("root", SecretId), [new ModalNode("m", Entry(SecretId))]);
+
+        ArgumentException exception = Assert.Throws<ArgumentException>(() => state.AddWindow(added));
+
+        Assert.Equal("window", exception.ParamName);
+        Assert.Contains("The window uses the id of a route entry twice", exception.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain(SecretId, exception.ToString(), StringComparison.Ordinal);
+    }
+
+    // A tree whose branches share one node holds every entry of that node many times over: two branches of the same
+    // host at each of 40 levels reach the one stack by more paths than could ever be walked. Each id is checked as
+    // the walk reaches it, so the walk stops at the second path, and the state is refused at once.
+    [Fact]
+    public void ATreeThatSharesANodeBetweenBranchesIsRefusedWithoutWalkingEveryPath()
+    {
+        NavigationNode node = Stack("leaf", "a");
+        for (var depth = 0; depth < 40; depth++)
+        {
+            node = new BranchHostNode(
+                "host-" + depth.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                [new NavigationBranch("left", node), new NavigationBranch("right", node)],
+                "left");
+        }
+
+        ArgumentException exception = Assert.Throws<ArgumentException>(
+            () => new NavigationState([new WindowNode("main", node)]));
+
+        Assert.Equal("windows", exception.ParamName);
+        Assert.Contains("twice", exception.Message, StringComparison.Ordinal);
     }
 
     [Fact]

@@ -158,11 +158,19 @@ public sealed class WindowNode : IEquatable<WindowNode>
     public ModalNode? TopModal => _modals.Length == 0 ? null : _modals[^1];
 
     // The ids of the route entries of the root and of every modal.
-    internal void AddEntryIds(List<string> ids)
+    internal bool TryAddEntryIds(Dictionary<string, int> owners, int window, out int earlier)
     {
-        Root?.AddEntryIds(ids);
+        earlier = -1;
+        if (Root is not null && !Root.TryAddEntryIds(owners, window, out earlier))
+            return false;
+
         foreach (ModalNode modal in _modals)
-            modal.AddEntryIds(ids);
+        {
+            if (!modal.TryAddEntryIds(owners, window, out earlier))
+                return false;
+        }
+
+        return true;
     }
 
     /// <summary>

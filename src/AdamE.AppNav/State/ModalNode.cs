@@ -100,10 +100,16 @@ public sealed class ModalNode : IEquatable<ModalNode>
     public NavigationNode? Content { get; }
 
     // The modal's own entry counts as well as those of its content: it is an occurrence of a route like any other.
-    internal void AddEntryIds(List<string> ids)
+    internal bool TryAddEntryIds(Dictionary<string, int> owners, int window, out int earlier)
     {
-        ids.Add(RouteEntry.Id);
-        Content?.AddEntryIds(ids);
+        if (!owners.TryAdd(RouteEntry.Id, window))
+        {
+            earlier = owners[RouteEntry.Id];
+            return false;
+        }
+
+        earlier = -1;
+        return Content is null || Content.TryAddEntryIds(owners, window, out earlier);
     }
 
     /// <summary>
