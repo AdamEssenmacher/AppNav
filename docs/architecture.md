@@ -27,7 +27,7 @@ flowchart TD
     T -. redirect .-> T
     P -. redirect .-> T
     T -->|error, cancellation or redirect loop| F[State and history unchanged]
-    M -->|no match| F
+    M -->|no match or invalid value| F
     P -->|error, cancellation or redirect loop| F
     L -->|error or cancellation| F
     A -->|failure or cancellation| F
@@ -54,7 +54,7 @@ flowchart TD
 6. **Present.** The router passes the plan to the presenter's `ApplyAsync`, which changes the navigation surface to match.
 7. **Commit.** Only after `ApplyAsync` succeeds does the router make the target its current state and add an entry to its **history**, a bounded record of committed operations.
 
-A successful navigation returns a `NavigationResult` with the final route, the applied plan and the committed state. Every navigation failure throws instead: an unmatched URI, a redirect loop, an exception from a transformer, policy, planner or presenter, a planner that returns no plan or a plan that is not for a navigation, or cancellation. A cancellation is such a failure, and throws `OperationCanceledException`, whichever step observed it. A policy denies a request by redirecting it, which is a success. A navigation that fails at any step leaves state and history unchanged.
+A successful navigation returns a `NavigationResult` with the final route, the applied plan and the committed state. Every navigation failure throws instead: an unmatched URI, a URI that matches a template but carries an invalid value, a redirect loop, an exception from a transformer, policy, planner or presenter, a planner that returns no plan or a plan that is not for a navigation, or cancellation. A cancellation is such a failure, and throws `OperationCanceledException`, whichever step observed it. A policy denies a request by redirecting it, which is a success. A navigation that fails at any step leaves state and history unchanged.
 
 The pipeline emits structured diagnostic events, correlated by an operation ID, to observers, `ILogger` and an `ActivitySource`.
 
