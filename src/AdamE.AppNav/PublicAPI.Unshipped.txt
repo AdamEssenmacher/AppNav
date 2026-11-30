@@ -254,3 +254,27 @@ override AdamE.AppNav.Requests.NavigationRequestProvenance.Equals(object? obj) -
 override AdamE.AppNav.Requests.NavigationRequestProvenance.GetHashCode() -> int
 static AdamE.AppNav.Requests.NavigationRequestProvenance.operator !=(AdamE.AppNav.Requests.NavigationRequestProvenance? left, AdamE.AppNav.Requests.NavigationRequestProvenance? right) -> bool
 static AdamE.AppNav.Requests.NavigationRequestProvenance.operator ==(AdamE.AppNav.Requests.NavigationRequestProvenance? left, AdamE.AppNav.Requests.NavigationRequestProvenance? right) -> bool
+AdamE.AppNav.Requests.RouterNavigationRequest
+AdamE.AppNav.Requests.RouterNavigationRequest.Disposition.get -> AdamE.AppNav.Requests.RouterNavigationDisposition
+AdamE.AppNav.Requests.RouterNavigationRequest.Equals(AdamE.AppNav.Requests.RouterNavigationRequest? other) -> bool
+AdamE.AppNav.Requests.RouterNavigationRequest.IsEquivalentTo(AdamE.AppNav.Requests.RouterNavigationRequest? other) -> bool
+AdamE.AppNav.Requests.RouterNavigationRequest.Metadata.get -> AdamE.AppNav.RouteMetadata!
+AdamE.AppNav.Requests.RouterNavigationRequest.Provenance.get -> AdamE.AppNav.Requests.NavigationRequestProvenance?
+AdamE.AppNav.Requests.RouterNavigationRequest.Route.get -> AdamE.AppNav.AppRoute?
+AdamE.AppNav.Requests.RouterNavigationRequest.Source.get -> AdamE.AppNav.Requests.NavigationRequestSource
+AdamE.AppNav.Requests.RouterNavigationRequest.Timestamp.get -> System.DateTimeOffset
+AdamE.AppNav.Requests.RouterNavigationRequest.Uri.get -> System.Uri?
+AdamE.AppNav.Requests.RouterNavigationRequest.WindowId.get -> string?
+AdamE.AppNav.Requests.RouterNavigationRequest.WithDisposition(AdamE.AppNav.Requests.RouterNavigationDisposition disposition) -> AdamE.AppNav.Requests.RouterNavigationRequest!
+AdamE.AppNav.Requests.RouterNavigationRequest.WithMetadata(AdamE.AppNav.RouteMetadata! metadata) -> AdamE.AppNav.Requests.RouterNavigationRequest!
+AdamE.AppNav.Requests.RouterNavigationRequest.WithTarget(AdamE.AppNav.AppRoute! route) -> AdamE.AppNav.Requests.RouterNavigationRequest!
+AdamE.AppNav.Requests.RouterNavigationRequest.WithTarget(System.Uri! uri) -> AdamE.AppNav.Requests.RouterNavigationRequest!
+AdamE.AppNav.Requests.RouterNavigationRequest.WithWindowId(string? windowId) -> AdamE.AppNav.Requests.RouterNavigationRequest!
+override AdamE.AppNav.Requests.RouterNavigationRequest.Equals(object? obj) -> bool
+override AdamE.AppNav.Requests.RouterNavigationRequest.GetHashCode() -> int
+static AdamE.AppNav.Requests.RouterNavigationRequest.EquivalenceComparer.get -> System.Collections.Generic.IEqualityComparer<AdamE.AppNav.Requests.RouterNavigationRequest!>!
+static AdamE.AppNav.Requests.RouterNavigationRequest.FromRoute(AdamE.AppNav.AppRoute! route, AdamE.AppNav.Requests.NavigationRequestSource source, AdamE.AppNav.RouteMetadata? metadata = null, AdamE.AppNav.Requests.RouterNavigationDisposition disposition = AdamE.AppNav.Requests.RouterNavigationDisposition.Auto, string? windowId = null, AdamE.AppNav.Requests.NavigationRequestProvenance? provenance = null, System.DateTimeOffset? timestamp = null) -> AdamE.AppNav.Requests.RouterNavigationRequest!
+static AdamE.AppNav.Requests.RouterNavigationRequest.FromRouteRequest(AdamE.AppNav.AppRouteRequest! routeRequest, AdamE.AppNav.Requests.NavigationRequestSource source, AdamE.AppNav.Requests.RouterNavigationDisposition disposition = AdamE.AppNav.Requests.RouterNavigationDisposition.Auto, string? windowId = null, AdamE.AppNav.Requests.NavigationRequestProvenance? provenance = null, System.DateTimeOffset? timestamp = null) -> AdamE.AppNav.Requests.RouterNavigationRequest!
+static AdamE.AppNav.Requests.RouterNavigationRequest.FromUri(System.Uri! uri, AdamE.AppNav.Requests.NavigationRequestSource source, AdamE.AppNav.RouteMetadata? metadata = null, AdamE.AppNav.Requests.RouterNavigationDisposition disposition = AdamE.AppNav.Requests.RouterNavigationDisposition.Auto, string? windowId = null, AdamE.AppNav.Requests.NavigationRequestProvenance? provenance = null, System.DateTimeOffset? timestamp = null) -> AdamE.AppNav.Requests.RouterNavigationRequest!
+static AdamE.AppNav.Requests.RouterNavigationRequest.operator !=(AdamE.AppNav.Requests.RouterNavigationRequest? left, AdamE.AppNav.Requests.RouterNavigationRequest? right) -> bool
+static AdamE.AppNav.Requests.RouterNavigationRequest.operator ==(AdamE.AppNav.Requests.RouterNavigationRequest? left, AdamE.AppNav.Requests.RouterNavigationRequest? right) -> bool
