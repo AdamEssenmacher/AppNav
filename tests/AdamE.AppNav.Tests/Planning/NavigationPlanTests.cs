@@ -113,7 +113,13 @@ public sealed class NavigationPlanTests
         ArgumentOutOfRangeException exception = Assert.Throws<ArgumentOutOfRangeException>(
             () => new NavigationPlan(State("a"), (NavigationPlanKind)value, false, null));
 
+        // The exception gives the number that was passed, which is no part of a plan.
         Assert.Equal("kind", exception.ParamName);
+        Assert.Equal((NavigationPlanKind)value, exception.ActualValue);
+        Assert.Contains(
+            value.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            exception.Message,
+            StringComparison.Ordinal);
     }
 
     // A fallback is what a planner makes for a navigation request, so no other kind of plan can be one.
@@ -238,14 +244,16 @@ public sealed class NavigationPlanTests
             byState.Add(new NavigationPlan(State("e" + text)).GetHashCode());
             byReason.Add(new NavigationPlan(State("a"), NavigationPlanKind.Navigate, false, "r" + text).GetHashCode());
 
-            // The kind and the fallback have two values each, so ten pairs with different states show that each
-            // counts: a hash that ignored one would give ten equal pairs.
+            // The kind has only four values and the fallback only two, so they are varied over ten different states:
+            // a hash that ignored one of them would give the same code for every plan of a state, all ten times.
             NavigationState state = State("e" + text);
-            if (new NavigationPlan(state, NavigationPlanKind.Navigate, false, null).GetHashCode()
-                != new NavigationPlan(state, NavigationPlanKind.Back, false, null).GetHashCode())
-            {
+            HashSet<int> kinds =
+            [
+                .. Enum.GetValues<NavigationPlanKind>()
+                    .Select(kind => new NavigationPlan(state, kind, false, null).GetHashCode()),
+            ];
+            if (kinds.Count > 1)
                 byKind.Add(i);
-            }
 
             if (new NavigationPlan(state, NavigationPlanKind.Navigate, false, null).GetHashCode()
                 != new NavigationPlan(state, NavigationPlanKind.Navigate, true, null).GetHashCode())
