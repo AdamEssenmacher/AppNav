@@ -6,10 +6,10 @@ namespace AdamE.AppNav.Requests;
 /// </summary>
 /// <remarks>
 /// <para>
-/// The source is part of how a request arrived, not of where it goes: two requests for the same destination from
-/// different sources lead to the same route. It is there for the code that decides what to do with a request. A
-/// policy can treat a link from outside the app differently from a command inside it, a planner given
-/// <see cref="RouterNavigationDisposition.Auto"/> chooses by it, and diagnostics and history record it.
+/// The source is part of how a request arrived, not of where it asks to go: requests that differ only in their
+/// source ask for the same destination. It is there for the code that decides what to do with a request. A policy
+/// can treat a link from outside the app differently from a command inside it, and can send one elsewhere, a planner
+/// given <see cref="RouterNavigationDisposition.Auto"/> chooses by it, and diagnostics and history record it.
 /// </para>
 /// <para>
 /// The app names the source of each request it makes. <see cref="HostReconciliation"/> and <see cref="HostBack"/>

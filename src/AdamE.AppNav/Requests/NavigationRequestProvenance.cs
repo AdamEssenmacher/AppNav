@@ -9,10 +9,10 @@ namespace AdamE.AppNav.Requests;
 /// <remarks>
 /// <para>
 /// Provenance is context for the code that decides what to do with a request, and for diagnostics. It is not part
-/// of where the request goes and is not read to find its route: a request with no provenance, or with another one,
-/// leads to the same destination. The code that receives a request from outside the app, such as a link, a
-/// notification or an SDK, is the one that knows these things, and gives as many of them as it knows. Every part is
-/// optional, and nothing is guessed for a part that is not given.
+/// of where the request asks to go and is not read to find its route: a request with no provenance, or with another
+/// one, asks for the same destination, although a policy can send it elsewhere. The code that receives a request
+/// from outside the app, such as a link, a notification or an SDK, is the one that knows these things, and gives as
+/// many of them as it knows. Every part is optional, and nothing is guessed for a part that is not given.
 /// </para>
 /// <para>
 /// The URIs, the correlation id and the attributes can carry values that are private to the user, such as a token
