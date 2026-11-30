@@ -6,7 +6,7 @@ Before a [request](requests.md) is matched to a route, the app's own code can ch
 
 An `INavigationRequestTransformer` changes a navigation request before it is matched to a route: it rewrites a link that is written in an old way, for example, into the link the route table knows. An app supplies any number of transformers, or none. A transformer is for putting a request into the form the app uses. Whether a request is allowed is for a request policy, which runs once the route is known, as [the path of one navigation](architecture.md#the-path-of-one-navigation) describes.
 
-This transformer rewrites the links an app once gave out for an item, `/i/42`, into the ones its route table knows, `/items/42`, and keeps every other request.
+This transformer rewrites the links an app once gave out for an item, `/i/42`, into the ones its route table knows, `/items/42`. It rewrites a relative link, as the app's own code writes one, and an absolute link to the app's host, as the platform hands one over, and keeps what follows the item in either. It keeps every other request: one made for a route, a link to another host, and a link that is not an old one.
 
 ```csharp
 using AdamE.AppNav.Policies;
@@ -15,20 +15,25 @@ using AdamE.AppNav.State;
 
 INavigationRequestTransformer transformer = new OldItemLinks();
 RouterNavigationRequest old = RouterNavigationRequest.FromUri(
-    new Uri("/i/42", UriKind.Relative), NavigationRequestSource.AppLink);
+    new Uri("https://shop.example/i/42?ref=mail"), NavigationRequestSource.AppLink);
 
 RouterNavigationRequest rewritten = await transformer.TransformAsync(
     new NavigationRequestTransformContext(old, NavigationState.Empty, "operation-1"));
 RouterNavigationRequest kept = await transformer.TransformAsync(
     new NavigationRequestTransformContext(rewritten, NavigationState.Empty, "operation-1"));
+RouterNavigationRequest relative = await transformer.TransformAsync(
+    new NavigationRequestTransformContext(
+        old.WithTarget(new Uri("/i/42", UriKind.Relative)), NavigationState.Empty, "operation-1"));
 
-Console.WriteLine(rewritten.Uri);                         // /items/42
+Console.WriteLine(rewritten.Uri);                         // https://shop.example/items/42?ref=mail
 Console.WriteLine(rewritten.Source);                      // AppLink
 Console.WriteLine(rewritten.Timestamp == old.Timestamp);  // True
 Console.WriteLine(ReferenceEquals(kept, rewritten));      // True
+Console.WriteLine(relative.Uri);                          // /items/42
 
 public sealed class OldItemLinks : INavigationRequestTransformer
 {
+    private const string Host = "shop.example";
     private const string OldPrefix = "/i/";
 
     public ValueTask<RouterNavigationRequest> TransformAsync(
@@ -36,14 +41,22 @@ public sealed class OldItemLinks : INavigationRequestTransformer
         CancellationToken cancellationToken = default)
     {
         RouterNavigationRequest request = context.Request;
-        if (request.Uri is not { IsAbsoluteUri: false, OriginalString: var link }
-            || !link.StartsWith(OldPrefix, StringComparison.Ordinal))
+        if (request.Uri is not { } uri
+            || (uri.IsAbsoluteUri && !string.Equals(uri.Host, Host, StringComparison.OrdinalIgnoreCase)))
         {
             return ValueTask.FromResult(request);
         }
 
-        var known = new Uri("/items/" + link[OldPrefix.Length..], UriKind.Relative);
-        return ValueTask.FromResult(request.WithTarget(known));
+        // The path of the link with what follows it: for an absolute link, all that comes after the host.
+        string link = uri.IsAbsoluteUri
+            ? uri.GetComponents(UriComponents.PathAndQuery | UriComponents.Fragment, UriFormat.UriEscaped)
+            : uri.OriginalString;
+        if (!link.StartsWith(OldPrefix, StringComparison.Ordinal))
+            return ValueTask.FromResult(request);
+
+        string known = "/items/" + link[OldPrefix.Length..];
+        return ValueTask.FromResult(request.WithTarget(
+            uri.IsAbsoluteUri ? new Uri(uri, known) : new Uri(known, UriKind.Relative)));
     }
 }
 ```
@@ -53,7 +66,7 @@ public sealed class OldItemLinks : INavigationRequestTransformer
 - **How the request arrived stays.** The source, the time and the provenance of a request say how it arrived, and a transformer must not return a request in which one of them is not equal to that of the request it was given. They are compared [as a request compares them](requests.md#equal-and-equivalent): the time as an instant, whatever its offset, and the provenance by what it holds. [The copy methods keep all three](requests.md#making-a-request), so a copy made with them keeps this rule. A request made anew, as with `FromUri`, keeps it only if it is given all three. So a rewrite does not record the link it replaced: the `OriginalUri` of a [provenance](requests.md#provenance) is what the code that received the link put there, and a request that arrived without one has none after a rewrite. A transformer that returns `null`, or a request whose source, time or provenance is not equal to that of the request it was given, fails the navigation.
 - **Changing the target redirects.** A request that comes back with another target is a redirect: the transformers run again from the first, on the new request. Two targets are the same when both are URIs that are equal [as a request compares URIs](requests.md#equal-and-equivalent), or both are routes that are equal. Routes are compared with the `Equals` of the app's route, and can be hashed with its `GetHashCode`. Which of two routes is asked is not specified, and an exception one of them throws fails the navigation as one from a transformer does. A request that comes back with the same target and another part changed, such as its metadata, is no redirect: the next transformer is given it.
 - **Redirects are bounded.** A router allows a set number of redirects in one navigation, those of transformers and those of request policies counted together. A redirect beyond that number fails the navigation. So does a redirect loop: a redirect to a target that is the same, as targets are compared above, as one the navigation has had before, the target it was asked with included.
-- **What an app's transformers rewrite has to come to rest.** A transformer that is given a request whose target it produced leaves the target as it is, and no transformer undoes what another did. The example keeps `/items/42`, which is why the second call returns the request it was given.
+- **What an app's transformers rewrite has to come to rest.** A transformer that is given a request whose target it produced leaves the target as it is, and no transformer undoes what another did. The example keeps a link to `/items/42`, which is why the second call returns the request it was given.
 - **A transformer changes nothing but the request.** The navigation can still fail or be cancelled after it, and it can run more than once for one navigation. So a transformer must not keep a record of a request as if the navigation had happened, and must not change the app's state as a side effect.
 - **An exception a transformer throws fails the navigation,** and the state the app is in does not change. It makes no difference whether the exception is thrown by the call or carried by the task it returns, which is awaited once.
 - **The token is cancelled when the navigation is.** A transformer that waits for anything passes it on. A transformer that stops because of the token throws `OperationCanceledException`, or returns a task that is cancelled. That ends the navigation as any exception from a transformer does: the navigation throws it, and the state does not change. A transformer need not look at the token: one that returns a request although the token is cancelled has done nothing wrong.

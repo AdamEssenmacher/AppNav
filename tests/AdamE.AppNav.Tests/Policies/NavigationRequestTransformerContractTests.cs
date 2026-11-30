@@ -93,6 +93,7 @@ public sealed class NavigationRequestTransformerContractTests
         RouterNavigationRequest second = await transformer.TransformAsync(
             Context(first), TestContext.Current.CancellationToken);
 
+        Assert.Equal("/products/42", first.Uri!.OriginalString);
         Assert.Same(first, second);
     }
 

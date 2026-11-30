@@ -1,10 +1,10 @@
 # Requests
 
-A navigation request says where to go and how the request arrived. [The path of one navigation](architecture.md#the-path-of-one-navigation) starts with one. This page describes [the request](#the-request) and three things it says about itself: its [source](#sources), its [disposition](#dispositions) and its [provenance](#provenance), and then [the store](#keeping-requests-for-later) that keeps requests that cannot be carried out yet.
+A navigation request says where to go, how the request arrived and how it is to be carried out. [The path of one navigation](architecture.md#the-path-of-one-navigation) starts with one. This page describes [the request](#the-request) and three things it says about itself: its [source](#sources), its [disposition](#dispositions) and its [provenance](#provenance), and then [the store](#keeping-requests-for-later) that keeps requests that cannot be carried out yet.
 
 ## The request
 
-A `RouterNavigationRequest` is one request to navigate. It has exactly one target, a URI or a route, the metadata that travels with it, and the things that say how it arrived.
+A `RouterNavigationRequest` is one request to navigate. It has exactly one target, a URI or a route, the metadata that travels with it, the parts that say how it arrived, which are its source, its time and its provenance, and the parts that say how it is to be carried out, which are its disposition and its window.
 
 ```csharp
 using AdamE.AppNav;
@@ -50,7 +50,7 @@ public sealed record ItemRoute(int Id) : AppRoute;
 | `Provenance` | what is known of how the request reached the app, as [Provenance](#provenance) describes, or `null` |
 | `Timestamp` | when the request was made |
 
-Only the target says where the request asks to go. Requests that differ in anything else ask for the same destination. Where a navigation ends can still differ: a [policy](architecture.md#the-path-of-one-navigation) can send a request elsewhere by any part of it, as one that sends a link from outside the app to sign in first does.
+Only the target says where the request asks to go. Requests that differ in anything else ask for the same destination. Where a navigation ends can still differ: a [request transformer](transformers.md) or a [policy](architecture.md#the-path-of-one-navigation) can send a request elsewhere by any part of it, as a policy that sends a link from outside the app to sign in first does.
 
 ### Making a request
 
@@ -66,7 +66,7 @@ A request has one `Metadata`, whichever its target, and it is the same typed [ro
 - For a route, it is the metadata of the `AppRouteRequest` the request was made from, or the metadata passed to `FromRoute`.
 - For a URI, it is metadata given beside the link by the code that received it. The route table can read more from the link's query when it matches the link, for the keys it declares. Where both have a value for the same key, the value given with the request is the one kept: the code that made the request said it, and a link can say anything.
 
-An `AppRouteRequest` is a route with its metadata, which is what a link stands for: the route table writes one as a link and reads one back. A `RouterNavigationRequest` is one act of navigating, to a route with its metadata or to a link that stands for one, with how that act arrived.
+An `AppRouteRequest` is a route with its metadata, which is what a link stands for: the route table writes one as a link and reads one back. A `RouterNavigationRequest` is one act of navigating, to a route with its metadata or to a link that stands for one, with how that act arrived and how it is to be carried out.
 
 ### Equal and equivalent
 

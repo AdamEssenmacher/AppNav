@@ -1,8 +1,9 @@
 namespace AdamE.AppNav.Requests;
 
 /// <summary>
-/// One request to navigate: where to go, as a URI or as a route, the metadata that travels with it, and how the
-/// request arrived: its source, its disposition, the window it is for, when it was made and its provenance.
+/// One request to navigate: where to go, as a URI or as a route, the metadata that travels with it, how the request
+/// arrived, which is its source, when it was made and its provenance, and how it is to be carried out, which is its
+/// disposition and the window it is for.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -20,8 +21,8 @@ namespace AdamE.AppNav.Requests;
 /// <para>
 /// Everything but the target says how the request arrived or how it is to be carried out, and none of it is part of
 /// where the request asks to go: requests that differ only in those ask for the same destination. Where a
-/// navigation ends can still differ, because a policy can send a request elsewhere by any part of it, as one that
-/// asks a link from outside the app to sign in first does.
+/// navigation ends can still differ, because a request transformer or a policy can send a request elsewhere by any
+/// part of it, as a policy that asks a link from outside the app to sign in first does.
 /// </para>
 /// <para>
 /// A request is immutable, and safe to share across threads as far as its route and the values of its metadata are.
