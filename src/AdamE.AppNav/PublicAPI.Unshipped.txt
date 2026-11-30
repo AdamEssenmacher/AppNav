@@ -326,3 +326,12 @@ AdamE.AppNav.Policies.NavigationRequestTransformContext.CurrentState.get -> Adam
 AdamE.AppNav.Policies.NavigationRequestTransformContext.NavigationRequestTransformContext(AdamE.AppNav.Requests.RouterNavigationRequest! request, AdamE.AppNav.State.NavigationState! currentState, string! operationId) -> void
 AdamE.AppNav.Policies.NavigationRequestTransformContext.OperationId.get -> string!
 AdamE.AppNav.Policies.NavigationRequestTransformContext.Request.get -> AdamE.AppNav.Requests.RouterNavigationRequest!
+AdamE.AppNav.Policies.INavigationRequestPolicy
+AdamE.AppNav.Policies.INavigationRequestPolicy.ApplyAsync(AdamE.AppNav.Policies.NavigationRequestPolicyContext! context, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<AdamE.AppNav.Requests.RouterNavigationRequest!>
+AdamE.AppNav.Policies.NavigationRequestPolicyContext
+AdamE.AppNav.Policies.NavigationRequestPolicyContext.CurrentState.get -> AdamE.AppNav.State.NavigationState!
+AdamE.AppNav.Policies.NavigationRequestPolicyContext.Metadata.get -> AdamE.AppNav.RouteMetadata!
+AdamE.AppNav.Policies.NavigationRequestPolicyContext.NavigationRequestPolicyContext(AdamE.AppNav.Requests.RouterNavigationRequest! request, AdamE.AppNav.AppRoute! route, AdamE.AppNav.RouteMetadata! metadata, AdamE.AppNav.State.NavigationState! currentState, string! operationId) -> void
+AdamE.AppNav.Policies.NavigationRequestPolicyContext.OperationId.get -> string!
+AdamE.AppNav.Policies.NavigationRequestPolicyContext.Request.get -> AdamE.AppNav.Requests.RouterNavigationRequest!
+AdamE.AppNav.Policies.NavigationRequestPolicyContext.Route.get -> AdamE.AppNav.AppRoute!

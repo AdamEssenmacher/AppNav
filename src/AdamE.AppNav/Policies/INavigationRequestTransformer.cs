@@ -32,16 +32,18 @@ namespace AdamE.AppNav.Policies;
 /// and a transformer must not return a request in which one of them is not equal to that of the request it was
 /// given. They are compared as a request compares them: the time as an instant, whatever its offset, and the
 /// provenance by what it holds. The copy methods keep all three, so a copy made with them keeps this rule. A request
-/// made anew, as with <see cref="RouterNavigationRequest.FromUri"/>, keeps it only if it is given all three. So a
-/// rewrite does not record the link it replaced: <see cref="NavigationRequestProvenance.OriginalUri"/> is what the
-/// code that received the link put there, and a request that arrived without one has none after a rewrite. A
-/// transformer that returns <see langword="null"/>, or a request whose source, time or provenance is not equal to
-/// that of the request it was given, fails the navigation.
+/// made anew, as with <see cref="RouterNavigationRequest.FromUri"/>, keeps it only if it is made with the same
+/// source, time and provenance. So a rewrite does not record the link it replaced:
+/// <see cref="NavigationRequestProvenance.OriginalUri"/> is what the code that received the link put there, and a
+/// request that arrived without one has none after a rewrite. A transformer that returns <see langword="null"/>,
+/// or a request whose source, time or provenance is not equal to that of the request it was given, fails the
+/// navigation.
 /// </para>
 /// <para>
 /// <b>Changing the target redirects.</b> A request that comes back with another target is a redirect: the
 /// transformers run again from the first, on the new request. Two targets are the same when both are URIs that are
-/// equal as a request compares URIs, or both are routes that are equal. Routes are compared with the
+/// equal as a request compares URIs, or both are routes that are equal. A URI and a route are never the same target,
+/// even where the URI resolves to that route. Routes are compared with the
 /// <see cref="object.Equals(object)"/> of the app's route, and can be hashed with its
 /// <see cref="object.GetHashCode"/>. Which of two routes is asked is not specified, and an exception one of them
 /// throws fails the navigation as one from a transformer does. A request that comes back with the same target and
