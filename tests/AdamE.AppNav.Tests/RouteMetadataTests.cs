@@ -474,4 +474,57 @@ public sealed class RouteMetadataTests
             throw new InvalidOperationException("GetHashCode was called.");
         }
     }
+
+    // HasEveryEntryOf is internal: it tells a collection that was made by adding to another from one that lost or
+    // changed an entry of it. Keys of one name and two value types are different keys.
+    [Fact]
+    public void ACollectionHasEveryEntryOfOneItWasMadeFrom()
+    {
+        RouteMetadata small = RouteMetadata.Empty.With(Campaign, "spring");
+        RouteMetadata large = small.With(Count, 3);
+
+        Assert.True(large.HasEveryEntryOf(small));
+        Assert.True(large.HasEveryEntryOf(RouteMetadata.Empty));
+        Assert.True(RouteMetadata.Empty.HasEveryEntryOf(RouteMetadata.Empty));
+        Assert.True(small.HasEveryEntryOf(RouteMetadata.Empty.With(Campaign, "spring")));
+        Assert.True(RouteMetadata.Empty.With(Count, 3).With(Campaign, "spring").HasEveryEntryOf(large));
+    }
+
+    [Fact]
+    public void ACollectionThatLacksOrChangesAnEntryDoesNotHaveEveryEntry()
+    {
+        RouteMetadata small = RouteMetadata.Empty.With(Campaign, "spring");
+        RouteMetadata large = small.With(Count, 3);
+
+        Assert.False(small.HasEveryEntryOf(large));
+        Assert.False(RouteMetadata.Empty.HasEveryEntryOf(small));
+        Assert.False(large.With(Campaign, "autumn").HasEveryEntryOf(small));
+        Assert.False(RouteMetadata.Empty.With(Count, 3).HasEveryEntryOf(small));
+        Assert.False(RouteMetadata.Empty.With(Text, "1").HasEveryEntryOf(RouteMetadata.Empty.With(Number, 1)));
+    }
+
+    // A collection has every entry of itself, and that is answered without asking its values.
+    [Fact]
+    public void ACollectionHasEveryEntryOfItselfWithoutAskingItsValues()
+    {
+        var key = new RouteMetadataKey<ThrowingEquality>("value");
+        RouteMetadata metadata = RouteMetadata.Empty.With(key, new ThrowingEquality());
+
+        Assert.True(metadata.HasEveryEntryOf(metadata));
+        Assert.Throws<InvalidOperationException>(
+            () => metadata.With(Count, 1).HasEveryEntryOf(metadata));
+    }
+
+    private sealed class ThrowingEquality
+    {
+        public override bool Equals(object? obj)
+        {
+            throw new InvalidOperationException("The equality of this value throws.");
+        }
+
+        public override int GetHashCode()
+        {
+            throw new InvalidOperationException("The equality of this value throws.");
+        }
+    }
 }

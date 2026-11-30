@@ -1,0 +1,501 @@
+using AdamE.AppNav.Planning;
+using AdamE.AppNav.Requests;
+using AdamE.AppNav.State;
+using AdamE.AppNav.Tests.Routing;
+using Xunit;
+
+namespace AdamE.AppNav.Tests.Planning;
+
+public sealed class NavigationPlanningContextTests
+{
+    // A value that no message or text of a context must repeat.
+    private const string Secret = "s3cret-value";
+
+    // A second one, for the part that is given beside the request, so that a message that quoted either is caught.
+    private const string OtherSecret = "0ther-s3cret";
+
+    private static readonly RouteMetadataKey<string> Campaign = new("campaign");
+    private static readonly RouteMetadataKey<int> Step = new("step");
+    private static readonly DateTimeOffset Noon = new(2026, 3, 14, 12, 0, 0, TimeSpan.Zero);
+
+    // Texts that are empty or only white space: a space, a tab, and a mix of a space, a tab, a line feed, a carriage
+    // return, a no-break space and an em space.
+    public static TheoryData<string> BlankTexts => new()
+    {
+        "",
+        " ",
+        "\t",
+        " \t\n\r\u00A0\u2003",
+    };
+
+    [Fact]
+    public void AContextKeepsEveryPartGiven()
+    {
+        ProductRoute route = new("42");
+        RouteMetadata metadata = RouteMetadata.Empty.With(Campaign, "spring");
+        RouterNavigationRequest request = RouteRequest(route, metadata);
+        NavigationState state = State("home");
+
+        NavigationPlanningContext context = new(request, route, metadata, state, "operation-1");
+
+        Assert.Same(request, context.Request);
+        Assert.Same(route, context.Route);
+        Assert.Same(metadata, context.Metadata);
+        Assert.Same(state, context.CurrentState);
+        Assert.Equal("operation-1", context.OperationId);
+    }
+
+    // For a request made for a URI, the route is the one the URI matched, which is not compared with anything, and
+    // the metadata is what the request carried together with what the match read.
+    [Fact]
+    public void ForAUriRequestTheRouteAndTheMetadataAreWhatItResolvedTo()
+    {
+        RouterNavigationRequest request = RouterNavigationRequest.FromUri(
+            new Uri("/products/42?step=2", UriKind.Relative),
+            NavigationRequestSource.AppLink,
+            RouteMetadata.Empty.With(Campaign, "spring"),
+            timestamp: Noon);
+        ProductRoute route = new("42");
+        RouteMetadata resolved = request.Metadata.With(Step, 2);
+
+        NavigationPlanningContext context = new(request, route, resolved, NavigationState.Empty, "operation-1");
+
+        Assert.Null(context.Request.Route);
+        Assert.Same(route, context.Route);
+        Assert.Same(resolved, context.Metadata);
+        Assert.Equal(2, context.Metadata.Count);
+        Assert.Equal(1, context.Request.Metadata.Count);
+    }
+
+    // The state can be the one with no windows.
+    [Fact]
+    public void TheCurrentStateCanBeEmpty()
+    {
+        ProductRoute route = new("42");
+
+        NavigationPlanningContext context = new(
+            RouteRequest(route, RouteMetadata.Empty),
+            route,
+            RouteMetadata.Empty,
+            NavigationState.Empty,
+            "operation-1");
+
+        Assert.Same(NavigationState.Empty, context.CurrentState);
+    }
+
+    // For a request made for a route, an equal route and equal metadata are accepted, whether or not they are the
+    // same instances, and the context keeps the ones it was given.
+    [Fact]
+    public void ForARouteRequestAnEqualRouteAndEqualMetadataAreAccepted()
+    {
+        RouterNavigationRequest request = RouteRequest(
+            new ProductRoute("42"),
+            RouteMetadata.Empty.With(Campaign, "spring"));
+        ProductRoute route = new("42");
+        RouteMetadata metadata = RouteMetadata.Empty.With(Campaign, "spring");
+
+        NavigationPlanningContext context = new(request, route, metadata, State("home"), "operation-1");
+
+        Assert.NotSame(request.Route, context.Route);
+        Assert.Same(route, context.Route);
+        Assert.Same(metadata, context.Metadata);
+    }
+
+    // The message names neither the request's route nor the one given.
+    [Fact]
+    public void ForARouteRequestAnotherRouteThrows()
+    {
+        RouterNavigationRequest request = RouteRequest(new ProductRoute(Secret), RouteMetadata.Empty);
+
+        ArgumentException[] thrown =
+        [
+            Assert.Throws<ArgumentException>(() => new NavigationPlanningContext(
+                request, new ProductRoute(OtherSecret), RouteMetadata.Empty, State("home"), "operation-1")),
+            Assert.Throws<ArgumentException>(() => new NavigationPlanningContext(
+                request, new FileRoute(OtherSecret), RouteMetadata.Empty, State("home"), "operation-1")),
+        ];
+
+        Assert.All(thrown, exception =>
+        {
+            Assert.Equal("route", exception.ParamName);
+            Assert.Equal(
+                "The request was made for a route, and the route given is not equal to it. The route of a context " +
+                "is the one its request resolved to, which for a request made for a route is that route. " +
+                "(Parameter 'route')",
+                exception.Message);
+            Assert.DoesNotContain(Secret, exception.ToString(), StringComparison.Ordinal);
+            Assert.DoesNotContain(OtherSecret, exception.ToString(), StringComparison.Ordinal);
+            Assert.DoesNotContain(nameof(ProductRoute), exception.Message, StringComparison.Ordinal);
+            Assert.DoesNotContain(nameof(FileRoute), exception.Message, StringComparison.Ordinal);
+        });
+    }
+
+    // The message names neither the request's metadata nor the one given, not even how many entries either has.
+    [Fact]
+    public void ForARouteRequestOtherMetadataThrows()
+    {
+        ProductRoute route = new("42");
+        RouterNavigationRequest request = RouteRequest(route, RouteMetadata.Empty.With(Campaign, Secret));
+
+        ArgumentException[] thrown =
+        [
+            Assert.Throws<ArgumentException>(() => new NavigationPlanningContext(
+                request, route, RouteMetadata.Empty.With(Campaign, OtherSecret), State("home"), "operation-1")),
+            Assert.Throws<ArgumentException>(() => new NavigationPlanningContext(
+                request, route, RouteMetadata.Empty, State("home"), "operation-1")),
+            Assert.Throws<ArgumentException>(() => new NavigationPlanningContext(
+                request, route, request.Metadata.With(Step, 777), State("home"), "operation-1")),
+        ];
+
+        Assert.All(thrown, exception =>
+        {
+            Assert.Equal("metadata", exception.ParamName);
+            Assert.Equal(
+                "The request was made for a route, and the metadata given is not equal to the request's. The " +
+                "metadata of a context is what its request resolved to, which for a request made for a route is " +
+                "the request's own. (Parameter 'metadata')",
+                exception.Message);
+            Assert.DoesNotContain(Secret, exception.ToString(), StringComparison.Ordinal);
+            Assert.DoesNotContain(OtherSecret, exception.ToString(), StringComparison.Ordinal);
+        });
+    }
+
+    // For a request made for a URI, the metadata the request carried is kept: the metadata given has every entry of
+    // it, with an equal value, and can have more, which the match read from the link.
+    [Fact]
+    public void ForAUriRequestMetadataWithEveryEntryOfTheRequestsIsAccepted()
+    {
+        RouterNavigationRequest request = UriRequest(RouteMetadata.Empty.With(Campaign, "spring"));
+        ProductRoute route = new("42");
+        RouteMetadata[] accepted =
+        [
+            request.Metadata,
+            RouteMetadata.Empty.With(Campaign, "spring"),
+            RouteMetadata.Empty.With(Step, 2).With(Campaign, "spring"),
+        ];
+
+        Assert.All(accepted, metadata =>
+        {
+            NavigationPlanningContext context = new(request, route, metadata, NavigationState.Empty, "operation-1");
+
+            Assert.Same(metadata, context.Metadata);
+        });
+
+        // A request that carried nothing accepts anything the match read.
+        NavigationPlanningContext read = new(
+            UriRequest(RouteMetadata.Empty), route, RouteMetadata.Empty.With(Step, 2), NavigationState.Empty, "o");
+        Assert.Equal(1, read.Metadata.Count);
+    }
+
+    // Metadata that lost an entry of the request's, or has another value for one, as it would if a link's value had
+    // been kept over the request's, is refused. The message is the same fixed text for each, so it names no key, no
+    // value and no count.
+    [Fact]
+    public void ForAUriRequestMetadataThatLacksOrChangesAnEntryOfTheRequestsThrows()
+    {
+        RouterNavigationRequest request = UriRequest(RouteMetadata.Empty.With(Campaign, Secret).With(Step, 1));
+        ProductRoute route = new("42");
+        RouteMetadata[] refused =
+        [
+            RouteMetadata.Empty,
+            RouteMetadata.Empty.With(Campaign, Secret),
+            RouteMetadata.Empty.With(Step, 1),
+            RouteMetadata.Empty.With(Campaign, OtherSecret).With(Step, 1),
+            RouteMetadata.Empty.With(Campaign, Secret).With(Step, 2),
+            RouteMetadata.Empty.With(new RouteMetadataKey<string>("step"), "1").With(Campaign, Secret),
+        ];
+
+        Assert.All(refused, metadata =>
+        {
+            ArgumentException exception = Assert.Throws<ArgumentException>(
+                () => new NavigationPlanningContext(request, route, metadata, NavigationState.Empty, "operation-1"));
+
+            Assert.Equal("metadata", exception.ParamName);
+            Assert.Equal(
+                "The request was made for a URI, and the metadata given lacks an entry of the request's metadata, " +
+                "or has another value for one. The metadata of a context is what the request carried together with " +
+                "what the match read from the link, a value of the request kept over the link's for the same key. " +
+                "(Parameter 'metadata')",
+                exception.Message);
+            Assert.DoesNotContain(Secret, exception.ToString(), StringComparison.Ordinal);
+            Assert.DoesNotContain(OtherSecret, exception.ToString(), StringComparison.Ordinal);
+            Assert.DoesNotContain("campaign", exception.Message, StringComparison.Ordinal);
+        });
+    }
+
+    // For a request made for a URI, the route is whatever the match gave: nothing in the request says which.
+    [Fact]
+    public void ForAUriRequestAnyRouteIsAccepted()
+    {
+        RouterNavigationRequest request = UriRequest(RouteMetadata.Empty);
+
+        Assert.IsType<ProductRoute>(new NavigationPlanningContext(
+            request, new ProductRoute("42"), RouteMetadata.Empty, NavigationState.Empty, "operation-1").Route);
+        Assert.IsType<SettingsRoute>(new NavigationPlanningContext(
+            request, new SettingsRoute(), RouteMetadata.Empty, NavigationState.Empty, "operation-1").Route);
+    }
+
+    [Fact]
+    public void ANullPartThrows()
+    {
+        ProductRoute route = new("42");
+        RouterNavigationRequest request = RouteRequest(route, RouteMetadata.Empty);
+        NavigationState state = State("home");
+
+        Assert.Equal(
+            "request",
+            Assert.Throws<ArgumentNullException>(() => new NavigationPlanningContext(
+                null!, route, RouteMetadata.Empty, state, "operation-1")).ParamName);
+        Assert.Equal(
+            "route",
+            Assert.Throws<ArgumentNullException>(() => new NavigationPlanningContext(
+                request, null!, RouteMetadata.Empty, state, "operation-1")).ParamName);
+        Assert.Equal(
+            "metadata",
+            Assert.Throws<ArgumentNullException>(() => new NavigationPlanningContext(
+                request, route, null!, state, "operation-1")).ParamName);
+        Assert.Equal(
+            "currentState",
+            Assert.Throws<ArgumentNullException>(() => new NavigationPlanningContext(
+                request, route, RouteMetadata.Empty, null!, "operation-1")).ParamName);
+        Assert.Equal(
+            "operationId",
+            Assert.Throws<ArgumentNullException>(() => new NavigationPlanningContext(
+                request, route, RouteMetadata.Empty, state, null!)).ParamName);
+    }
+
+    [Theory]
+    [MemberData(nameof(BlankTexts))]
+    public void ABlankOperationIdThrows(string operationId)
+    {
+        ProductRoute route = new("42");
+
+        ArgumentException exception = Assert.Throws<ArgumentException>(() => new NavigationPlanningContext(
+            RouteRequest(route, RouteMetadata.Empty), route, RouteMetadata.Empty, State("home"), operationId));
+
+        Assert.Equal("operationId", exception.ParamName);
+    }
+
+    // The operation id is kept exactly as given: nothing is trimmed.
+    [Theory]
+    [InlineData(" operation-1 ")]
+    [InlineData("0f8fad5bd9cb469fa16570867728950e")]
+    public void TheOperationIdIsKeptAsGiven(string operationId)
+    {
+        ProductRoute route = new("42");
+
+        NavigationPlanningContext context = new(
+            RouteRequest(route, RouteMetadata.Empty), route, RouteMetadata.Empty, State("home"), operationId);
+
+        Assert.Equal(operationId, context.OperationId);
+    }
+
+    // The arguments are checked in order: the request, the route, the metadata, the current state, the operation id.
+    [Fact]
+    public void TheArgumentsAreCheckedInOrder()
+    {
+        ProductRoute route = new("42");
+        RouterNavigationRequest request = RouteRequest(route, RouteMetadata.Empty);
+        RouteMetadata otherMetadata = RouteMetadata.Empty.With(Campaign, "other");
+
+        Assert.Equal(
+            "request",
+            Assert.Throws<ArgumentNullException>(() => new NavigationPlanningContext(
+                null!, null!, null!, null!, " ")).ParamName);
+        Assert.Equal(
+            "route",
+            Assert.Throws<ArgumentNullException>(() => new NavigationPlanningContext(
+                request, null!, null!, null!, " ")).ParamName);
+        Assert.Equal(
+            "route",
+            Assert.Throws<ArgumentException>(() => new NavigationPlanningContext(
+                request, new ProductRoute("other"), null!, null!, " ")).ParamName);
+        Assert.Equal(
+            "metadata",
+            Assert.Throws<ArgumentNullException>(() => new NavigationPlanningContext(
+                request, route, null!, null!, " ")).ParamName);
+        Assert.Equal(
+            "metadata",
+            Assert.Throws<ArgumentException>(() => new NavigationPlanningContext(
+                request, route, otherMetadata, null!, " ")).ParamName);
+        Assert.Equal(
+            "currentState",
+            Assert.Throws<ArgumentNullException>(() => new NavigationPlanningContext(
+                request, route, RouteMetadata.Empty, null!, " ")).ParamName);
+        Assert.Equal(
+            "operationId",
+            Assert.Throws<ArgumentException>(() => new NavigationPlanningContext(
+                request, route, RouteMetadata.Empty, State("home"), " ")).ParamName);
+    }
+
+    // A context is compared by reference: two made from the same parts are different contexts.
+    [Fact]
+    public void ContextsAreComparedByReference()
+    {
+        ProductRoute route = new("42");
+        RouterNavigationRequest request = RouteRequest(route, RouteMetadata.Empty);
+        NavigationState state = State("home");
+        NavigationPlanningContext left = new(request, route, RouteMetadata.Empty, state, "operation-1");
+        NavigationPlanningContext right = new(request, route, RouteMetadata.Empty, state, "operation-1");
+        NavigationPlanningContext same = left;
+
+        Assert.False(left.Equals(right));
+        Assert.True(left.Equals(same));
+    }
+
+    // The constructor compares the route given with the request's by the route's own equality, which is the app's
+    // code. An exception it throws is not the context's: it leaves unchanged.
+    [Fact]
+    public void AnExceptionFromTheRoutesEqualityPropagatesUnchanged()
+    {
+        RouterNavigationRequest request = RouterNavigationRequest.FromRoute(
+            new ThrowingRoute(), NavigationRequestSource.Test, timestamp: Noon);
+
+        InvalidOperationException exception = Assert.Throws<InvalidOperationException>(
+            () => new NavigationPlanningContext(
+                request, new ThrowingRoute(), RouteMetadata.Empty, NavigationState.Empty, "operation-1"));
+
+        Assert.Same(ThrowingRoute.Thrown, exception);
+    }
+
+    // It is the request's route that is asked whether it equals the one given, not the other way round: a route
+    // given whose own equality throws is refused as any other route that is not the request's.
+    [Fact]
+    public void TheRequestsRouteIsTheOneAskedWhetherTheTwoAreEqual()
+    {
+        RouterNavigationRequest request = RouteRequest(new ProductRoute("42"), RouteMetadata.Empty);
+
+        ArgumentException exception = Assert.Throws<ArgumentException>(
+            () => new NavigationPlanningContext(
+                request, new ThrowingRoute(), RouteMetadata.Empty, NavigationState.Empty, "operation-1"));
+
+        Assert.Equal("route", exception.ParamName);
+    }
+
+    // The same holds for the equality of a metadata value, whichever the request was made for. The two collections
+    // are different instances, since a collection equals itself without asking its values.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void AnExceptionFromAMetadataValuesEqualityPropagatesUnchanged(bool forARoute)
+    {
+        var key = new RouteMetadataKey<ThrowingValue>("value");
+        ProductRoute route = new("42");
+        RouteMetadata carried = RouteMetadata.Empty.With(key, new ThrowingValue());
+        RouterNavigationRequest request = forARoute ? RouteRequest(route, carried) : UriRequest(carried);
+
+        InvalidOperationException exception = Assert.Throws<InvalidOperationException>(
+            () => new NavigationPlanningContext(
+                request,
+                route,
+                RouteMetadata.Empty.With(key, new ThrowingValue()),
+                NavigationState.Empty,
+                "operation-1"));
+
+        Assert.Same(ThrowingValue.Thrown, exception);
+    }
+
+    // Metadata given as the same collection the request has is accepted without asking its values, so a value whose
+    // equality throws does no harm there, whichever the request was made for.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void TheRequestsOwnMetadataIsAcceptedWithoutAskingItsValues(bool forARoute)
+    {
+        var key = new RouteMetadataKey<ThrowingValue>("value");
+        ProductRoute route = new("42");
+        RouteMetadata carried = RouteMetadata.Empty.With(key, new ThrowingValue());
+        RouterNavigationRequest request = forARoute ? RouteRequest(route, carried) : UriRequest(carried);
+
+        NavigationPlanningContext context = new(request, route, request.Metadata, NavigationState.Empty, "o");
+
+        Assert.Same(carried, context.Metadata);
+    }
+
+    // Any other collection is compared entry by entry, which asks the values, even a value that both collections
+    // hold: for a request made for a URI, that is the usual case, the request's metadata with what the match read.
+    [Fact]
+    public void MetadataThatAddsToTheRequestsIsComparedByAskingTheValuesItShares()
+    {
+        var key = new RouteMetadataKey<ThrowingValue>("value");
+        RouterNavigationRequest request = UriRequest(RouteMetadata.Empty.With(key, new ThrowingValue()));
+
+        InvalidOperationException exception = Assert.Throws<InvalidOperationException>(
+            () => new NavigationPlanningContext(
+                request,
+                new ProductRoute("42"),
+                request.Metadata.With(Step, 2),
+                NavigationState.Empty,
+                "operation-1"));
+
+        Assert.Same(ThrowingValue.Thrown, exception);
+    }
+
+    [Fact]
+    public void ToStringShowsNothingOfWhatTheContextHolds()
+    {
+        ProductRoute route = new(Secret);
+        RouteMetadata metadata = RouteMetadata.Empty.With(Campaign, Secret);
+
+        NavigationPlanningContext context = new(RouteRequest(route, metadata), route, metadata, State(Secret), Secret);
+
+        Assert.Equal("AdamE.AppNav.Planning.NavigationPlanningContext", context.ToString());
+    }
+
+    private static RouterNavigationRequest RouteRequest(AppRoute route, RouteMetadata metadata)
+    {
+        return RouterNavigationRequest.FromRoute(
+            route,
+            NavigationRequestSource.InAppCommand,
+            metadata,
+            timestamp: Noon);
+    }
+
+    // A state of one window whose root stack has one entry of the given id.
+    private static NavigationState State(string entryId)
+    {
+        return new NavigationState(
+            [new WindowNode("main", new StackNode("root", [new RouteEntry(entryId, new SettingsRoute())]))]);
+    }
+
+    private static RouterNavigationRequest UriRequest(RouteMetadata metadata)
+    {
+        return RouterNavigationRequest.FromUri(
+            new Uri("/products/42", UriKind.Relative),
+            NavigationRequestSource.AppLink,
+            metadata,
+            timestamp: Noon);
+    }
+
+    // A metadata value whose equality throws.
+    private sealed class ThrowingValue
+    {
+        public static InvalidOperationException Thrown { get; } = new("quotes " + Secret);
+
+        public override bool Equals(object? obj)
+        {
+            throw Thrown;
+        }
+
+        public override int GetHashCode()
+        {
+            throw Thrown;
+        }
+    }
+
+    // A route whose equality throws.
+    private sealed record ThrowingRoute : AppRoute
+    {
+        public static InvalidOperationException Thrown { get; } = new("quotes " + Secret);
+
+        public bool Equals(ThrowingRoute? other)
+        {
+            throw Thrown;
+        }
+
+        public override int GetHashCode()
+        {
+            throw Thrown;
+        }
+    }
+}

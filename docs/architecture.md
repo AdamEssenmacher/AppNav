@@ -37,7 +37,7 @@ flowchart TD
 2. **Transform.** Request transformers can normalize or replace the target, for example rewriting an outdated URI.
 3. **Match.** A URI target is matched against the route table to produce a typed route. A URI that matches no route template fails the navigation unless the application supplies a fallback route. A URI that matches a template but carries an invalid value always fails.
 4. **Policies.** Request policies run against the matched route and the current state; each keeps the request or returns a different one. The built-in access gate asks an application-supplied evaluator to allow the request, redirect it, or defer it (see deferred navigation below) and redirect. A change of target restarts resolution at step 2; redirects are bounded, and a redirect loop fails the navigation.
-5. **Plan.** A **planner** (`IAppNavigationPlanner`) receives the request, the typed route and the current state, and returns a `NavigationPlan` holding the complete target state; the [planning guide](planning.md) describes a plan and its parts. Applications can write a planner or declare **navigation models**, which the standard planner turns into plans. The stack model declares a canonical stack for each route; the branch-host model adds branches, such as tabs, that each keep an independent stack.
+5. **Plan.** A **planner** (`IAppNavigationPlanner`) receives a context with the request, the typed route it resolved to with its metadata, and the current state, and returns a `NavigationPlan` holding the complete target state; the [planning guide](planning.md) describes a plan, the planner and what it is given. Applications can write a planner or declare **navigation models**, which the standard planner turns into plans. The stack model declares a canonical stack for each route; the branch-host model adds branches, such as tabs, that each keep an independent stack.
 
    The disposition tells the planner how to relate the destination to the current state:
 
@@ -50,11 +50,11 @@ flowchart TD
 
    When a `Contextual` or `ReplaceCurrent` request cannot be satisfied, including when it targets a window that is not active, the standard planner builds the canonical state instead and marks the plan as a fallback.
 
-   A plan always holds a valid state, because a state that breaks a rule of the tree cannot be built: the constructor that would build it throws. A planner that tries gets that exception, which fails the navigation as any exception from a planner does, so the router has no separate validation step.
+   A plan always holds a valid state, because a state that breaks a rule of the tree cannot be built: the constructor that would build it throws. A planner that tries gets that exception, which fails the navigation as any exception from a planner does, so the router has no separate validation of the state. It checks only that the planner returned a plan, and one for a navigation: no plan, or a plan of another kind, fails the navigation.
 6. **Present.** The router passes the plan to the presenter's `ApplyAsync`, which changes the navigation surface to match.
 7. **Commit.** Only after `ApplyAsync` succeeds does the router make the target its current state and add an entry to its **history**, a bounded record of committed operations.
 
-A successful navigation returns a `NavigationResult` with the final route, the applied plan and the committed state. Every navigation failure throws instead: an unmatched URI, a redirect loop, an exception from a transformer, policy, planner or presenter, or cancellation. A policy denies a request by redirecting it, which is a success. A navigation that fails at any step leaves state and history unchanged.
+A successful navigation returns a `NavigationResult` with the final route, the applied plan and the committed state. Every navigation failure throws instead: an unmatched URI, a redirect loop, an exception from a transformer, policy, planner or presenter, a planner that returns no plan or a plan that is not for a navigation, or cancellation. A cancellation is such a failure, and throws `OperationCanceledException`, whichever step observed it. A policy denies a request by redirecting it, which is a success. A navigation that fails at any step leaves state and history unchanged.
 
 The pipeline emits structured diagnostic events, correlated by an operation ID, to observers, `ILogger` and an `ActivitySource`.
 
@@ -112,7 +112,7 @@ A presenter **must not**:
 
 ## Invariants
 
-- **Operations are serialized.** The router runs navigation, Back, reconciliation and refresh one at a time.
+- **Operations are serialized.** The router runs navigation, Back, reconciliation and refresh one at a time. So code that an operation runs, such as a transformer, a policy or a planner, must not start another operation on the same router and wait for it: the two would wait for each other.
 - **Presentation precedes commit.** A failed or cancelled operation leaves state and history unchanged.
 - **State is immutable and valid.** Navigation state is made of immutable values that compare by content. A state that breaks a rule of the tree cannot be built, because its constructors refuse it, so the router's initial state and every state a plan or a reconciliation carries is a valid one.
 - **Stale reconciliations are rejected.** A reconciliation commits only against the exact state it was observed from.
