@@ -453,28 +453,6 @@ public sealed class RouteMetadataTests
         Assert.False(none != alsoNone);
     }
 
-    private sealed record Referral(string Channel, int Step);
-
-    private readonly struct Unequatable(int id) : IEquatable<Unequatable>
-    {
-        public int Id { get; } = id;
-
-        public bool Equals(Unequatable other)
-        {
-            throw new InvalidOperationException("Equals was called.");
-        }
-
-        public override bool Equals(object? obj)
-        {
-            throw new InvalidOperationException("Equals was called.");
-        }
-
-        public override int GetHashCode()
-        {
-            throw new InvalidOperationException("GetHashCode was called.");
-        }
-    }
-
     // HasEveryEntryOf is internal: it tells a collection that was made by adding to another from one that lost or
     // changed an entry of it. Keys of one name and two value types are different keys.
     [Fact]
@@ -507,24 +485,33 @@ public sealed class RouteMetadataTests
     [Fact]
     public void ACollectionHasEveryEntryOfItselfWithoutAskingItsValues()
     {
-        var key = new RouteMetadataKey<ThrowingEquality>("value");
-        RouteMetadata metadata = RouteMetadata.Empty.With(key, new ThrowingEquality());
+        var key = new RouteMetadataKey<Unequatable>("u");
+        RouteMetadata metadata = RouteMetadata.Empty.With(key, new Unequatable(1));
 
         Assert.True(metadata.HasEveryEntryOf(metadata));
         Assert.Throws<InvalidOperationException>(
             () => metadata.With(Count, 1).HasEveryEntryOf(metadata));
     }
 
-    private sealed class ThrowingEquality
+    private sealed record Referral(string Channel, int Step);
+
+    private readonly struct Unequatable(int id) : IEquatable<Unequatable>
     {
+        public int Id { get; } = id;
+
+        public bool Equals(Unequatable other)
+        {
+            throw new InvalidOperationException("Equals was called.");
+        }
+
         public override bool Equals(object? obj)
         {
-            throw new InvalidOperationException("The equality of this value throws.");
+            throw new InvalidOperationException("Equals was called.");
         }
 
         public override int GetHashCode()
         {
-            throw new InvalidOperationException("The equality of this value throws.");
+            throw new InvalidOperationException("GetHashCode was called.");
         }
     }
 }

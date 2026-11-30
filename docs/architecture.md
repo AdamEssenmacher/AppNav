@@ -26,10 +26,10 @@ flowchart TD
     A -->|success| C[Commit state and history]
     T -. redirect .-> T
     P -. redirect .-> T
-    T -->|error or redirect loop| F[State and history unchanged]
+    T -->|error, cancellation or redirect loop| F[State and history unchanged]
     M -->|no match| F
-    P -->|error or redirect loop| F
-    L -->|error| F
+    P -->|error, cancellation or redirect loop| F
+    L -->|error or cancellation| F
     A -->|failure or cancellation| F
 ```
 

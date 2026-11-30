@@ -36,8 +36,12 @@ namespace AdamE.AppNav.Planning;
 /// its constructor raises contain no part of it. The constructor compares the route and the metadata given with the
 /// request's, which can call the <see cref="object.Equals(object)"/> of the app's routes and metadata values: an
 /// exception one of them throws is not the context's, and propagates unchanged, with whatever its message says.
-/// Metadata given as the same collection the request has is accepted without asking its values; any other
-/// collection is compared entry by entry, and that asks the values, a value held by both collections included.
+/// Metadata given as the same collection the request has is accepted without asking its values. Any other
+/// collection is compared entry by entry, and a value is asked only where both collections have an entry for the
+/// same key: so a value that both hold is asked, and a value whose key the other collection lacks is not. For a
+/// request made for a route, two collections with different numbers of entries are not equal, and that is found
+/// before any value is asked. The comparison stops at the first entry that decides it, so it need not reach every
+/// value.
 /// </para>
 /// </remarks>
 public sealed class NavigationPlanningContext

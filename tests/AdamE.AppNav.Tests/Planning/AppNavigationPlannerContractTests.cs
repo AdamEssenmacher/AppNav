@@ -150,6 +150,58 @@ public sealed class AppNavigationPlannerContractTests
         Assert.Same(((StackNode)pushed.TargetState.ActiveWindow!.Root!).Entries[0], stack.Entries[0]);
     }
 
+    // A request that asked for the current entry to be replaced gets the top replaced, and the entries under it are
+    // carried over. Where that cannot be done, here because the top is the root this planner always keeps, the plan
+    // is the declared shape and says that it is a fallback.
+    [Fact]
+    public async Task APlannerCanReplaceTheTopEntryAndFallBackWhereItCannot()
+    {
+        IAppNavigationPlanner planner = new StackPlanner();
+        NavigationPlan pushed = await planner.CreatePlanAsync(
+            Context(new ProductRoute("1"), RouteMetadata.Empty, Home(), RouterNavigationDisposition.Contextual),
+            TestContext.Current.CancellationToken);
+
+        NavigationPlan replaced = await planner.CreatePlanAsync(
+            Context(
+                new ProductRoute("2"),
+                RouteMetadata.Empty,
+                pushed.TargetState,
+                RouterNavigationDisposition.ReplaceCurrent),
+            TestContext.Current.CancellationToken);
+        NavigationPlan overTheRoot = await planner.CreatePlanAsync(
+            Context(new ProductRoute("2"), RouteMetadata.Empty, Home(), RouterNavigationDisposition.ReplaceCurrent),
+            TestContext.Current.CancellationToken);
+
+        Assert.False(replaced.ContextualFallback);
+        var before = (StackNode)pushed.TargetState.ActiveWindow!.Root!;
+        var after = (StackNode)replaced.TargetState.ActiveWindow!.Root!;
+        Assert.Equal(2, after.Entries.Count);
+        Assert.Same(before.Entries[0], after.Entries[0]);
+        Assert.Equal(new ProductRoute("2"), after.Top.Route);
+        Assert.NotEqual(before.Top.Id, after.Top.Id);
+
+        Assert.True(overTheRoot.ContextualFallback);
+        var declared = (StackNode)overTheRoot.TargetState.ActiveWindow!.Root!;
+        Assert.Equal(2, declared.Entries.Count);
+        Assert.IsType<SettingsRoute>(declared.Entries[0].Route);
+    }
+
+    // Auto reaches a planner written by hand as it is, and the planner decides what it means: this one takes it as
+    // Contextual.
+    [Fact]
+    public async Task APlannerCanDecideWhatAutoMeans()
+    {
+        IAppNavigationPlanner planner = new StackPlanner();
+        NavigationPlanningContext context = Context(
+            new ProductRoute("42"), RouteMetadata.Empty, Home(), RouterNavigationDisposition.Auto);
+
+        NavigationPlan plan = await planner.CreatePlanAsync(context, TestContext.Current.CancellationToken);
+
+        Assert.Equal(RouterNavigationDisposition.Auto, context.Request.Disposition);
+        Assert.False(plan.ContextualFallback);
+        Assert.Equal(2, ((StackNode)plan.TargetState.ActiveWindow!.Root!).Entries.Count);
+    }
+
     // The window is the request's to read as well, and what one that is not the active window means is the planner's
     // to decide. This planner has one window, so it treats a request for another as it does an empty state.
     [Fact]
@@ -258,12 +310,22 @@ public sealed class AppNavigationPlannerContractTests
                 case ProductRoute product:
                     // An id of its own for each entry, so that the same product can be shown twice.
                     RouteEntry entry = new($"product-{Guid.NewGuid():N}", product, context.Metadata);
-                    bool contextual = context.Request.Disposition is not RouterNavigationDisposition.Canonical;
+                    // Auto is given as it is, and this planner takes it as Contextual.
+                    RouterNavigationDisposition asked = context.Request.Disposition;
+                    bool contextual = asked is not RouterNavigationDisposition.Canonical;
                     bool forThisWindow = context.Request.WindowId is null or "main";
                     if (contextual && forThisWindow && current.ActiveWindow is { Root: StackNode stack } window)
                     {
-                        NavigationState pushed = current.WithWindow(window.WithRoot(stack.Push(entry)));
-                        return ValueTask.FromResult(new NavigationPlan(pushed));
+                        // The top is replaced where there is one over the root: the root is the settings screen,
+                        // which this planner never replaces, so there it falls back to the declared shape.
+                        StackNode? changed = asked is not RouterNavigationDisposition.ReplaceCurrent
+                            ? stack.Push(entry)
+                            : stack.Entries.Count > 1 ? stack.Pop().Push(entry) : null;
+                        if (changed is not null)
+                        {
+                            return ValueTask.FromResult(
+                                new NavigationPlan(current.WithWindow(window.WithRoot(changed))));
+                        }
                     }
 
                     // The declared shape of a product: over the settings screen, in the one window. It is a fallback

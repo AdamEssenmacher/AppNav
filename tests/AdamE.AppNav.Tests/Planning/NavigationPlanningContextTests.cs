@@ -412,8 +412,8 @@ public sealed class NavigationPlanningContextTests
         Assert.Same(carried, context.Metadata);
     }
 
-    // Any other collection is compared entry by entry, which asks the values, even a value that both collections
-    // hold: for a request made for a URI, that is the usual case, the request's metadata with what the match read.
+    // Any other collection is compared entry by entry, and a value that both collections hold is asked: for a
+    // request made for a URI, that is the usual case, the request's metadata with what the match read.
     [Fact]
     public void MetadataThatAddsToTheRequestsIsComparedByAskingTheValuesItShares()
     {
@@ -429,6 +429,26 @@ public sealed class NavigationPlanningContextTests
                 "operation-1"));
 
         Assert.Same(ThrowingValue.Thrown, exception);
+    }
+
+    // A value is asked only where both collections have an entry for its key. For a request made for a route, a
+    // collection with another number of entries is refused before any value is asked, even one that both hold; for a
+    // request made for a URI, a collection that lacks the key of a value is refused without asking the value.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void AValueIsNotAskedWhereTheCollectionsCannotMatch(bool forARoute)
+    {
+        var key = new RouteMetadataKey<ThrowingValue>("value");
+        ProductRoute route = new("42");
+        RouteMetadata carried = RouteMetadata.Empty.With(key, new ThrowingValue());
+        RouterNavigationRequest request = forARoute ? RouteRequest(route, carried) : UriRequest(carried);
+        RouteMetadata given = forARoute ? carried.With(Step, 2) : RouteMetadata.Empty.With(Step, 2);
+
+        ArgumentException exception = Assert.Throws<ArgumentException>(
+            () => new NavigationPlanningContext(request, route, given, NavigationState.Empty, "operation-1"));
+
+        Assert.Equal("metadata", exception.ParamName);
     }
 
     [Fact]

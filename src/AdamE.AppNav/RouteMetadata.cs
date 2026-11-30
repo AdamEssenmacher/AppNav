@@ -254,7 +254,7 @@ public sealed class RouteMetadata : IEquatable<RouteMetadata>
 
     // Whether this collection has, for every entry of another, an entry with an equal key and an equal value. It is
     // how a collection that was made by adding to another is told from one that lost or changed an entry of it. Like
-    // Equals, it calls the equality of the values.
+    // Equals, it calls the equality of a value only where both collections have an entry for its key.
     internal bool HasEveryEntryOf(RouteMetadata other)
     {
         if (ReferenceEquals(this, other))
