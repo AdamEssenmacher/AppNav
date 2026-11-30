@@ -16,14 +16,19 @@ namespace AdamE.AppNav.Requests;
 /// </para>
 /// <para>
 /// The URIs, the correlation id and the attributes can carry values that are private to the user, such as a token
-/// in a link. So a provenance's <see cref="object.ToString"/> prints none of them, and the exceptions its
-/// constructor throws do not contain them. Do not put a secret in an attribute.
+/// in a link. So a provenance's <see cref="object.ToString"/> prints none of them, and the
+/// <see cref="ArgumentException"/>s its constructor raises do not contain them. An exception that the collection of
+/// attributes throws while it is enumerated is not the constructor's: it propagates unchanged, with whatever its
+/// message says. Do not put a secret in an attribute.
 /// </para>
 /// <para>
 /// A provenance is immutable: the attributes are copied when it is made, so a later change to the collection they
 /// came from does not change it, and it is safe to share across threads. Two provenances are equal when every part
 /// is equal: the provider, the correlation id and the names and values of the attributes compared ordinally and
-/// case-sensitively, whatever the order of the attributes, and the URIs as <see cref="Uri"/> compares them;
+/// case-sensitively, whatever the order of the attributes, and each URI by the text it was made from, its
+/// <see cref="Uri.OriginalString"/>, compared ordinally and case-sensitively, and by whether it is absolute. So two
+/// links that differ only in a fragment, in user information or in the case of the host are different, although
+/// <see cref="Uri"/> itself would call them equal, because a provenance records the link as it arrived;
 /// <c>==</c> and <c>!=</c> agree with <see cref="Equals(NavigationRequestProvenance)"/>.
 /// </para>
 /// </remarks>
@@ -137,8 +142,8 @@ public sealed class NavigationRequestProvenance : IEquatable<NavigationRequestPr
         if (!string.Equals(Provider, other.Provider, StringComparison.Ordinal)
             || !string.Equals(CorrelationId, other.CorrelationId, StringComparison.Ordinal)
             || IsColdStart != other.IsColdStart
-            || !Equals(OriginalUri, other.OriginalUri)
-            || !Equals(ReferrerUri, other.ReferrerUri)
+            || !SameText(OriginalUri, other.OriginalUri)
+            || !SameText(ReferrerUri, other.ReferrerUri)
             || _attributes.Count != other._attributes.Count)
         {
             return false;
@@ -185,8 +190,8 @@ public sealed class NavigationRequestProvenance : IEquatable<NavigationRequestPr
 
         var hash = new HashCode();
         hash.Add(Provider, StringComparer.Ordinal);
-        hash.Add(OriginalUri);
-        hash.Add(ReferrerUri);
+        hash.Add(OriginalUri?.OriginalString, StringComparer.Ordinal);
+        hash.Add(ReferrerUri?.OriginalString, StringComparer.Ordinal);
         hash.Add(CorrelationId, StringComparer.Ordinal);
         hash.Add(IsColdStart);
         hash.Add(_attributes.Count);
@@ -215,6 +220,18 @@ public sealed class NavigationRequestProvenance : IEquatable<NavigationRequestPr
     public static bool operator !=(NavigationRequestProvenance? left, NavigationRequestProvenance? right)
     {
         return !(left == right);
+    }
+
+    // Whether two URIs were made from the same text and are of the same kind. Uri's own equality ignores the fragment
+    // and the user information of an absolute URI, and the case of its scheme and host, any of which can be what
+    // tells one link from another, such as a token in a fragment.
+    private static bool SameText(Uri? x, Uri? y)
+    {
+        if (x is null || y is null)
+            return x is null && y is null;
+
+        return x.IsAbsoluteUri == y.IsAbsoluteUri
+            && string.Equals(x.OriginalString, y.OriginalString, StringComparison.Ordinal);
     }
 
     // The message does not contain the text, which for a correlation id can come from outside the app.

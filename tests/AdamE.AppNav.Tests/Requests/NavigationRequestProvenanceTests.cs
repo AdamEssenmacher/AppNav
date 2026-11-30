@@ -285,6 +285,81 @@ public sealed class NavigationRequestProvenanceTests
         Assert.True(provenance != other, difference);
     }
 
+    // A provenance records a link as it arrived, so its URIs are compared by their text. System.Uri would call each
+    // of these pairs equal: it ignores the fragment and the user information of an absolute URI, and the case of its
+    // scheme and host. Any of them can be what tells one link from another.
+    [Theory]
+    [InlineData("https://example.com/p#a", "https://example.com/p#b")]
+    [InlineData("https://example.com/p#token=one", "https://example.com/p")]
+    [InlineData("https://alice@example.com/p", "https://bob@example.com/p")]
+    [InlineData("https://example.com/p", "https://EXAMPLE.com/p")]
+    [InlineData("https://example.com/p", "HTTPS://example.com/p")]
+    [InlineData("https://example.com", "https://example.com/")]
+    public void UrisThatDifferInTextAreDifferentAlthoughSystemUriCallsThemEqual(string first, string second)
+    {
+        Assert.Equal(new Uri(first), new Uri(second));
+
+        foreach (bool referrer in new[] { false, true })
+        {
+            NavigationRequestProvenance left = referrer
+                ? new NavigationRequestProvenance(referrerUri: new Uri(first))
+                : new NavigationRequestProvenance(originalUri: new Uri(first));
+            NavigationRequestProvenance right = referrer
+                ? new NavigationRequestProvenance(referrerUri: new Uri(second))
+                : new NavigationRequestProvenance(originalUri: new Uri(second));
+
+            Assert.False(left.Equals(right));
+            Assert.False(right.Equals(left));
+            Assert.True(left != right);
+        }
+    }
+
+    // Two URIs made from the same text are equal, whether or not they are the same instance, relative ones included.
+    [Theory]
+    [InlineData("https://example.com/p?x=1#a", UriKind.Absolute)]
+    [InlineData("/p?x=1#a", UriKind.Relative)]
+    public void UrisMadeFromTheSameTextAreEqual(string text, UriKind kind)
+    {
+        NavigationRequestProvenance left = new(originalUri: new Uri(text, kind), referrerUri: new Uri(text, kind));
+        NavigationRequestProvenance right = new(originalUri: new Uri(text, kind), referrerUri: new Uri(text, kind));
+
+        Assert.Equal(left, right);
+        Assert.Equal(left.GetHashCode(), right.GetHashCode());
+    }
+
+    // The hash code follows the text too, so links that differ only in a fragment do not all land in one bucket.
+    [Fact]
+    public void TheHashCodeDependsOnTheFragmentOfAUri()
+    {
+        var codes = new HashSet<int>();
+        for (var i = 0; i < 10; i++)
+        {
+            string text = i.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            codes.Add(new NavigationRequestProvenance(originalUri: new Uri("https://example.com/p#" + text))
+                .GetHashCode());
+        }
+
+        Assert.True(codes.Count > 1);
+    }
+
+    // An exception from the collection of attributes is not the constructor's: it leaves unchanged, with its own
+    // message, so the promise that a message contains no name or value covers only what the constructor raises.
+    [Fact]
+    public void AnExceptionFromTheAttributesWhileEnumeratedPropagatesUnchanged()
+    {
+        var thrown = new FormatException("quotes " + Secret);
+        IEnumerable<KeyValuePair<string, string>> Attributes()
+        {
+            yield return new("a", "1");
+            throw thrown;
+        }
+
+        FormatException exception = Assert.Throws<FormatException>(
+            () => new NavigationRequestProvenance(attributes: Attributes()));
+
+        Assert.Same(thrown, exception);
+    }
+
     // Unequal provenances may share a hash code, so this counts the distinct codes of ten that differ in one part
     // rather than requiring any two to differ.
     [Fact]
