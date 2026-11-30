@@ -5,6 +5,7 @@ AppNav is under construction, and nothing is published yet. Guides and API docum
 - [Architecture](architecture.md): the design, the path of one navigation, the layers of the core library, package boundaries and invariants.
 - [Navigation state](navigation-state.md): route entries, the leaves of the state, each one occurrence of a route with its metadata and an id, stacks of them, branch hosts, such as tabs, split layouts of two columns, modals and windows, the state that holds them, with the rules that make a state valid, and how to make a changed copy of each.
 - [Planning](planning.md): the navigation plan, which holds the state an operation is to lead to, and the planner that makes one, with what it is given.
-- [Requests](requests.md): the navigation request, with its target and metadata, and what it says about how it arrived and how it is to be carried out: its source, its disposition, its window, its time and its provenance; and the store that keeps requests for later.
+- [Request transformers](transformers.md): the transformer, which changes a request before it is matched to a route, with what it is given.
+- [Requests](requests.md): the navigation request, with its target and metadata, and what it says about how it arrived and how it is to be carried out: its source, its time and its provenance, and its disposition and its window; and the store that keeps requests for later.
 - [Roadmap](roadmap.md): the order in which the library is being built, and what is done.
 - [Routing](routing.md): route templates, how paths are matched against them, which templates are rejected, route metadata, route requests, and how a request is written as a link with its metadata as query values and read back.

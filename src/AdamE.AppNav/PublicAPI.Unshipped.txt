@@ -319,3 +319,10 @@ AdamE.AppNav.Planning.NavigationPlanningContext.NavigationPlanningContext(AdamE.
 AdamE.AppNav.Planning.NavigationPlanningContext.OperationId.get -> string!
 AdamE.AppNav.Planning.NavigationPlanningContext.Request.get -> AdamE.AppNav.Requests.RouterNavigationRequest!
 AdamE.AppNav.Planning.NavigationPlanningContext.Route.get -> AdamE.AppNav.AppRoute!
+AdamE.AppNav.Policies.INavigationRequestTransformer
+AdamE.AppNav.Policies.INavigationRequestTransformer.TransformAsync(AdamE.AppNav.Policies.NavigationRequestTransformContext! context, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<AdamE.AppNav.Requests.RouterNavigationRequest!>
+AdamE.AppNav.Policies.NavigationRequestTransformContext
+AdamE.AppNav.Policies.NavigationRequestTransformContext.CurrentState.get -> AdamE.AppNav.State.NavigationState!
+AdamE.AppNav.Policies.NavigationRequestTransformContext.NavigationRequestTransformContext(AdamE.AppNav.Requests.RouterNavigationRequest! request, AdamE.AppNav.State.NavigationState! currentState, string! operationId) -> void
+AdamE.AppNav.Policies.NavigationRequestTransformContext.OperationId.get -> string!
+AdamE.AppNav.Policies.NavigationRequestTransformContext.Request.get -> AdamE.AppNav.Requests.RouterNavigationRequest!

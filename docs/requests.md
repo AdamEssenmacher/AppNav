@@ -1,10 +1,10 @@
 # Requests
 
-A navigation request says where to go and how the request arrived. [The path of one navigation](architecture.md#the-path-of-one-navigation) starts with one. This page describes [the request](#the-request) and three things it says about itself: its [source](#sources), its [disposition](#dispositions) and its [provenance](#provenance), and then [the store](#keeping-requests-for-later) that keeps requests that cannot be carried out yet.
+A navigation request says where to go, how the request arrived and how it is to be carried out. [The path of one navigation](architecture.md#the-path-of-one-navigation) starts with one. This page describes [the request](#the-request) and three things it says about itself: its [source](#sources), its [disposition](#dispositions) and its [provenance](#provenance), and then [the store](#keeping-requests-for-later) that keeps requests that cannot be carried out yet.
 
 ## The request
 
-A `RouterNavigationRequest` is one request to navigate. It has exactly one target, a URI or a route, the metadata that travels with it, and the things that say how it arrived.
+A `RouterNavigationRequest` is one request to navigate. It has exactly one target, a URI or a route, the metadata that travels with it, the parts that say how it arrived, which are its source, its time and its provenance, and the parts that say how it is to be carried out, which are its disposition and its window.
 
 ```csharp
 using AdamE.AppNav;
@@ -50,14 +50,14 @@ public sealed record ItemRoute(int Id) : AppRoute;
 | `Provenance` | what is known of how the request reached the app, as [Provenance](#provenance) describes, or `null` |
 | `Timestamp` | when the request was made |
 
-Only the target says where the request asks to go. Requests that differ in anything else ask for the same destination. Where a navigation ends can still differ: a [policy](architecture.md#the-path-of-one-navigation) can send a request elsewhere by any part of it, as one that sends a link from outside the app to sign in first does.
+Only the target says where the request asks to go. Requests that differ in anything else ask for the same destination. Where a navigation ends can still differ: a [request transformer](transformers.md) or a [policy](architecture.md#the-path-of-one-navigation) can send a request elsewhere by any part of it, as a policy that sends a link from outside the app to sign in first does.
 
 ### Making a request
 
 - `FromRoute(route, source)` makes a request for a route, `FromUri(uri, source)` one for a URI, absolute or relative, which the route table matches to find the route, and `FromRouteRequest(routeRequest, source)` one for the route and the metadata of an [`AppRouteRequest`](routing.md#route-requests). Each takes the other parts as optional arguments.
 - A `null` target throws `ArgumentNullException`. A source or a disposition that is not a value of its type throws `ArgumentOutOfRangeException`. A window id that is empty or only white space throws `ArgumentException`: `null` is how the active window is written. The target is checked first, then the source, the disposition and the window id.
 - `timestamp` is when the request was made. Left out, the request is stamped with the time it is made, in UTC, read from `TimeProvider.System`. Give it for a request whose time is known: a test gives a fixed one, and a request read back from storage keeps the one it was stored with.
-- A request is a class, not a record, so there is no `with` expression. `WithTarget(uri)`, `WithTarget(route)`, `WithMetadata(metadata)`, `WithDisposition(disposition)` and `WithWindowId(windowId)` each return a copy with that part changed and every other part kept, the time included. Nothing changes a request's source, time or provenance: they say how it arrived, and that does not change.
+- A request is a class, not a record, so there is no `with` expression. `WithTarget(uri)`, `WithTarget(route)`, `WithMetadata(metadata)`, `WithDisposition(disposition)` and `WithWindowId(windowId)` each return a copy with that part changed and every other part kept, the time included. No copy method changes a request's source, time or provenance: they say how it arrived, and that does not change.
 
 ### One collection of metadata
 
@@ -66,7 +66,7 @@ A request has one `Metadata`, whichever its target, and it is the same typed [ro
 - For a route, it is the metadata of the `AppRouteRequest` the request was made from, or the metadata passed to `FromRoute`.
 - For a URI, it is metadata given beside the link by the code that received it. The route table can read more from the link's query when it matches the link, for the keys it declares. Where both have a value for the same key, the value given with the request is the one kept: the code that made the request said it, and a link can say anything.
 
-An `AppRouteRequest` is a route with its metadata, which is what a link stands for: the route table writes one as a link and reads one back. A `RouterNavigationRequest` is one act of navigating, to a route with its metadata or to a link that stands for one, with how that act arrived.
+An `AppRouteRequest` is a route with its metadata, which is what a link stands for: the route table writes one as a link and reads one back. A `RouterNavigationRequest` is one act of navigating, to a route with its metadata or to a link that stands for one, with how that act arrived and how it is to be carried out.
 
 ### Equal and equivalent
 

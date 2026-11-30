@@ -158,7 +158,7 @@ A `NavigationPlanningContext` is what a planner is given to plan one navigation.
 
 | Part | What it is |
 | --- | --- |
-| `Request` | the [request](requests.md#the-request) that is being planned: how the navigation was asked for, with its disposition, the window it is for, its source, its provenance and when it was made |
+| `Request` | the [request](requests.md#the-request) that is being planned: how the navigation was asked for, with its disposition, the window it is for, its source, its provenance and when it was made. It is the request as the steps before planning left it: a [request transformer](transformers.md) can have changed its target, its metadata, its disposition or its window, and not how it arrived |
 | `Route` | the route the request resolved to: where the navigation goes |
 | `Metadata` | the [route metadata](routing.md#route-metadata) that travels with the route |
 | `CurrentState` | the [state](navigation-state.md#the-state) the app is in, which a plan is made from |
