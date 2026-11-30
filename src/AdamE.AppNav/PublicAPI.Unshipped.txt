@@ -241,3 +241,16 @@ AdamE.AppNav.Requests.RouterNavigationDisposition.Auto = 0 -> AdamE.AppNav.Reque
 AdamE.AppNav.Requests.RouterNavigationDisposition.Canonical = 2 -> AdamE.AppNav.Requests.RouterNavigationDisposition
 AdamE.AppNav.Requests.RouterNavigationDisposition.Contextual = 1 -> AdamE.AppNav.Requests.RouterNavigationDisposition
 AdamE.AppNav.Requests.RouterNavigationDisposition.ReplaceCurrent = 3 -> AdamE.AppNav.Requests.RouterNavigationDisposition
+AdamE.AppNav.Requests.NavigationRequestProvenance
+AdamE.AppNav.Requests.NavigationRequestProvenance.Attributes.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
+AdamE.AppNav.Requests.NavigationRequestProvenance.CorrelationId.get -> string?
+AdamE.AppNav.Requests.NavigationRequestProvenance.Equals(AdamE.AppNav.Requests.NavigationRequestProvenance? other) -> bool
+AdamE.AppNav.Requests.NavigationRequestProvenance.IsColdStart.get -> bool?
+AdamE.AppNav.Requests.NavigationRequestProvenance.NavigationRequestProvenance(string? provider = null, System.Uri? originalUri = null, System.Uri? referrerUri = null, string? correlationId = null, bool? isColdStart = null, System.Collections.Generic.IEnumerable<System.Collections.Generic.KeyValuePair<string!, string!>>? attributes = null) -> void
+AdamE.AppNav.Requests.NavigationRequestProvenance.OriginalUri.get -> System.Uri?
+AdamE.AppNav.Requests.NavigationRequestProvenance.Provider.get -> string?
+AdamE.AppNav.Requests.NavigationRequestProvenance.ReferrerUri.get -> System.Uri?
+override AdamE.AppNav.Requests.NavigationRequestProvenance.Equals(object? obj) -> bool
+override AdamE.AppNav.Requests.NavigationRequestProvenance.GetHashCode() -> int
+static AdamE.AppNav.Requests.NavigationRequestProvenance.operator !=(AdamE.AppNav.Requests.NavigationRequestProvenance? left, AdamE.AppNav.Requests.NavigationRequestProvenance? right) -> bool
+static AdamE.AppNav.Requests.NavigationRequestProvenance.operator ==(AdamE.AppNav.Requests.NavigationRequestProvenance? left, AdamE.AppNav.Requests.NavigationRequestProvenance? right) -> bool
