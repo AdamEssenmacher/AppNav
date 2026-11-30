@@ -50,7 +50,7 @@ public sealed record ItemRoute(int Id) : AppRoute;
 | `Provenance` | what is known of how the request reached the app, as [Provenance](#provenance) describes, or `null` |
 | `Timestamp` | when the request was made |
 
-Only the target says where the request asks to go. Requests that differ in anything else ask for the same destination. Where a navigation ends can still differ: a [request transformer](transformers.md) or a [policy](architecture.md#the-path-of-one-navigation) can send a request elsewhere by any part of it, as a policy that sends a link from outside the app to sign in first does.
+Only the target says where the request asks to go. Requests that differ in anything else ask for the same destination. Where a navigation ends can still differ: a [request transformer](transformers.md) or a [request policy](policies.md) can send a request elsewhere by any part of it, as a policy that sends a link from outside the app to sign in first does.
 
 ### Making a request
 

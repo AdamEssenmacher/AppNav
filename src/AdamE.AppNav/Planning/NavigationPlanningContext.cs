@@ -18,31 +18,31 @@ namespace AdamE.AppNav.Planning;
 /// metadata on the route entry it makes for the route.
 /// </para>
 /// <para>
-/// <see cref="Request"/> says how the navigation was asked for: its disposition, the window it is for, its source,
-/// its provenance and when it was made. It is the request as the steps before planning left it: a request
-/// transformer can have changed its target, its metadata, its disposition or its window, and not how it arrived.
+/// <see cref="Request"/> says how the navigation was asked for: its disposition, the window it is for, its source, its
+/// provenance and when it was made. It is the request as the steps before planning left it: a request transformer or a
+/// request policy can have changed its target, its metadata, its disposition or its window. Its source, its time and
+/// its provenance equal those the navigation was asked with.
 /// </para>
 /// <para>
-/// A context cannot say that a request resolved to something other than what it asked for. For a request made for a
-/// route, the route given must equal the request's and the metadata given must equal the request's. For a request
-/// made for a URI, the route is not compared, since only matching says which route a link stands for, and the
-/// metadata given must have every entry the request carried, with an equal value, and can have more. A context that
-/// would break one of these rules cannot be made: the constructor throws.
+/// A context is checked against its request, as far as what a request resolves to can be told without matching it. For
+/// a request made for a route, the route given must equal the request's and the metadata given must equal the
+/// request's. For a request made for a URI, the route is not compared, since only matching says which route a link
+/// stands for, and the metadata given must have every entry the request carried, with an equal value, and can have
+/// more. A context that would break one of these rules cannot be made: the constructor throws.
 /// </para>
 /// <para>
 /// A context is a class, not a record, so there is no <see langword="with"/> expression to copy it. It is immutable,
-/// and safe to share across threads as far as its parts are. It keeps the route and the metadata it was given, not
-/// the request's, where they are equal and not the same. It is compared by reference: two contexts made from the
-/// same parts are different contexts. Its <see cref="object.ToString"/> prints nothing it holds, and the exceptions
+/// and safe to share across threads as far as its parts are. It keeps the route and the metadata it was given, not the
+/// request's, where they are equal and not the same. It is compared by reference: two contexts made from the same parts
+/// are different contexts. Its <see cref="object.ToString"/> prints only the full name of its type, and the exceptions
 /// its constructor raises contain no part of it. The constructor compares the route and the metadata given with the
 /// request's, which can call the <see cref="object.Equals(object)"/> of the app's routes and metadata values: an
 /// exception one of them throws is not the context's, and propagates unchanged, with whatever its message says.
-/// Metadata given as the same collection the request has is accepted without asking its values. Any other
-/// collection is compared entry by entry, and a value is asked only where both collections have an entry for the
-/// same key: so a value that both hold is asked, and a value whose key the other collection lacks is not. For a
-/// request made for a route, two collections with different numbers of entries are not equal, and that is found
-/// before any value is asked. The comparison stops at the first entry that decides it, so it need not reach every
-/// value.
+/// Metadata given as the same collection the request has is accepted without asking its values. Any other collection is
+/// compared entry by entry, and a value is asked only where both collections have an entry for the same key: so a value
+/// that both hold is asked, and a value whose key the other collection lacks is not. For a request made for a route,
+/// two collections with different numbers of entries are not equal, and that is found before any value is asked. The
+/// comparison stops at the first entry that decides it, so it need not reach every value.
 /// </para>
 /// </remarks>
 public sealed class NavigationPlanningContext
@@ -64,8 +64,8 @@ public sealed class NavigationPlanningContext
     /// The state the app is in. It can be <see cref="NavigationState.Empty"/>, which has no window.
     /// </param>
     /// <param name="operationId">
-    /// The id of the operation, which ties together what is recorded of it. Not empty and not only white space. It
-    /// is kept exactly as given, with any leading or trailing white space.
+    /// The id of the operation, which ties together what is recorded of it. Not empty and not only white space, and
+    /// of any length. It is kept exactly as given, with any leading or trailing white space.
     /// </param>
     /// <exception cref="ArgumentNullException">
     /// <paramref name="request"/>, <paramref name="route"/>, <paramref name="metadata"/>,
@@ -79,7 +79,7 @@ public sealed class NavigationPlanningContext
     /// request, the route, the metadata, the current state, the operation id, each wholly before the next, so a route
     /// that does not equal the request's is reported before metadata that is <see langword="null"/>. The exception's
     /// <see cref="ArgumentException.ParamName"/> names the first that is wrong, and no message contains a part of the
-    /// request, of the route or of the metadata.
+    /// context.
     /// </exception>
     public NavigationPlanningContext(
         RouterNavigationRequest request,
@@ -88,37 +88,7 @@ public sealed class NavigationPlanningContext
         NavigationState currentState,
         string operationId)
     {
-        ArgumentNullException.ThrowIfNull(request);
-        ArgumentNullException.ThrowIfNull(route);
-        if (request.Route is { } requested && !requested.Equals(route))
-        {
-            throw new ArgumentException(
-                "The request was made for a route, and the route given is not equal to it. The route of a context " +
-                "is the one its request resolved to, which for a request made for a route is that route.",
-                nameof(route));
-        }
-
-        ArgumentNullException.ThrowIfNull(metadata);
-        if (request.Route is not null)
-        {
-            if (!request.Metadata.Equals(metadata))
-            {
-                throw new ArgumentException(
-                    "The request was made for a route, and the metadata given is not equal to the request's. The " +
-                    "metadata of a context is what its request resolved to, which for a request made for a route " +
-                    "is the request's own.",
-                    nameof(metadata));
-            }
-        }
-        else if (!metadata.HasEveryEntryOf(request.Metadata))
-        {
-            throw new ArgumentException(
-                "The request was made for a URI, and the metadata given lacks an entry of the request's metadata, " +
-                "or has another value for one. The metadata of a context is what the request carried together with " +
-                "what the match read from the link, a value of the request kept over the link's for the same key.",
-                nameof(metadata));
-        }
-
+        ResolvedDestination.ThrowIfNotOf(request, route, metadata);
         ArgumentNullException.ThrowIfNull(currentState);
         ArgumentException.ThrowIfNullOrWhiteSpace(operationId);
 

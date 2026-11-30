@@ -17,9 +17,9 @@ namespace AdamE.AppNav.Policies;
 /// <para>
 /// A context is a class, not a record, so there is no <see langword="with"/> expression to copy it. It is immutable,
 /// and safe to share across threads as far as its parts are. It is compared by reference: two contexts made from the
-/// same parts are different contexts. Its <see cref="object.ToString"/> prints nothing it holds, the exceptions its
-/// constructor raises contain no part of it, the operation id included, and the constructor calls no code of the app:
-/// it neither compares, hashes nor prints the request, the state or anything they hold.
+/// same parts are different contexts. Its <see cref="object.ToString"/> prints only the full name of its type, the
+/// exceptions its constructor raises contain no part of it, the operation id included, and the constructor calls no
+/// code of the app: it neither compares, hashes nor prints the request, the state or anything they hold.
 /// </para>
 /// </remarks>
 public sealed class NavigationRequestTransformContext

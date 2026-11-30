@@ -28,6 +28,16 @@ public sealed class NavigationPlanningContextTests
         " \t\n\r\u00A0\u2003",
     };
 
+    // Ids that are kept as they are: one with white space around it, one of 32 characters, one of 500, and one
+    // written with a combining accent, which a normalization would join to its letter.
+    public static TheoryData<string> KeptIds => new()
+    {
+        " operation-1 ",
+        "0f8fad5bd9cb469fa16570867728950e",
+        new string('x', 500),
+        "operation-e\u0301",
+    };
+
     [Fact]
     public void AContextKeepsEveryPartGiven()
     {
@@ -276,10 +286,9 @@ public sealed class NavigationPlanningContextTests
         Assert.Equal("operationId", exception.ParamName);
     }
 
-    // The operation id is kept exactly as given: nothing is trimmed.
+    // The operation id is kept exactly as given: nothing is trimmed, cut or normalized.
     [Theory]
-    [InlineData(" operation-1 ")]
-    [InlineData("0f8fad5bd9cb469fa16570867728950e")]
+    [MemberData(nameof(KeptIds))]
     public void TheOperationIdIsKeptAsGiven(string operationId)
     {
         ProductRoute route = new("42");
@@ -287,7 +296,26 @@ public sealed class NavigationPlanningContextTests
         NavigationPlanningContext context = new(
             RouteRequest(route, RouteMetadata.Empty), route, RouteMetadata.Empty, State("home"), operationId);
 
-        Assert.Equal(operationId, context.OperationId);
+        Assert.Equal(operationId, context.OperationId, StringComparer.Ordinal);
+        Assert.Equal(operationId.Length, context.OperationId.Length);
+    }
+
+    // The exception for a blank id is the same whichever blank id it was, so it does not quote the id, and the one
+    // for a part that is null says nothing of an id that was given.
+    [Fact]
+    public void TheExceptionsContainNoPartOfTheOperationId()
+    {
+        ProductRoute route = new("42");
+        RouterNavigationRequest request = RouteRequest(route, RouteMetadata.Empty);
+
+        string[] blankMessages = [.. BlankTexts.Select(blank => Assert.Throws<ArgumentException>(
+            () => new NavigationPlanningContext(
+                request, route, RouteMetadata.Empty, State("home"), blank.Data)).Message)];
+        ArgumentNullException noState = Assert.Throws<ArgumentNullException>(
+            () => new NavigationPlanningContext(request, route, RouteMetadata.Empty, null!, Secret));
+
+        Assert.Single(blankMessages.Distinct(StringComparer.Ordinal));
+        Assert.DoesNotContain(Secret, noState.ToString(), StringComparison.Ordinal);
     }
 
     // The arguments are checked in order: the request, the route, the metadata, the current state, the operation id.
@@ -451,6 +479,67 @@ public sealed class NavigationPlanningContextTests
         Assert.Equal("metadata", exception.ParamName);
     }
 
+    // The order holds for a request made for a URI as well: a route that is null is reported before metadata that is
+    // null, and metadata that lacks an entry of the request's before a state that is null and an id that is blank.
+    [Fact]
+    public void TheArgumentsAreCheckedInOrderForAUriRequest()
+    {
+        RouterNavigationRequest request = UriRequest(RouteMetadata.Empty.With(Campaign, "spring"));
+        ProductRoute route = new("42");
+
+        Assert.Equal(
+            "route",
+            Assert.Throws<ArgumentNullException>(
+                () => new NavigationPlanningContext(request, null!, null!, null!, " ")).ParamName);
+        Assert.Equal(
+            "metadata",
+            Assert.Throws<ArgumentNullException>(
+                () => new NavigationPlanningContext(request, route, null!, null!, " ")).ParamName);
+        Assert.Equal(
+            "metadata",
+            Assert.Throws<ArgumentException>(
+                () => new NavigationPlanningContext(request, route, RouteMetadata.Empty, null!, " ")).ParamName);
+        Assert.Equal(
+            "metadata",
+            Assert.Throws<ArgumentException>(
+                () => new NavigationPlanningContext(
+                    request, route, RouteMetadata.Empty, State("home"), " ")).ParamName);
+        Assert.Equal(
+            "currentState",
+            Assert.Throws<ArgumentNullException>(
+                () => new NavigationPlanningContext(request, route, request.Metadata, null!, " ")).ParamName);
+    }
+
+    // Metadata that does not equal the request's is reported before an id that is blank, where the state is given.
+    [Fact]
+    public void AMetadataMismatchIsReportedBeforeABlankOperationId()
+    {
+        ProductRoute route = new("42");
+        RouterNavigationRequest request = RouteRequest(route, RouteMetadata.Empty);
+
+        ArgumentException exception = Assert.Throws<ArgumentException>(
+            () => new NavigationPlanningContext(
+                request, route, RouteMetadata.Empty.With(Campaign, "other"), State("home"), " "));
+
+        Assert.Equal("metadata", exception.ParamName);
+    }
+
+    // The request's route is asked even when the route given is the same instance, so a route whose equality throws
+    // throws there too.
+    [Fact]
+    public void TheRequestsRouteIsAskedEvenAboutItself()
+    {
+        ThrowingRoute route = new();
+        RouterNavigationRequest request = RouterNavigationRequest.FromRoute(
+            route, NavigationRequestSource.Test, timestamp: Noon);
+
+        InvalidOperationException exception = Assert.Throws<InvalidOperationException>(
+            () => new NavigationPlanningContext(
+                request, route, RouteMetadata.Empty, NavigationState.Empty, "operation-1"));
+
+        Assert.Same(ThrowingRoute.Thrown, exception);
+    }
+
     [Fact]
     public void ToStringShowsNothingOfWhatTheContextHolds()
     {
@@ -513,9 +602,16 @@ public sealed class NavigationPlanningContextTests
             throw Thrown;
         }
 
+        // Hashing and printing throw exceptions of their own, so that a test that expects the one from Equals fails
+        // when one of these is called in its place.
         public override int GetHashCode()
         {
-            throw Thrown;
+            throw new InvalidOperationException("GetHashCode was called.");
+        }
+
+        public override string ToString()
+        {
+            throw new InvalidOperationException("ToString was called.");
         }
     }
 }

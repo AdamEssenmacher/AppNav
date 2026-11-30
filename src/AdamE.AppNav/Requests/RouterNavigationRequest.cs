@@ -21,8 +21,8 @@ namespace AdamE.AppNav.Requests;
 /// <para>
 /// Everything but the target, the metadata included, is no part of where the request asks to go: requests that
 /// differ only in those parts ask for the same destination. Where a navigation ends can still differ, because a
-/// request transformer or a policy can send a request elsewhere by any part of it, as a policy that asks a link
-/// from outside the app to sign in first does.
+/// request transformer or a request policy can send a request elsewhere by any part of it, as a policy that sends
+/// a link from outside the app to sign in first does.
 /// </para>
 /// <para>
 /// A request is immutable, and safe to share across threads as far as its route and the values of its metadata are.
