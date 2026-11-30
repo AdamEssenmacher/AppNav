@@ -9,10 +9,10 @@ namespace AdamE.AppNav.Requests;
 /// <remarks>
 /// <para>
 /// Provenance is context for the code that decides what to do with a request, and for diagnostics. It is not part
-/// of where the request goes and is not read to find its route: a request with no provenance, or with another one,
-/// leads to the same destination. The code that receives a request from outside the app, such as a link, a
-/// notification or an SDK, is the one that knows these things, and gives as many of them as it knows. Every part is
-/// optional, and nothing is guessed for a part that is not given.
+/// of where the request asks to go and is not read to find its route: a request with no provenance, or with another
+/// one, asks for the same destination, although a policy can send it elsewhere. The code that receives a request
+/// from outside the app, such as a link, a notification or an SDK, is the one that knows these things, and gives as
+/// many of them as it knows. Every part is optional, and nothing is guessed for a part that is not given.
 /// </para>
 /// <para>
 /// The URIs, the correlation id and the attributes can carry values that are private to the user, such as a token
@@ -142,8 +142,8 @@ public sealed class NavigationRequestProvenance : IEquatable<NavigationRequestPr
         if (!string.Equals(Provider, other.Provider, StringComparison.Ordinal)
             || !string.Equals(CorrelationId, other.CorrelationId, StringComparison.Ordinal)
             || IsColdStart != other.IsColdStart
-            || !SameText(OriginalUri, other.OriginalUri)
-            || !SameText(ReferrerUri, other.ReferrerUri)
+            || !UriText.Same(OriginalUri, other.OriginalUri)
+            || !UriText.Same(ReferrerUri, other.ReferrerUri)
             || _attributes.Count != other._attributes.Count)
         {
             return false;
@@ -190,8 +190,8 @@ public sealed class NavigationRequestProvenance : IEquatable<NavigationRequestPr
 
         var hash = new HashCode();
         hash.Add(Provider, StringComparer.Ordinal);
-        hash.Add(OriginalUri?.OriginalString, StringComparer.Ordinal);
-        hash.Add(ReferrerUri?.OriginalString, StringComparer.Ordinal);
+        UriText.AddTo(ref hash, OriginalUri);
+        UriText.AddTo(ref hash, ReferrerUri);
         hash.Add(CorrelationId, StringComparer.Ordinal);
         hash.Add(IsColdStart);
         hash.Add(_attributes.Count);
@@ -220,18 +220,6 @@ public sealed class NavigationRequestProvenance : IEquatable<NavigationRequestPr
     public static bool operator !=(NavigationRequestProvenance? left, NavigationRequestProvenance? right)
     {
         return !(left == right);
-    }
-
-    // Whether two URIs were made from the same text and are of the same kind. Uri's own equality ignores the fragment
-    // and the user information of an absolute URI, and the case of its scheme and host, any of which can be what
-    // tells one link from another, such as a token in a fragment.
-    private static bool SameText(Uri? x, Uri? y)
-    {
-        if (x is null || y is null)
-            return x is null && y is null;
-
-        return x.IsAbsoluteUri == y.IsAbsoluteUri
-            && string.Equals(x.OriginalString, y.OriginalString, StringComparison.Ordinal);
     }
 
     // The message does not contain the text, which for a correlation id can come from outside the app.

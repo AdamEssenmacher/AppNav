@@ -1,8 +1,82 @@
 # Requests
 
-A navigation request says where to go and how the request arrived. [The path of one navigation](architecture.md#the-path-of-one-navigation) starts with one. For now this page describes three things a request says about itself, its [source](#sources), its [disposition](#dispositions) and its [provenance](#provenance); the request itself, and the rest of what it carries, arrive with the code that builds them.
+A navigation request says where to go and how the request arrived. [The path of one navigation](architecture.md#the-path-of-one-navigation) starts with one. This page describes [the request](#the-request) and three things it says about itself: its [source](#sources), its [disposition](#dispositions) and its [provenance](#provenance). Where requests are kept for later arrives with the code that keeps them.
 
-None of them is part of where the request goes. The same destination can be asked for from any source, with any disposition and any provenance, and it is the same route.
+## The request
+
+A `RouterNavigationRequest` is one request to navigate. It has exactly one target, a URI or a route, the metadata that travels with it, and the things that say how it arrived.
+
+```csharp
+using AdamE.AppNav;
+using AdamE.AppNav.Requests;
+
+RouteMetadataKey<string> campaign = new("campaign");
+
+// A button in the app.
+RouterNavigationRequest tapped = RouterNavigationRequest.FromRoute(
+    new ItemRoute(42),
+    NavigationRequestSource.InAppCommand);
+
+// A link the platform handed to the app.
+RouterNavigationRequest linked = RouterNavigationRequest.FromUri(
+    new Uri("https://example.com/items/42?campaign=spring"),
+    NavigationRequestSource.AppLink,
+    provenance: new NavigationRequestProvenance(provider: "universal-link"));
+
+// A route with its metadata, as a notification handler has it.
+RouterNavigationRequest notified = RouterNavigationRequest.FromRouteRequest(
+    new AppRouteRequest(new ItemRoute(42)).WithMetadata(campaign, "spring"),
+    NavigationRequestSource.Push,
+    RouterNavigationDisposition.Canonical);
+
+Console.WriteLine(tapped.Route);                   // ItemRoute { Id = 42 }
+Console.WriteLine(tapped.Uri is null);             // True
+Console.WriteLine(linked.Route is null);           // True
+Console.WriteLine(notified.Metadata.Count);        // 1
+Console.WriteLine(tapped.Disposition);             // Auto
+Console.WriteLine(tapped.WindowId is null);        // True: the active window
+Console.WriteLine(tapped);                         // AdamE.AppNav.Requests.RouterNavigationRequest
+
+public sealed record ItemRoute(int Id) : AppRoute;
+```
+
+| Part | What it says |
+| --- | --- |
+| `Uri` or `Route` | where to go: exactly one of them, and the other is `null` |
+| `Metadata` | the [route metadata](routing.md#route-metadata) that travels with the request; empty when none was given |
+| `Source` | where the request came from, as [Sources](#sources) describes |
+| `Disposition` | how the destination relates to where the app is, as [Dispositions](#dispositions) describes; `Auto` unless given |
+| `WindowId` | the id of the window the request is for, or `null` for the active window |
+| `Provenance` | what is known of how the request reached the app, as [Provenance](#provenance) describes, or `null` |
+| `Timestamp` | when the request was made |
+
+Only the target says where the request asks to go. Requests that differ in anything else ask for the same destination. Where a navigation ends can still differ: a [policy](architecture.md#the-path-of-one-navigation) can send a request elsewhere by any part of it, as one that sends a link from outside the app to sign in first does.
+
+### Making a request
+
+- `FromRoute(route, source)` makes a request for a route, `FromUri(uri, source)` one for a URI, absolute or relative, which the route table matches to find the route, and `FromRouteRequest(routeRequest, source)` one for the route and the metadata of an [`AppRouteRequest`](routing.md#route-requests). Each takes the other parts as optional arguments.
+- A `null` target throws `ArgumentNullException`. A source or a disposition that is not a value of its type throws `ArgumentOutOfRangeException`. A window id that is empty or only white space throws `ArgumentException`: `null` is how the active window is written. The target is checked first, then the source, the disposition and the window id.
+- `timestamp` is when the request was made. Left out, the request is stamped with the time it is made, in UTC, read from `TimeProvider.System`. Give it for a request whose time is known: a test gives a fixed one, and a request read back from storage keeps the one it was stored with.
+- A request is a class, not a record, so there is no `with` expression. `WithTarget(uri)`, `WithTarget(route)`, `WithMetadata(metadata)`, `WithDisposition(disposition)` and `WithWindowId(windowId)` each return a copy with that part changed and every other part kept, the time included. Nothing changes a request's source, time or provenance: they say how it arrived, and that does not change.
+
+### One collection of metadata
+
+A request has one `Metadata`, whichever its target, and it is the same typed [route metadata](routing.md#route-metadata) that an `AppRouteRequest` carries.
+
+- For a route, it is the metadata of the `AppRouteRequest` the request was made from, or the metadata passed to `FromRoute`.
+- For a URI, it is metadata given beside the link by the code that received it. The route table can read more from the link's query when it matches the link, for the keys it declares. Where both have a value for the same key, the value given with the request is the one kept: the code that made the request said it, and a link can say anything.
+
+An `AppRouteRequest` is a route with its metadata, which is what a link stands for: the route table writes one as a link and reads one back. A `RouterNavigationRequest` is one act of navigating, to a route with its metadata or to a link that stands for one, with how that act arrived.
+
+### Equal and equivalent
+
+- Two requests are equal when every part is equal, the time included. Equal requests have equal hash codes, and `==` and `!=` agree with `Equals`.
+- Two requests made at different times for the same thing are not equal, but they are equivalent: `IsEquivalentTo` compares every part but the time, and `RouterNavigationRequest.EquivalenceComparer` is an `IEqualityComparer` that does the same, for a set or a dictionary that keeps one of each request whenever it was made.
+- The time is compared as an instant, so the same moment written with another offset is the same time.
+- A URI is compared by the text it was made from, its `OriginalString`, ordinally and case-sensitively, and by whether it is absolute, as a [provenance](#provenance) compares its own. So links that differ only in a fragment, in user information or in the case of the host are different requests, although `System.Uri` calls them equal.
+- A route is compared as the route compares, and the metadata as [route metadata](routing.md#route-metadata) compares.
+
+A link, a route and metadata can carry values that are private to the user. So a request's `ToString` prints only its full type name, and the messages of the exceptions the request's own methods raise contain no part of a request. Comparing and hashing a request calls the `Equals` and `GetHashCode` of its route and of the values of its metadata, which are the app's code: an exception one of them throws is not the request's, and propagates unchanged, with whatever its message says, as it does from putting a request in a set.
 
 ## Sources
 
