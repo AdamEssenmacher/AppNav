@@ -27,7 +27,10 @@ namespace AdamE.AppNav.Requests;
 /// <description>
 /// <b>One replay at a time.</b> <see cref="AcquireReplayLeaseAsync"/> gives a lease with the requests then in the
 /// store, and waits while another lease is held. Requests enqueued while a lease is held are kept, but are not part
-/// of that lease.
+/// of that lease. A lease is not reentrant: the wait ends only when the lease that is held is disposed or the
+/// token is cancelled, so code that a replay runs, such as a handler of a replayed navigation, must not await
+/// another lease, or both wait forever; and a lease that is never disposed keeps every later replay waiting. When
+/// several callers wait, which of them gets the next lease is not specified.
 /// </description>
 /// </item>
 /// <item>
@@ -64,11 +67,16 @@ namespace AdamE.AppNav.Requests;
 /// <para>
 /// Every method can be called from any thread, and at once.
 /// </para>
+/// <para>
+/// Every method of a store, and <see cref="IDeferredNavigationRequestLease.AcknowledgeAsync"/> of its lease, takes
+/// a token. A call whose token is already cancelled is cancelled and changes nothing: no request is added, removed
+/// or cleared, and no lease is taken. Awaiting it throws <see cref="OperationCanceledException"/>.
+/// </para>
 /// </remarks>
 public interface IDeferredNavigationRequestStore
 {
     /// <summary>
-    /// Says whether the store holds any request.
+    /// Says whether the store holds any request, those of a lease that is held and not yet acknowledged included.
     /// </summary>
     /// <param name="cancellationToken">A token that cancels the call.</param>
     /// <returns><see langword="true"/> when the store holds at least one request.</returns>
@@ -87,7 +95,8 @@ public interface IDeferredNavigationRequestStore
 
     /// <summary>
     /// Takes the one replay lease of the store, with the requests the store holds now, waiting while another lease is
-    /// held.
+    /// held. The wait has no limit but the token, and a lease is not reentrant: do not await this from code that runs
+    /// while a lease is held and that the holder waits for.
     /// </summary>
     /// <param name="cancellationToken">A token that cancels the call, the wait for another lease included.</param>
     /// <returns>

@@ -12,8 +12,10 @@ namespace AdamE.AppNav.Requests;
 /// store for the next replay.
 /// </para>
 /// <para>
-/// While a lease is held, no other can be taken. Disposing the lease ends it and lets the next replay begin;
-/// disposing it more than once does nothing more.
+/// While a lease is held, no other can be taken: a call for one waits, with no limit but its token, so the code
+/// that holds a lease must not await another, nor wait for code that does. Disposing the lease ends it and lets the
+/// next replay begin; disposing it more than once does nothing more. Always dispose a lease, since one that is
+/// never disposed keeps every later replay waiting.
 /// </para>
 /// <para>
 /// Every member of a lease can be called from any thread, and at once, with each other and with the methods of the
@@ -32,8 +34,9 @@ public interface IDeferredNavigationRequestLease : IAsyncDisposable
 
     /// <summary>
     /// Gets whether the store was cleared since the lease was taken, so that the requests of the lease are no longer
-    /// to be replayed. Check it just before starting each navigation. A navigation that had already started when the
-    /// store was cleared can still be acknowledged, which then does nothing.
+    /// to be replayed. Once it is <see langword="true"/> it stays so, whatever is enqueued afterwards. Check it just
+    /// before starting each navigation. A navigation that had already started when the store was cleared can still
+    /// be acknowledged, which then does nothing.
     /// </summary>
     bool IsInvalidated { get; }
 
@@ -41,7 +44,9 @@ public interface IDeferredNavigationRequestLease : IAsyncDisposable
     /// Removes a request of the lease from the store, once it has been replayed.
     /// </summary>
     /// <param name="requestIndex">The position of the request in <see cref="Requests"/>.</param>
-    /// <param name="cancellationToken">A token that cancels the call.</param>
+    /// <param name="cancellationToken">
+    /// A token that cancels the call. One that is already cancelled cancels it, and the request is not removed.
+    /// </param>
     /// <returns>
     /// A task that completes when the request is no longer in the store. It does nothing when the request is already
     /// gone: acknowledged before, removed by a clear, or deferred again since the lease was taken. A request that was

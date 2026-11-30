@@ -55,6 +55,20 @@ public sealed class InMemoryDeferredNavigationRequestStoreTests
         Assert.Equal(["a", "c"], Ids(second));
     }
 
+    // The store holds the requests of a lease that is held until each is acknowledged.
+    [Fact]
+    public async Task TheStoreHoldsTheRequestsOfALeaseUntilTheyAreAcknowledged()
+    {
+        InMemoryDeferredNavigationRequestStore store = await StoreWith("a", "b");
+        await using IDeferredNavigationRequestLease lease = await Lease(store);
+
+        Assert.True(await store.HasDeferredRequestsAsync(TestContext.Current.CancellationToken));
+        await lease.AcknowledgeAsync(0, TestContext.Current.CancellationToken);
+        Assert.True(await store.HasDeferredRequestsAsync(TestContext.Current.CancellationToken));
+        await lease.AcknowledgeAsync(1, TestContext.Current.CancellationToken);
+        Assert.False(await store.HasDeferredRequestsAsync(TestContext.Current.CancellationToken));
+    }
+
     [Fact]
     public async Task AcknowledgingEveryRequestEmptiesTheStore()
     {
