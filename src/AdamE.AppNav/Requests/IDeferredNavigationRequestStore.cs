@@ -32,15 +32,19 @@ namespace AdamE.AppNav.Requests;
 /// </item>
 /// <item>
 /// <description>
-/// <b>At least once.</b> A request stays in the store until its lease acknowledges it. If the app stops after a
-/// request was replayed and before it was acknowledged, the request is replayed again; it is never lost.
+/// <b>At least once.</b> Taking a lease removes nothing: a request stays in the store until its lease acknowledges
+/// it, so one that was replayed and not acknowledged is replayed again. How long a request is kept is as long as
+/// the store's storage lasts: a store that writes requests somewhere durable keeps them through the end of the
+/// process, and replays again a request whose acknowledgement the process did not live to make; a store that keeps
+/// them in memory loses them all when the process ends.
 /// </description>
 /// </item>
 /// <item>
 /// <description>
 /// <b>Deferred again.</b> A request enqueued while a lease holds the same request, as one that is replayed and
-/// deferred once more is, counts as a new deferral: acknowledging the leased one does not remove it, and it is
-/// there for the next replay.
+/// deferred once more is, counts as a new deferral, and is the one exception to keeping the request the store
+/// already holds: the new request takes the leased one's place in the queue, so that the order of the queue does
+/// not change, acknowledging the leased one does not remove it, and it is there for the next replay.
 /// </description>
 /// </item>
 /// <item>
@@ -64,7 +68,9 @@ public interface IDeferredNavigationRequestStore
     ValueTask<bool> HasDeferredRequestsAsync(CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Adds a request after those the store holds, unless it already holds the same request.
+    /// Adds a request after those the store holds, unless it already holds the same request. Then the store keeps
+    /// the one it holds, except when a lease holds it: the new request then takes its place in the queue, as a new
+    /// deferral that the lease's acknowledgement does not remove.
     /// </summary>
     /// <param name="request">The request to keep.</param>
     /// <param name="cancellationToken">A token that cancels the call.</param>

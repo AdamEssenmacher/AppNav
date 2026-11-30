@@ -297,6 +297,48 @@ public sealed class InMemoryDeferredNavigationRequestStoreTests
         Assert.Equal(["a"], Ids(lease));
     }
 
+    // An acknowledgement and the disposal of its lease are made at once, and then the same request is deferred
+    // again. Whichever of the two wins, the request deferred after the lease ended is in the store: either the
+    // acknowledgement removed the leased one while the lease was held, and the new one is added, or the lease had
+    // ended, the acknowledgement removed nothing, and the request the store kept stands for the new one. An
+    // acknowledgement that removed the entry after the lease ended would lose it.
+    [Fact]
+    public async Task AnAcknowledgementRacingWithDisposalNeverLosesARequestDeferredAfterwards()
+    {
+        for (var round = 0; round < 2000; round++)
+        {
+            InMemoryDeferredNavigationRequestStore store = await StoreWith("a");
+            IDeferredNavigationRequestLease lease = await Lease(store);
+            using var start = new ManualResetEventSlim();
+
+            Task acknowledging = Task.Run(async () =>
+            {
+                start.Wait(TestContext.Current.CancellationToken);
+                try
+                {
+                    await lease.AcknowledgeAsync(0, TestContext.Current.CancellationToken);
+                }
+                catch (ObjectDisposedException)
+                {
+                    // The disposal won, and the acknowledgement removed nothing.
+                }
+            },
+            TestContext.Current.CancellationToken);
+            Task deferring = Task.Run(async () =>
+            {
+                start.Wait(TestContext.Current.CancellationToken);
+                await lease.DisposeAsync();
+                await store.EnqueueAsync(Request("a", Noon.AddMinutes(5)), TestContext.Current.CancellationToken);
+            },
+            TestContext.Current.CancellationToken);
+
+            start.Set();
+            await Task.WhenAll(acknowledging, deferring);
+
+            Assert.True(await store.HasDeferredRequestsAsync(TestContext.Current.CancellationToken), $"round {round}");
+        }
+    }
+
     [Theory]
     [InlineData(-1)]
     [InlineData(2)]

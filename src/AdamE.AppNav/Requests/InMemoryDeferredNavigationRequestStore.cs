@@ -16,9 +16,11 @@ namespace AdamE.AppNav.Requests;
 /// host's to supply.
 /// </para>
 /// <para>
-/// Every method can be called from any thread, and at once. No method blocks, apart from the wait of
-/// <see cref="AcquireReplayLeaseAsync"/> for another lease, and none calls code of the app while it holds the
-/// store's lock, apart from the equality of the routes and metadata values of the requests it compares.
+/// Every method can be called from any thread, and at once. The wait of <see cref="AcquireReplayLeaseAsync"/> for
+/// another lease is asynchronous and holds no thread. Every other call, those of a lease included, takes the store's
+/// one lock for a short time. <see cref="EnqueueAsync"/> compares requests while it holds that lock, which runs the
+/// equality of the app's routes and metadata values, so the lock is held briefly only as long as that equality is
+/// quick and takes no lock of its own; an exception it throws comes out of <see cref="EnqueueAsync"/> unchanged.
 /// </para>
 /// </remarks>
 public sealed class InMemoryDeferredNavigationRequestStore : IDeferredNavigationRequestStore
@@ -115,12 +117,17 @@ public sealed class InMemoryDeferredNavigationRequestStore : IDeferredNavigation
         return ValueTask.CompletedTask;
     }
 
-    // Removes the entry with an id, if the queue still has it. It does not when the entry was acknowledged before,
-    // removed by a clear, or replaced by a new deferral of the same request.
-    private void Remove(long id)
+    // Removes the entry with an id for a lease, if the queue still has it. It does not when the entry was
+    // acknowledged before, removed by a clear, or replaced by a new deferral of the same request. Whether the lease
+    // is still held is checked under the lock that removes the entry, so that an acknowledgement that races with the
+    // lease's disposal either removes the entry while the lease is held or does nothing: once a lease has ended, a
+    // request enqueued as a repeat of one it held cannot be taken away by it.
+    private void Acknowledge(Lease lease, long id)
     {
         lock (_gate)
         {
+            ObjectDisposedException.ThrowIf(lease.IsDisposed, lease);
+
             int index = _entries.FindIndex(entry => entry.Id == id);
             if (index >= 0)
                 _entries.RemoveAt(index);
@@ -133,10 +140,18 @@ public sealed class InMemoryDeferredNavigationRequestStore : IDeferredNavigation
             return _clears != clears;
     }
 
-    private void Release()
+    // Ends a lease, once. The lease is marked as ended under the lock, with the ids it held, before the next lease
+    // can be taken.
+    private void Release(Lease lease)
     {
         lock (_gate)
+        {
+            if (lease.IsDisposed)
+                return;
+
+            lease.IsDisposed = true;
             _leased.Clear();
+        }
 
         _replayGate.Release();
     }
@@ -149,8 +164,8 @@ public sealed class InMemoryDeferredNavigationRequestStore : IDeferredNavigation
         private readonly Entry[] _entries;
         private readonly long _clears;
 
-        // 0 while the lease is held and 1 once it is disposed, so that the store is released exactly once.
-        private int _disposed;
+        // Whether the lease has ended. Read and written only under the store's lock, by the store.
+        public bool IsDisposed { get; set; }
 
         public Lease(InMemoryDeferredNavigationRequestStore store, Entry[] entries, long clears)
         {
@@ -172,7 +187,6 @@ public sealed class InMemoryDeferredNavigationRequestStore : IDeferredNavigation
 
         public ValueTask AcknowledgeAsync(int requestIndex, CancellationToken cancellationToken = default)
         {
-            ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
             if (requestIndex < 0 || requestIndex >= _entries.Length)
             {
                 throw new ArgumentOutOfRangeException(
@@ -184,15 +198,13 @@ public sealed class InMemoryDeferredNavigationRequestStore : IDeferredNavigation
             if (cancellationToken.IsCancellationRequested)
                 return ValueTask.FromCanceled(cancellationToken);
 
-            _store.Remove(_entries[requestIndex].Id);
+            _store.Acknowledge(this, _entries[requestIndex].Id);
             return ValueTask.CompletedTask;
         }
 
         public ValueTask DisposeAsync()
         {
-            if (Interlocked.Exchange(ref _disposed, 1) == 0)
-                _store.Release();
-
+            _store.Release(this);
             return ValueTask.CompletedTask;
         }
     }

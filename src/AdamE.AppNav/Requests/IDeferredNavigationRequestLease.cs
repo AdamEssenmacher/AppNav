@@ -45,6 +45,9 @@ public interface IDeferredNavigationRequestLease : IAsyncDisposable
     /// <exception cref="ArgumentOutOfRangeException">
     /// <paramref name="requestIndex"/> is not a position in <see cref="Requests"/>.
     /// </exception>
-    /// <exception cref="ObjectDisposedException">The lease was disposed.</exception>
+    /// <exception cref="ObjectDisposedException">
+    /// The lease was disposed. A lease that has ended removes nothing, even when its disposal and the
+    /// acknowledgement are made at once.
+    /// </exception>
     ValueTask AcknowledgeAsync(int requestIndex, CancellationToken cancellationToken = default);
 }
