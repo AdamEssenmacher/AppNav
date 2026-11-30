@@ -19,7 +19,8 @@ namespace AdamE.AppNav.Planning;
 /// </para>
 /// <para>
 /// <see cref="Request"/> says how the navigation was asked for: its disposition, the window it is for, its source,
-/// its provenance and when it was made.
+/// its provenance and when it was made. It is the request as the steps before planning left it: a request
+/// transformer can have changed its target, its metadata, its disposition or its window, and not how it arrived.
 /// </para>
 /// <para>
 /// A context cannot say that a request resolved to something other than what it asked for. For a request made for a
