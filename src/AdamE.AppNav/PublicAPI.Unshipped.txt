@@ -227,3 +227,17 @@ override AdamE.AppNav.State.NavigationState.GetHashCode() -> int
 static AdamE.AppNav.State.NavigationState.Empty.get -> AdamE.AppNav.State.NavigationState!
 static AdamE.AppNav.State.NavigationState.operator !=(AdamE.AppNav.State.NavigationState? left, AdamE.AppNav.State.NavigationState? right) -> bool
 static AdamE.AppNav.State.NavigationState.operator ==(AdamE.AppNav.State.NavigationState? left, AdamE.AppNav.State.NavigationState? right) -> bool
+AdamE.AppNav.Requests.NavigationRequestSource
+AdamE.AppNav.Requests.NavigationRequestSource.AppLink = 2 -> AdamE.AppNav.Requests.NavigationRequestSource
+AdamE.AppNav.Requests.NavigationRequestSource.HostBack = 7 -> AdamE.AppNav.Requests.NavigationRequestSource
+AdamE.AppNav.Requests.NavigationRequestSource.HostReconciliation = 6 -> AdamE.AppNav.Requests.NavigationRequestSource
+AdamE.AppNav.Requests.NavigationRequestSource.InAppCommand = 1 -> AdamE.AppNav.Requests.NavigationRequestSource
+AdamE.AppNav.Requests.NavigationRequestSource.Push = 3 -> AdamE.AppNav.Requests.NavigationRequestSource
+AdamE.AppNav.Requests.NavigationRequestSource.QrCode = 4 -> AdamE.AppNav.Requests.NavigationRequestSource
+AdamE.AppNav.Requests.NavigationRequestSource.Test = 5 -> AdamE.AppNav.Requests.NavigationRequestSource
+AdamE.AppNav.Requests.NavigationRequestSource.Unknown = 0 -> AdamE.AppNav.Requests.NavigationRequestSource
+AdamE.AppNav.Requests.RouterNavigationDisposition
+AdamE.AppNav.Requests.RouterNavigationDisposition.Auto = 0 -> AdamE.AppNav.Requests.RouterNavigationDisposition
+AdamE.AppNav.Requests.RouterNavigationDisposition.Canonical = 2 -> AdamE.AppNav.Requests.RouterNavigationDisposition
+AdamE.AppNav.Requests.RouterNavigationDisposition.Contextual = 1 -> AdamE.AppNav.Requests.RouterNavigationDisposition
+AdamE.AppNav.Requests.RouterNavigationDisposition.ReplaceCurrent = 3 -> AdamE.AppNav.Requests.RouterNavigationDisposition
