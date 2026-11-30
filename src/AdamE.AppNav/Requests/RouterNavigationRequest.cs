@@ -64,7 +64,9 @@ public sealed class RouterNavigationRequest : IEquatable<RouterNavigationRequest
     /// <summary>
     /// Gets a comparer by which two requests are the same when every part but <see cref="Timestamp"/> is equal: the
     /// same request made at another time. It is for telling a repeat of a request from a different one, as a store
-    /// of requests does to keep one of each.
+    /// that keeps whole requests does to keep one of each. It compares requests as they are held in memory: a store
+    /// that keeps less of a request, as one that writes requests to disk can, compares what it keeps instead, so
+    /// that a request read back and a repeat of it are the same to it.
     /// </summary>
     public static IEqualityComparer<RouterNavigationRequest> EquivalenceComparer { get; } = new Equivalence();
 

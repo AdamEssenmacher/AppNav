@@ -1,6 +1,6 @@
 # Requests
 
-A navigation request says where to go and how the request arrived. [The path of one navigation](architecture.md#the-path-of-one-navigation) starts with one. This page describes [the request](#the-request) and three things it says about itself: its [source](#sources), its [disposition](#dispositions) and its [provenance](#provenance). Where requests are kept for later arrives with the code that keeps them.
+A navigation request says where to go and how the request arrived. [The path of one navigation](architecture.md#the-path-of-one-navigation) starts with one. This page describes [the request](#the-request) and three things it says about itself: its [source](#sources), its [disposition](#dispositions) and its [provenance](#provenance), and then [the store](#keeping-requests-for-later) that keeps requests that cannot be carried out yet.
 
 ## The request
 
@@ -71,7 +71,7 @@ An `AppRouteRequest` is a route with its metadata, which is what a link stands f
 ### Equal and equivalent
 
 - Two requests are equal when every part is equal, the time included. Equal requests have equal hash codes, and `==` and `!=` agree with `Equals`.
-- Two requests made at different times for the same thing are not equal, but they are equivalent: `IsEquivalentTo` compares every part but the time, and `RouterNavigationRequest.EquivalenceComparer` is an `IEqualityComparer` that does the same, for a set or a dictionary that keeps one of each request whenever it was made.
+- Two requests made at different times for the same thing are not equal, but they are equivalent: `IsEquivalentTo` compares every part but the time, and `RouterNavigationRequest.EquivalenceComparer` is an `IEqualityComparer` that does the same, for a set or a dictionary that keeps one of each request whenever it was made. It compares requests as they are held in memory; [a store that keeps less of a request](#keeping-requests-for-later) compares what it keeps.
 - The time is compared as an instant, so the same moment written with another offset is the same time.
 - A URI is compared by the text it was made from, its `OriginalString`, ordinally and case-sensitively, and by whether it is absolute, as a [provenance](#provenance) compares its own. So links that differ only in a fragment, in user information or in the case of the host are different requests, although `System.Uri` calls them equal.
 - A route is compared as the route compares, and the metadata as [route metadata](routing.md#route-metadata) compares.
@@ -148,6 +148,55 @@ Console.WriteLine(provenance);                          // AdamE.AppNav.Requests
 - The URIs, the correlation id and the attributes can carry values that are private to the user, such as a token in a link. So `ToString` prints only the full type name, and the messages of the `ArgumentException`s the constructor raises never contain a name or a value: they name an attribute by its position, counted from zero. An exception that the collection of attributes throws while it is enumerated is not the constructor's: it propagates unchanged, with whatever its message says, so a lazy sequence that fails on a value can quote it. Do not put a secret in an attribute.
 - Two provenances are equal when every part is equal: the provider, the correlation id and the attributes compared ordinally and case-sensitively, the attributes in any order, and each URI by the text it was made from, its `OriginalString`, compared ordinally and case-sensitively, and by whether it is absolute. A provenance records a link as it arrived, so `https://example.com/p#a` and `https://example.com/p#b` are different, as are links that differ only in user information or in the case of the host, although `System.Uri` itself calls each pair equal. Equal provenances have equal hash codes, and `==` and `!=` agree with `Equals`.
 - A provenance is a class, not a record, so there is no `with` expression to copy it. It is immutable and safe to share across threads.
+
+## Keeping requests for later
+
+Some requests cannot be carried out when they arrive: a link opened before the user has signed in, for example. An `IDeferredNavigationRequestStore` keeps such requests so that they can be replayed later, and `InMemoryDeferredNavigationRequestStore` is one that keeps them in memory for as long as the app runs.
+
+```csharp
+using AdamE.AppNav;
+using AdamE.AppNav.Requests;
+
+InMemoryDeferredNavigationRequestStore store = new();
+
+await store.EnqueueAsync(RouterNavigationRequest.FromRoute(new ItemRoute(1), NavigationRequestSource.AppLink));
+await store.EnqueueAsync(RouterNavigationRequest.FromRoute(new ItemRoute(2), NavigationRequestSource.Push));
+await store.EnqueueAsync(RouterNavigationRequest.FromRoute(new ItemRoute(1), NavigationRequestSource.AppLink));
+
+Console.WriteLine(await store.HasDeferredRequestsAsync());   // True
+
+await using (IDeferredNavigationRequestLease lease = await store.AcquireReplayLeaseAsync())
+{
+    Console.WriteLine(lease.Requests.Count);                 // 2: the repeat of the first was not added
+    for (var i = 0; i < lease.Requests.Count; i++)
+    {
+        if (lease.IsInvalidated)
+            break;
+
+        // Navigate to lease.Requests[i] here, and acknowledge it only when that succeeds.
+        await lease.AcknowledgeAsync(i);
+    }
+}
+
+Console.WriteLine(await store.HasDeferredRequestsAsync());   // False
+
+public sealed record ItemRoute(int Id) : AppRoute;
+```
+
+Every store keeps these rules:
+
+- **First in, first out.** Requests are replayed in the order they were enqueued.
+- **One of each.** Enqueueing a request the store already holds keeps one, so deferring the same request again does not make the queue grow. Whether two requests are the same is judged on what the store keeps of them. The in-memory store keeps whole requests, so it compares with `RouterNavigationRequest.EquivalenceComparer`, every part but the time, and keeps the one enqueued first. A store that keeps less of a request, as one that writes requests to disk can, compares what it keeps, so that a request read back and a repeat of it are the same.
+- **One replay at a time.** `AcquireReplayLeaseAsync` gives a lease with the requests then in the store, and waits while another lease is held. Requests enqueued while a lease is held are kept, but are not part of that lease. Dispose the lease to let the next replay begin. A lease is not reentrant: the wait for one ends only when the lease that is held is disposed or the token is cancelled, so code that a replay runs, such as a handler of a replayed navigation that starts a replay of its own, must not await another lease, or both wait forever. A lease that is never disposed keeps every later replay waiting. When several callers wait, which of them gets the next lease is not specified.
+- **At least once.** Taking a lease removes nothing. A request stays in the store until its lease acknowledges it, with `AcknowledgeAsync` and its position in `Requests`, so one that was replayed and not acknowledged is replayed again. How long a request is kept is as long as the store's storage lasts. A store that writes requests somewhere durable keeps them through the end of the process, and replays again a request whose acknowledgement the process did not live to make. The in-memory store loses every request when the process ends.
+- **Deferred again.** A request enqueued while a lease holds the same request, and that leased request is still in the queue, as one that is replayed and deferred once more is, counts as a new deferral, and is the one exception to keeping the request the store already holds. The new request takes the leased one's place in the queue, so the order of the queue does not change, acknowledging the leased one does not remove it, and it is there for the next replay. That happens once for a leased request: the request now in its place was not given to the lease, so a further repeat during the same lease is an ordinary repeat, and the store keeps the first new deferral. When the leased request has already been acknowledged, the store no longer holds it, so a repeat is added after the others like any new request.
+- **Clearing.** `ClearAsync` removes every request, at any time. A lease that is held then reports `IsInvalidated`, so the code that replays checks it just before each navigation and stops. A request enqueued after a clear is a new one, even when the lease that is still held has the same request: an acknowledgement through that lease, as one for a navigation that was already running makes, does not remove it. A lease names the requests it was given, not whatever request in the store looks the same.
+
+A lease's `Requests` never changes while the lease is held, so a position in it keeps naming the same request. Acknowledging does nothing for a request that is already gone: acknowledged before, removed by a clear, or deferred again. A position that is not in the list throws `ArgumentOutOfRangeException`, and acknowledging through a disposed lease throws `ObjectDisposedException` and removes nothing, even when the disposal and the acknowledgement are made at once. Disposing a lease more than once does nothing more.
+
+Every method of a store, and every member of a lease, can be called from any thread, and at once: positions of a lease can be acknowledged from several threads, and a lease can be disposed while one is. In the in-memory store the wait for another lease is asynchronous and holds no thread, and every other call takes one lock for a short time; `EnqueueAsync` compares requests under it, which runs the equality of the app's routes and metadata values, so keep that equality quick and free of locks of its own. Every method of a store, and `AcknowledgeAsync` of a lease, takes a `CancellationToken`: one that is already cancelled cancels the call, which then changes nothing, with no request added, removed or cleared and no lease taken, and awaiting it throws `OperationCanceledException`. The wait for another lease can be cancelled. `HasDeferredRequestsAsync` counts the requests of a lease that is held until they are acknowledged, and once a lease reports `IsInvalidated` it keeps reporting it. A `null` request throws `ArgumentNullException`.
+
+The in-memory store bounds neither how many requests it holds nor how long it holds them: the app decides what to defer and when to clear. Its requests do not survive the end of the process. A store that writes them somewhere durable is the host's to supply, and what a stored request keeps arrives with the code that writes one.
 
 ## The numbers of the values
 

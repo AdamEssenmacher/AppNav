@@ -24,7 +24,7 @@ The core is the `AdamE.AppNav` package. Its milestones are the layers in the [ar
 
 - [x] **1. Routing.** Route templates, with literal, required, optional and catch-all parameters; constraints and value codecs; the route table, with match precedence that does not depend on registration order and conflicts reported when the table is built; matching URIs, including their query strings, and formatting routes back to URIs; route metadata.
 - [x] **2. Navigation state.** `NavigationState` and its nodes: windows, stacks, branch hosts, split layouts and modals, with their route entries; structural identity, and validation when a state is built.
-- [ ] **3. Requests, provenance and deferral.** `RouterNavigationRequest`, with its window, metadata and timestamp; request sources, dispositions and provenance; the deferred-request store contract and an in-memory store.
+- [x] **3. Requests, provenance and deferral.** `RouterNavigationRequest`, with its window, metadata and timestamp; request sources, dispositions and provenance; the deferred-request store contract and an in-memory store.
 - [ ] **4. Planner contracts and policies.** `NavigationPlan`; the planner contract (`IAppNavigationPlanner`), request transformers and policies, and the access gate.
 - [ ] **5. Navigation models.** The stack and branch-host models, route recipes, and the standard planner, which applies them with each disposition, including contextual fallback.
 - [ ] **6. Presenter contract and topology.** `INavigationPresenter`, presentation context, reconciliation, and `NavigationTopology` for checking a plan against a presenter's supported shape.

@@ -278,3 +278,18 @@ static AdamE.AppNav.Requests.RouterNavigationRequest.FromRouteRequest(AdamE.AppN
 static AdamE.AppNav.Requests.RouterNavigationRequest.FromUri(System.Uri! uri, AdamE.AppNav.Requests.NavigationRequestSource source, AdamE.AppNav.RouteMetadata? metadata = null, AdamE.AppNav.Requests.RouterNavigationDisposition disposition = AdamE.AppNav.Requests.RouterNavigationDisposition.Auto, string? windowId = null, AdamE.AppNav.Requests.NavigationRequestProvenance? provenance = null, System.DateTimeOffset? timestamp = null) -> AdamE.AppNav.Requests.RouterNavigationRequest!
 static AdamE.AppNav.Requests.RouterNavigationRequest.operator !=(AdamE.AppNav.Requests.RouterNavigationRequest? left, AdamE.AppNav.Requests.RouterNavigationRequest? right) -> bool
 static AdamE.AppNav.Requests.RouterNavigationRequest.operator ==(AdamE.AppNav.Requests.RouterNavigationRequest? left, AdamE.AppNav.Requests.RouterNavigationRequest? right) -> bool
+AdamE.AppNav.Requests.IDeferredNavigationRequestLease
+AdamE.AppNav.Requests.IDeferredNavigationRequestLease.AcknowledgeAsync(int requestIndex, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask
+AdamE.AppNav.Requests.IDeferredNavigationRequestLease.IsInvalidated.get -> bool
+AdamE.AppNav.Requests.IDeferredNavigationRequestLease.Requests.get -> System.Collections.Generic.IReadOnlyList<AdamE.AppNav.Requests.RouterNavigationRequest!>!
+AdamE.AppNav.Requests.IDeferredNavigationRequestStore
+AdamE.AppNav.Requests.IDeferredNavigationRequestStore.AcquireReplayLeaseAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<AdamE.AppNav.Requests.IDeferredNavigationRequestLease!>
+AdamE.AppNav.Requests.IDeferredNavigationRequestStore.ClearAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask
+AdamE.AppNav.Requests.IDeferredNavigationRequestStore.EnqueueAsync(AdamE.AppNav.Requests.RouterNavigationRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask
+AdamE.AppNav.Requests.IDeferredNavigationRequestStore.HasDeferredRequestsAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<bool>
+AdamE.AppNav.Requests.InMemoryDeferredNavigationRequestStore
+AdamE.AppNav.Requests.InMemoryDeferredNavigationRequestStore.AcquireReplayLeaseAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<AdamE.AppNav.Requests.IDeferredNavigationRequestLease!>
+AdamE.AppNav.Requests.InMemoryDeferredNavigationRequestStore.ClearAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask
+AdamE.AppNav.Requests.InMemoryDeferredNavigationRequestStore.EnqueueAsync(AdamE.AppNav.Requests.RouterNavigationRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask
+AdamE.AppNav.Requests.InMemoryDeferredNavigationRequestStore.HasDeferredRequestsAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<bool>
+AdamE.AppNav.Requests.InMemoryDeferredNavigationRequestStore.InMemoryDeferredNavigationRequestStore() -> void
