@@ -1,0 +1,91 @@
+namespace AdamE.AppNav.Requests;
+
+/// <summary>
+/// Keeps navigation requests that cannot be carried out yet, such as a link that arrived before the user signed in,
+/// so that they can be replayed later, in the order they were deferred.
+/// </summary>
+/// <remarks>
+/// <para>
+/// A store is a queue with these rules, which every implementation keeps:
+/// </para>
+/// <list type="bullet">
+/// <item>
+/// <description>
+/// <b>First in, first out.</b> Requests are replayed in the order they were enqueued.
+/// </description>
+/// </item>
+/// <item>
+/// <description>
+/// <b>One of each.</b> Enqueueing a request the store already holds keeps one, so deferring the same request again
+/// does not make the queue grow. Whether two requests are the same is judged on what the store keeps of them: a store
+/// that keeps whole requests compares with <see cref="RouterNavigationRequest.EquivalenceComparer"/>, and one that
+/// keeps less, as a store that writes requests to disk can, compares what it keeps, so that a request read back and
+/// a repeat of it are the same.
+/// </description>
+/// </item>
+/// <item>
+/// <description>
+/// <b>One replay at a time.</b> <see cref="AcquireReplayLeaseAsync"/> gives a lease with the requests then in the
+/// store, and waits while another lease is held. Requests enqueued while a lease is held are kept, but are not part
+/// of that lease.
+/// </description>
+/// </item>
+/// <item>
+/// <description>
+/// <b>At least once.</b> A request stays in the store until its lease acknowledges it. If the app stops after a
+/// request was replayed and before it was acknowledged, the request is replayed again; it is never lost.
+/// </description>
+/// </item>
+/// <item>
+/// <description>
+/// <b>Deferred again.</b> A request enqueued while a lease holds the same request, as one that is replayed and
+/// deferred once more is, counts as a new deferral: acknowledging the leased one does not remove it, and it is
+/// there for the next replay.
+/// </description>
+/// </item>
+/// <item>
+/// <description>
+/// <b>Clearing.</b> <see cref="ClearAsync"/> removes every request, at any time, and makes a lease that is held
+/// report <see cref="IDeferredNavigationRequestLease.IsInvalidated"/>.
+/// </description>
+/// </item>
+/// </list>
+/// <para>
+/// Every method can be called from any thread, and at once.
+/// </para>
+/// </remarks>
+public interface IDeferredNavigationRequestStore
+{
+    /// <summary>
+    /// Says whether the store holds any request.
+    /// </summary>
+    /// <param name="cancellationToken">A token that cancels the call.</param>
+    /// <returns><see langword="true"/> when the store holds at least one request.</returns>
+    ValueTask<bool> HasDeferredRequestsAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Adds a request after those the store holds, unless it already holds the same request.
+    /// </summary>
+    /// <param name="request">The request to keep.</param>
+    /// <param name="cancellationToken">A token that cancels the call.</param>
+    /// <returns>A task that completes when the request is kept.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="request"/> is <see langword="null"/>.</exception>
+    ValueTask EnqueueAsync(RouterNavigationRequest request, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Takes the one replay lease of the store, with the requests the store holds now, waiting while another lease is
+    /// held.
+    /// </summary>
+    /// <param name="cancellationToken">A token that cancels the call, the wait for another lease included.</param>
+    /// <returns>
+    /// The lease. Taking it removes nothing from the store. Dispose it to let the next replay begin.
+    /// </returns>
+    ValueTask<IDeferredNavigationRequestLease> AcquireReplayLeaseAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Removes every request from the store, those of a lease that is held included.
+    /// </summary>
+    /// <param name="cancellationToken">A token that cancels the call.</param>
+    /// <returns>A task that completes when the store is empty.</returns>
+    ValueTask ClearAsync(CancellationToken cancellationToken = default);
+}
