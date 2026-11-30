@@ -39,8 +39,9 @@ public interface IDeferredNavigationRequestLease : IAsyncDisposable
     /// <param name="cancellationToken">A token that cancels the call.</param>
     /// <returns>
     /// A task that completes when the request is no longer in the store. It does nothing when the request is already
-    /// gone: acknowledged before, removed by a clear, or deferred again since the lease was taken, in which case the
-    /// new deferral stays.
+    /// gone: acknowledged before, removed by a clear, or deferred again since the lease was taken. A request that was
+    /// enqueued since, after a clear or as a new deferral, stays, although it is the same request: the lease removes
+    /// only the requests it was given.
     /// </returns>
     /// <exception cref="ArgumentOutOfRangeException">
     /// <paramref name="requestIndex"/> is not a position in <see cref="Requests"/>.
