@@ -327,6 +327,34 @@ public sealed class NavigationRequestProvenanceTests
         Assert.Equal(left.GetHashCode(), right.GetHashCode());
     }
 
+    // The same text can make an absolute URI and a relative one: on Unix-like platforms '/p' with no kind is an
+    // implicit file URI. They are different links, so a provenance holding one does not equal one holding the other.
+    [Fact]
+    public void AnAbsoluteAndARelativeUriMadeFromTheSameTextAreDifferent()
+    {
+        const string Text = "/p";
+        if (!Uri.TryCreate(Text, UriKind.Absolute, out Uri? absolute))
+            Assert.Skip("On this platform a string that starts with '/' is not an absolute URI.");
+
+        Uri relative = new(Text, UriKind.Relative);
+        Assert.Equal(absolute.OriginalString, relative.OriginalString);
+        Assert.True(absolute.IsAbsoluteUri);
+
+        foreach (bool referrer in new[] { false, true })
+        {
+            NavigationRequestProvenance left = referrer
+                ? new NavigationRequestProvenance(referrerUri: absolute)
+                : new NavigationRequestProvenance(originalUri: absolute);
+            NavigationRequestProvenance right = referrer
+                ? new NavigationRequestProvenance(referrerUri: relative)
+                : new NavigationRequestProvenance(originalUri: relative);
+
+            Assert.False(left.Equals(right));
+            Assert.False(right.Equals(left));
+            Assert.True(left != right);
+        }
+    }
+
     // The hash code follows the text too, so links that differ only in a fragment do not all land in one bucket.
     [Fact]
     public void TheHashCodeDependsOnTheFragmentOfAUri()
