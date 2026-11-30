@@ -15,6 +15,11 @@ namespace AdamE.AppNav.Requests;
 /// While a lease is held, no other can be taken. Disposing the lease ends it and lets the next replay begin;
 /// disposing it more than once does nothing more.
 /// </para>
+/// <para>
+/// Every member of a lease can be called from any thread, and at once, with each other and with the methods of the
+/// store, as the store's own methods can: positions can be acknowledged from several threads, and a lease can be
+/// disposed while one is.
+/// </para>
 /// </remarks>
 public interface IDeferredNavigationRequestLease : IAsyncDisposable
 {

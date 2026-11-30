@@ -281,6 +281,64 @@ public sealed class InMemoryDeferredNavigationRequestStoreTests
         Assert.Equal(["b", "c"], Ids(second));
     }
 
+    // A lease knows of the clears made since it was taken, not of those made while it waited for the lease before it.
+    // The store is cleared during the first lease, while the second waits, and a request is then enqueued: the
+    // second lease has that request and is not invalidated, so the replay that waited replays it.
+    [Fact]
+    public async Task ALeaseThatWaitedThroughAClearIsNotInvalidated()
+    {
+        InMemoryDeferredNavigationRequestStore store = await StoreWith("a");
+        IDeferredNavigationRequestLease first = await Lease(store);
+        Task<IDeferredNavigationRequestLease> waiting =
+            store.AcquireReplayLeaseAsync(TestContext.Current.CancellationToken).AsTask();
+
+        await store.ClearAsync(TestContext.Current.CancellationToken);
+        await store.EnqueueAsync(Request("b"), TestContext.Current.CancellationToken);
+
+        Assert.True(first.IsInvalidated);
+        Assert.False(waiting.IsCompleted);
+        await first.DisposeAsync();
+        await using IDeferredNavigationRequestLease second = await waiting;
+        Assert.Equal(["b"], Ids(second));
+        Assert.False(second.IsInvalidated);
+
+        await store.ClearAsync(TestContext.Current.CancellationToken);
+        Assert.True(second.IsInvalidated);
+    }
+
+    // The members of a lease can be called at once: every position is acknowledged from its own thread while others
+    // read the lease, and each request is removed exactly once.
+    [Fact]
+    public async Task ManyThreadsCanAcknowledgeThroughOneLeaseAtOnce()
+    {
+        InMemoryDeferredNavigationRequestStore store = new();
+        const int Count = 400;
+        for (var i = 0; i < Count; i++)
+            await store.EnqueueAsync(Request("r" + i), TestContext.Current.CancellationToken);
+
+        await using IDeferredNavigationRequestLease lease = await Lease(store);
+        await Task.WhenAll(Enumerable.Range(0, Count).Select(index => Task.Run(
+            async () =>
+            {
+                // Every other position is left for the next lease, and each acknowledged one is acknowledged twice.
+                if (index % 2 == 0)
+                {
+                    await lease.AcknowledgeAsync(index, TestContext.Current.CancellationToken);
+                    await lease.AcknowledgeAsync(index, TestContext.Current.CancellationToken);
+                }
+
+                Assert.False(lease.IsInvalidated);
+                Assert.Equal(Count, lease.Requests.Count);
+            },
+            TestContext.Current.CancellationToken)));
+
+        await lease.DisposeAsync();
+        await using IDeferredNavigationRequestLease next = await Lease(store);
+        Assert.Equal(
+            Enumerable.Range(0, Count).Where(index => index % 2 == 1).Select(index => "r" + index),
+            Ids(next));
+    }
+
     [Fact]
     public async Task TheWaitForALeaseCanBeCancelledAndLeavesTheStoreUsable()
     {
