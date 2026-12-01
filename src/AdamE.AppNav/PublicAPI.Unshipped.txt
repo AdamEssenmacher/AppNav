@@ -349,3 +349,10 @@ AdamE.AppNav.Policies.NavigationAccessDecision.RedirectRoute.get -> AdamE.AppNav
 static AdamE.AppNav.Policies.NavigationAccessDecision.Allow() -> AdamE.AppNav.Policies.NavigationAccessDecision!
 static AdamE.AppNav.Policies.NavigationAccessDecision.DeferAndRedirect(AdamE.AppNav.AppRoute! route, AdamE.AppNav.RouteMetadata? metadata = null, AdamE.AppNav.Requests.RouterNavigationDisposition? disposition = null) -> AdamE.AppNav.Policies.NavigationAccessDecision!
 static AdamE.AppNav.Policies.NavigationAccessDecision.Redirect(AdamE.AppNav.AppRoute! route, AdamE.AppNav.RouteMetadata? metadata = null, AdamE.AppNav.Requests.RouterNavigationDisposition? disposition = null) -> AdamE.AppNav.Policies.NavigationAccessDecision!
+AdamE.AppNav.Planning.ContextualChange
+AdamE.AppNav.Planning.ContextualChange.Push = 0 -> AdamE.AppNav.Planning.ContextualChange
+AdamE.AppNav.Planning.ContextualChange.ReplaceTop = 1 -> AdamE.AppNav.Planning.ContextualChange
+AdamE.AppNav.Planning.INavigationModel
+AdamE.AppNav.Planning.INavigationModel.CreateCanonicalState(AdamE.AppNav.State.NavigationState! currentState, AdamE.AppNav.AppRoute! route, AdamE.AppNav.RouteMetadata! metadata, string? windowId) -> AdamE.AppNav.State.NavigationState!
+AdamE.AppNav.Planning.INavigationModel.Maps(AdamE.AppNav.AppRoute! route) -> bool
+AdamE.AppNav.Planning.INavigationModel.TryCreateContextualState(AdamE.AppNav.State.NavigationState! currentState, AdamE.AppNav.AppRoute! route, AdamE.AppNav.RouteMetadata! metadata, AdamE.AppNav.Planning.ContextualChange change) -> AdamE.AppNav.State.NavigationState?

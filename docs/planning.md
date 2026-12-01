@@ -1,6 +1,6 @@
 # Planning
 
-Planning turns a navigation request, and where the app is, into the state the app is to be in. [The path of one navigation](architecture.md#the-path-of-one-navigation) describes where it happens. This page describes [the plan](#the-plan), which is what planning produces, [the planner](#the-planner) that makes one, and [what a planner is given](#what-a-planner-is-given). Navigation models, from which a standard planner makes plans, arrive with the code that builds them.
+Planning turns a navigation request, and where the app is, into the state the app is to be in. [The path of one navigation](architecture.md#the-path-of-one-navigation) describes where it happens. This page describes [the plan](#the-plan), which is what planning produces, [the planner](#the-planner) that makes one, and [what a planner is given](#what-a-planner-is-given). [Navigation models](navigation-models.md), from which a standard planner makes plans, have a guide of their own.
 
 ## The plan
 
@@ -82,7 +82,7 @@ The reason is a short text that says how the plan was arrived at, such as `Dismi
 
 ## The planner
 
-An `IAppNavigationPlanner` plans a navigation: given a request, the route it resolved to and the state the app is in, it says which state the app is to be in once the navigation has been carried out. An app supplies one planner. It can write one, as a class that implements the interface, or declare navigation models that a standard planner turns into plans.
+An `IAppNavigationPlanner` plans a navigation: given a request, the route it resolved to and the state the app is in, it says which state the app is to be in once the navigation has been carried out. An app supplies one planner. It can write one, as a class that implements the interface, or declare [navigation models](navigation-models.md) that a standard planner turns into plans.
 
 This planner is for an app of one window. It pushes every item onto the stack of that window, leaves the state as it is when home is asked for where home is on top, and refuses what it cannot plan. It reads neither the disposition nor the window of the request, which a planner for an app with more shapes would.
 
