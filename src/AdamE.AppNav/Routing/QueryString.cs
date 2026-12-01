@@ -24,7 +24,7 @@ internal static class QueryString
     //   including repeated and empty values. The order of the names themselves is not defined.
     // The query is a span, so that the query of a relative URI is parsed in place rather than copied first. Returns
     // one shared empty dictionary when there are no pairs, and otherwise a new one. Treat the dictionary and its value
-    // lists as read-only, as with the values RouteTemplate.Match returns.
+    // lists as read-only.
     internal static IReadOnlyDictionary<string, IReadOnlyList<string>> Parse(ReadOnlySpan<char> query)
     {
         ReadOnlySpan<char> pairs = query.StartsWith('?') ? query[1..] : query;
