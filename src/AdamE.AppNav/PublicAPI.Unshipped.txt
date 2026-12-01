@@ -356,3 +356,18 @@ AdamE.AppNav.Planning.INavigationModel
 AdamE.AppNav.Planning.INavigationModel.CreateCanonicalState(AdamE.AppNav.State.NavigationState! currentState, AdamE.AppNav.AppRoute! route, AdamE.AppNav.RouteMetadata! metadata, string? windowId) -> AdamE.AppNav.State.NavigationState!
 AdamE.AppNav.Planning.INavigationModel.Maps(AdamE.AppNav.AppRoute! route) -> bool
 AdamE.AppNav.Planning.INavigationModel.TryCreateContextualState(AdamE.AppNav.State.NavigationState! currentState, AdamE.AppNav.AppRoute! route, AdamE.AppNav.RouteMetadata! metadata, AdamE.AppNav.Planning.ContextualChange change) -> AdamE.AppNav.State.NavigationState?
+AdamE.AppNav.Planning.StackNavigationModel
+AdamE.AppNav.Planning.StackNavigationModel.CreateCanonicalState(AdamE.AppNav.State.NavigationState! currentState, AdamE.AppNav.AppRoute! route, AdamE.AppNav.RouteMetadata! metadata, string? windowId) -> AdamE.AppNav.State.NavigationState!
+AdamE.AppNav.Planning.StackNavigationModel.Maps(AdamE.AppNav.AppRoute! route) -> bool
+AdamE.AppNav.Planning.StackNavigationModel.StackId.get -> string!
+AdamE.AppNav.Planning.StackNavigationModel.TryCreateContextualState(AdamE.AppNav.State.NavigationState! currentState, AdamE.AppNav.AppRoute! route, AdamE.AppNav.RouteMetadata! metadata, AdamE.AppNav.Planning.ContextualChange change) -> AdamE.AppNav.State.NavigationState?
+AdamE.AppNav.Planning.StackNavigationModel.WindowId.get -> string!
+AdamE.AppNav.Planning.StackNavigationModelBuilder
+AdamE.AppNav.Planning.StackNavigationModelBuilder.Build() -> AdamE.AppNav.Planning.StackNavigationModel!
+AdamE.AppNav.Planning.StackNavigationModelBuilder.Map<TRoute>(System.Func<TRoute!, string!, string!>! entryId) -> AdamE.AppNav.Planning.StackNavigationModelBuilder!
+AdamE.AppNav.Planning.StackNavigationModelBuilder.Map<TRoute>(System.Func<TRoute!, string!, string!>! entryId, System.Action<AdamE.AppNav.Planning.StackRouteRecipeBuilder<TRoute!>!>? configure) -> AdamE.AppNav.Planning.StackNavigationModelBuilder!
+AdamE.AppNav.Planning.StackNavigationModelBuilder.Map<TRoute>(System.Func<TRoute!, string!>! entryId) -> AdamE.AppNav.Planning.StackNavigationModelBuilder!
+AdamE.AppNav.Planning.StackNavigationModelBuilder.Map<TRoute>(System.Func<TRoute!, string!>! entryId, System.Action<AdamE.AppNav.Planning.StackRouteRecipeBuilder<TRoute!>!>? configure) -> AdamE.AppNav.Planning.StackNavigationModelBuilder!
+AdamE.AppNav.Planning.StackNavigationModelBuilder.StackNavigationModelBuilder(string! windowId, string! stackId) -> void
+AdamE.AppNav.Planning.StackRouteRecipeBuilder<TRoute>
+AdamE.AppNav.Planning.StackRouteRecipeBuilder<TRoute>.Under(System.Func<TRoute!, AdamE.AppNav.AppRoute!>! parent) -> AdamE.AppNav.Planning.StackRouteRecipeBuilder<TRoute!>!
