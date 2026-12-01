@@ -48,8 +48,8 @@ namespace AdamE.AppNav.Planning;
 /// <b>Failing.</b> A planner that cannot plan a route throws; it does not return a plan that leads nowhere. An
 /// exception a planner throws fails the navigation, and the state the app is in does not change. It makes no
 /// difference whether the exception is thrown by the call or carried by the task it returns, which is awaited once.
-/// An exception from the <see cref="object.Equals(object)"/> of a route or of a metadata value, which making the context
-/// can call, fails the navigation as well, before the planner is called.
+/// An exception from the <see cref="object.Equals(object)"/> of a route or of a metadata value, which making the
+/// context can call, fails the navigation as well, before the planner is called.
 /// </para>
 /// <para>
 /// <b>Cancelling.</b> The token is cancelled when the navigation is. A planner that waits for anything passes it on.

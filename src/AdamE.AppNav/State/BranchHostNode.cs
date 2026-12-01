@@ -305,7 +305,8 @@ public sealed class BranchHostNode : NavigationNode, IEquatable<BranchHostNode>
         if (branch.Content.Depth >= MaximumDepth)
         {
             throw new ArgumentException(
-                $"The content of the branch at position {position} would make the host deeper than {MaximumDepth} nodes.",
+                $"The content of the branch at position {position} would make the host deeper than {MaximumDepth} " +
+                "nodes.",
                 paramName);
         }
 

@@ -97,10 +97,6 @@ namespace AdamE.AppNav.Planning;
 /// </remarks>
 public sealed class StackNavigationModel : INavigationModel
 {
-    // More entries than any declared shape has, and few enough that recipes that name each other in a circle are
-    // found at once.
-    private const int MaximumDepth = 64;
-
     private readonly FrozenDictionary<Type, StackRouteRecipe> _recipes;
 
     internal StackNavigationModel(string windowId, string stackId, FrozenDictionary<Type, StackRouteRecipe> recipes)
@@ -175,7 +171,7 @@ public sealed class StackNavigationModel : INavigationModel
 
         string id = windowId ?? currentState.ActiveWindowId ?? WindowId;
         List<RouteEntry> entries = CreateEntries(route, metadata, id, wholeShape: true);
-        ThrowIfAnIdIsTaken(currentState, id, entries);
+        ModelEntries.ThrowIfAnIdIsTaken(currentState, id, entries);
 
         var window = new WindowNode(id, new StackNode(StackId, entries));
         NavigationState state = currentState.FindWindow(id) is null
@@ -272,7 +268,7 @@ public sealed class StackNavigationModel : INavigationModel
 
         // Only the entries that are made can break the rules for ids: those that are carried over are entries of
         // the current state, which keeps them.
-        ThrowIfAnIdIsTaken(currentState, window.Id, made);
+        ModelEntries.ThrowIfAnIdIsTaken(currentState, window.Id, made);
         return currentState.WithWindow(window.WithRoot(stack.WithEntries(entries)));
     }
 
@@ -316,11 +312,7 @@ public sealed class StackNavigationModel : INavigationModel
     private void ThrowIfNotMapped(AppRoute route)
     {
         if (!_recipes.ContainsKey(route.GetType()))
-        {
-            throw new ArgumentException(
-                "This model does not map the route. A model is asked for a state only for a route it maps.",
-                nameof(route));
-        }
+            throw new ArgumentException(ModelEntries.NotMapped, nameof(route));
     }
 
     // The entries a model makes for a route in a window, the route last, which alone carries the metadata. For the
@@ -333,87 +325,26 @@ public sealed class StackNavigationModel : INavigationModel
         StackRouteRecipe recipe = _recipes[route.GetType()];
         while (true)
         {
-            if (entries.Count == MaximumDepth)
+            if (entries.Count == ModelEntries.MaximumDepth)
             {
-                throw new InvalidOperationException(
-                    "More than 64 entries would be made for a route. Recipes must not name each other as parents " +
-                    "in a circle.");
+                throw new InvalidOperationException(ModelEntries.TooDeep);
             }
 
             string entryId = recipe.EntryId(current, windowId);
             if (string.IsNullOrWhiteSpace(entryId))
-            {
-                throw new InvalidOperationException(
-                    "The entry id function of a recipe returned an id that is null, empty or only white space.");
-            }
+                throw new InvalidOperationException(ModelEntries.BlankId);
 
             entries.Add(new RouteEntry(entryId, current, entries.Count == 0 ? metadata : RouteMetadata.Empty));
             if (recipe.Parent is null || !(wholeShape || recipe.PushesWithParent))
                 break;
 
-            current = recipe.Parent(current) ?? throw new InvalidOperationException(
-                "The parent function of a recipe returned no route. A route with no parent is mapped without one.");
+            current = recipe.Parent(current) ?? throw new InvalidOperationException(ModelEntries.NoParent);
             if (!_recipes.TryGetValue(current.GetType(), out recipe!))
-            {
-                throw new InvalidOperationException(
-                    "The parent function of a recipe returned a route that the model does not map. Every parent " +
-                    "is mapped on the builder.");
-            }
+                throw new InvalidOperationException(ModelEntries.UnmappedParent);
         }
 
         entries.Reverse();
-        for (var i = 1; i < entries.Count; i++)
-        {
-            for (var j = 0; j < i; j++)
-            {
-                if (string.Equals(entries[i].Id, entries[j].Id, StringComparison.Ordinal))
-                {
-                    throw new InvalidOperationException(
-                        "Two entries made for a route were given the same id. The entry id function of a recipe " +
-                        "returns different ids for routes that are not equal.");
-                }
-            }
-        }
-
+        ModelEntries.ThrowIfTwoShareAnId(entries);
         return entries;
-    }
-
-    // An id says which occurrence of a route an entry is. An entry the window shows under one of the new ids is the
-    // same occurrence only where its route is equal, and an entry of another window can never be: a state uses an id
-    // once. The entries given are those the model made, which are few, so the work grows with the entries of the
-    // state and not with their square.
-    private static void ThrowIfAnIdIsTaken(NavigationState currentState, string windowId, List<RouteEntry> entries)
-    {
-        var shown = new List<RouteEntry>();
-        foreach (WindowNode window in currentState.Windows)
-        {
-            bool sameWindow = string.Equals(window.Id, windowId, StringComparison.Ordinal);
-            shown.Clear();
-            StateEntries.AddEntries(window, shown);
-            foreach (RouteEntry existing in shown)
-            {
-                foreach (RouteEntry entry in entries)
-                {
-                    if (!string.Equals(existing.Id, entry.Id, StringComparison.Ordinal))
-                        continue;
-
-                    if (!sameWindow)
-                    {
-                        throw new InvalidOperationException(
-                            "An entry made for a route was given an id that an entry of another window has. An id " +
-                            "is used once in the whole state: an entry id function that takes the id of the window " +
-                            "can return a different id for each window.");
-                    }
-
-                    if (!existing.Route.Equals(entry.Route))
-                    {
-                        throw new InvalidOperationException(
-                            "An entry made for a route was given an id that the window uses for another route. " +
-                            "The entry id function of a recipe returns different ids for routes that are not " +
-                            "equal.");
-                    }
-                }
-            }
-        }
     }
 }
