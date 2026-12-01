@@ -168,7 +168,7 @@ public sealed class BranchHostNode : NavigationNode, IEquatable<BranchHostNode>
             ContainsSplit |= branch.Content.ContainsSplit;
 
         // A read-only wrapper, so that a caller cannot cast Branches back to the array and change the host.
-        Branches = Array.AsReadOnly(copy);
+        Branches = new ReadOnlyListView<NavigationBranch>(copy);
         SelectedBranch = copy[selected];
         DefaultBranchId = defaultBranchId;
     }
