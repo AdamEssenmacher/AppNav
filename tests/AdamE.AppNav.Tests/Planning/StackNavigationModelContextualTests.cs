@@ -94,8 +94,9 @@ public sealed class StackNavigationModelContextualTests
         Assert.Same(Spring, Stack(root!).Top.Metadata);
     }
 
-    // A route whose entry is in the stack already is not added a second time: the stack goes back to that entry,
-    // which is put in again with the metadata given, under the id it had, and what was above it is gone.
+    // A route whose entry is in the stack already is not added a second time: its entry is put in again with the
+    // metadata given, under the id it had. Where no lower entry matches, the stack goes back to that entry, and what
+    // was above it is gone.
     [Theory]
     [InlineData(ContextualChange.Push)]
     [InlineData(ContextualChange.ReplaceTop)]
@@ -445,8 +446,8 @@ public sealed class StackNavigationModelContextualTests
         Assert.Equal(["hub", "slots", "purchase"], Ids(Stack(Shown(model, route))));
     }
 
-    // Where the parent is in the stack already, the stack goes back to it: the parent is put in again, with the
-    // metadata the model gives a parent, which is none, and the route is added over it.
+    // Where the parent is in the stack already, it is put in again, with the metadata the model gives a parent, which
+    // is none, and the route is added over it. Where no lower entry matches one of the two, the stack goes back to it.
     [Fact]
     public void AParentThatIsInTheStackIsGoneBackTo()
     {
