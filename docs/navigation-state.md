@@ -9,6 +9,8 @@
 
 Every part is valid from the moment it exists, because a part that breaks a rule cannot be made: its constructor throws. A change is a new value, and each type has methods that [make a changed copy](#making-a-changed-copy).
 
+A path through the content of a window or modal can contain at most 64 navigation nodes. A stack counts as one node regardless of its number of entries. Each enclosing branch host or split adds one node. Windows, modals and the branches that name a host's content do not add levels.
+
 ## Route entries
 
 A `RouteEntry` is one occurrence of a route in the navigation state: a [route](architecture.md#the-central-idea), the [metadata](routing.md#route-metadata) that travels with it, and an id that names this occurrence. The id tells one occurrence from another of the same route, so the same route shown twice is two entries; the app chooses it.
@@ -125,6 +127,7 @@ The selected branch is the one the host shows. The default branch, when the host
 
 A host is valid from the moment it exists, because a host that breaks a rule cannot be made: the constructor throws.
 
+- A host counts the deepest content among all its branches, including unselected branches. Constructing a host over branch content that is already 64 nodes deep throws `ArgumentException` with `ParamName` set to `branches`.
 - A host has at least one branch. An empty collection of branches throws `ArgumentException`.
 - The ids of a host's branches are distinct, compared ordinally and case-sensitively, so that an id names one branch. Two branches with the same id throw `ArgumentException`, whatever their content.
 - A `null` collection of branches throws `ArgumentNullException`, and a `null` branch in it throws `ArgumentException`. For all of these the `ParamName` is `branches`.
@@ -186,6 +189,7 @@ A split is valid from the moment it exists, because a split that breaks a rule c
 - `new SplitNode(id, primary)` has nothing selected: no secondary content, and `Primary` as its compact column. `new SplitNode(id, primary, secondary)` has something selected, and `Secondary` as its compact column; a `null` secondary content there throws `ArgumentNullException`. `new SplitNode(id, primary, secondary, compactColumn)` takes both, and there `secondary` can be `null`.
 - A split always has primary content. A `null` one throws `ArgumentNullException` whose `ParamName` is `primary`.
 - The compact column is `Secondary` only when the split has secondary content. `SplitColumn.Secondary` with no secondary content throws `ArgumentException`, and a value that is not a column throws `ArgumentOutOfRangeException`, both with the `ParamName` `compactColumn`.
+- The split counts both columns, whichever column is shown in compact mode. Constructing a split over content that is already 64 nodes deep throws `ArgumentException` with `ParamName` set to the offending column, `primary` or `secondary`.
 - Neither column is a split or holds one at any depth, in a branch of a host that the column holds, for example, selected or not. Such content throws `ArgumentException` whose `ParamName` is `primary` or `secondary`. What showing a split inside a split as one column means is not defined, so it is refused rather than left for each presenter to decide. A split can be inside a branch of a host, as long as that host is not inside another split or a [modal](#modals).
 - The arguments are checked in order: the id, the primary content, the secondary content, the compact column. The id follows the rules of an entry's id: any text that is not empty and not only white space, kept exactly as given.
 - The messages of these exceptions never contain an id.

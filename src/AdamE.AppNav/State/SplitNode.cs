@@ -45,7 +45,8 @@ public sealed class SplitNode : NavigationNode, IEquatable<SplitNode>
     /// <paramref name="id"/> or <paramref name="primary"/> is <see langword="null"/>.
     /// </exception>
     /// <exception cref="ArgumentException">
-    /// <paramref name="id"/> is empty or only white space, or <paramref name="primary"/> is a split or holds one.
+    /// <paramref name="id"/> is empty or only white space, or <paramref name="primary"/> is a split, holds one or would
+    /// make this split deeper than 64 nodes.
     /// </exception>
     public SplitNode(string id, NavigationNode primary)
         : this(id, primary, null, SplitColumn.Primary, secondaryRequired: false)
@@ -67,7 +68,7 @@ public sealed class SplitNode : NavigationNode, IEquatable<SplitNode>
     /// </exception>
     /// <exception cref="ArgumentException">
     /// <paramref name="id"/> is empty or only white space, or <paramref name="primary"/> or
-    /// <paramref name="secondary"/> is a split or holds one. The arguments are checked in order.
+    /// <paramref name="secondary"/> is a split, holds one or would make this split deeper than 64 nodes. The arguments are checked in order.
     /// </exception>
     public SplitNode(string id, NavigationNode primary, NavigationNode secondary)
         : this(id, primary, secondary, SplitColumn.Secondary, secondaryRequired: true)
@@ -97,10 +98,10 @@ public sealed class SplitNode : NavigationNode, IEquatable<SplitNode>
     /// </exception>
     /// <exception cref="ArgumentException">
     /// <paramref name="id"/> is empty or only white space; or <paramref name="primary"/> or
-    /// <paramref name="secondary"/> is a split or holds one; or <paramref name="compactColumn"/> is
-    /// <see cref="SplitColumn.Secondary"/> and <paramref name="secondary"/> is <see langword="null"/>. The arguments
-    /// are checked in order, and the exception's <see cref="ArgumentException.ParamName"/> names the first that is
-    /// wrong.
+    /// <paramref name="secondary"/> is a split, holds one or would make this split deeper than 64 nodes; or
+    /// <paramref name="compactColumn"/> is <see cref="SplitColumn.Secondary"/> and <paramref name="secondary"/> is
+    /// <see langword="null"/>. The arguments are checked in order, and the exception's
+    /// <see cref="ArgumentException.ParamName"/> names the first that is wrong.
     /// </exception>
     /// <exception cref="ArgumentOutOfRangeException">
     /// <paramref name="compactColumn"/> is not a value of <see cref="SplitColumn"/>.
@@ -122,14 +123,13 @@ public sealed class SplitNode : NavigationNode, IEquatable<SplitNode>
         : base(id)
     {
         ArgumentNullException.ThrowIfNull(primary);
-        if (primary.ContainsSplit)
-            throw NestedSplit("primary", nameof(primary));
+        Depth = DepthWithColumn(primary, nameof(primary));
 
         if (secondaryRequired)
             ArgumentNullException.ThrowIfNull(secondary);
 
-        if (secondary is { ContainsSplit: true })
-            throw NestedSplit("secondary", nameof(secondary));
+        if (secondary is not null)
+            Depth = Math.Max(Depth, DepthWithColumn(secondary, nameof(secondary)));
 
         if (compactColumn is not (SplitColumn.Primary or SplitColumn.Secondary))
         {
@@ -169,6 +169,8 @@ public sealed class SplitNode : NavigationNode, IEquatable<SplitNode>
     /// </summary>
     public SplitColumn CompactColumn { get; }
 
+    internal override int Depth { get; }
+
     // A split is one.
     internal override bool ContainsSplit => true;
 
@@ -188,7 +190,9 @@ public sealed class SplitNode : NavigationNode, IEquatable<SplitNode>
     /// The new split, with the id, the secondary content and the compact column of this one. This split is unchanged.
     /// </returns>
     /// <exception cref="ArgumentNullException"><paramref name="primary"/> is <see langword="null"/>.</exception>
-    /// <exception cref="ArgumentException"><paramref name="primary"/> is a split or holds one.</exception>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="primary"/> is a split, holds one or would make this split deeper than 64 nodes.
+    /// </exception>
     public SplitNode WithPrimary(NavigationNode primary)
     {
         return new SplitNode(Id, primary, Secondary, CompactColumn);
@@ -201,7 +205,9 @@ public sealed class SplitNode : NavigationNode, IEquatable<SplitNode>
     /// <param name="secondary">The content of the secondary column, which is not a split and holds none.</param>
     /// <returns>The new split, with the id and the primary content of this one. This split is unchanged.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="secondary"/> is <see langword="null"/>.</exception>
-    /// <exception cref="ArgumentException"><paramref name="secondary"/> is a split or holds one.</exception>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="secondary"/> is a split, holds one or would make this split deeper than 64 nodes.
+    /// </exception>
     public SplitNode WithSecondary(NavigationNode secondary)
     {
         return new SplitNode(Id, Primary, secondary);
@@ -214,7 +220,9 @@ public sealed class SplitNode : NavigationNode, IEquatable<SplitNode>
     /// <param name="compactColumn">The column that is on top when the new split is shown as one column.</param>
     /// <returns>The new split, with the id and the primary content of this one. This split is unchanged.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="secondary"/> is <see langword="null"/>.</exception>
-    /// <exception cref="ArgumentException"><paramref name="secondary"/> is a split or holds one.</exception>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="secondary"/> is a split, holds one or would make this split deeper than 64 nodes.
+    /// </exception>
     /// <exception cref="ArgumentOutOfRangeException">
     /// <paramref name="compactColumn"/> is not a value of <see cref="SplitColumn"/>.
     /// </exception>
@@ -317,11 +325,23 @@ public sealed class SplitNode : NavigationNode, IEquatable<SplitNode>
         return !(left == right);
     }
 
-    private static ArgumentException NestedSplit(string column, string paramName)
+    private static int DepthWithColumn(NavigationNode column, string paramName)
     {
-        return new ArgumentException(
-            $"The {column} content of a split is a split or holds one. A split cannot be inside another split, at " +
-            "any depth, because what showing the inner one as one column means is not defined.",
-            paramName);
+        if (column.ContainsSplit)
+        {
+            throw new ArgumentException(
+                $"The {paramName} content of a split is a split or holds one. A split cannot be inside another split, at " +
+                "any depth, because what showing the inner one as one column means is not defined.",
+                paramName);
+        }
+
+        if (column.Depth >= MaximumDepth)
+        {
+            throw new ArgumentException(
+                $"The {paramName} content would make the split deeper than {MaximumDepth} nodes.",
+                paramName);
+        }
+
+        return 1 + column.Depth;
     }
 }
