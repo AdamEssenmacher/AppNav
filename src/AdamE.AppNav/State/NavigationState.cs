@@ -41,8 +41,8 @@ public sealed class NavigationState : IEquatable<NavigationState>
     /// </summary>
     /// <param name="windows">
     /// The windows. None <see langword="null"/>, no two with the same id, and no route-entry id used twice among them
-    /// all; there may be none, which gives a state equal to <see cref="Empty"/>. They are enumerated once, one at a
-    /// time, and copied.
+    /// all; there may be none, which gives a state equal to <see cref="Empty"/>. The constructor enumerates the
+    /// source once and copies all its windows before checking them.
     /// </param>
     /// <exception cref="ArgumentNullException"><paramref name="windows"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException">
@@ -64,7 +64,8 @@ public sealed class NavigationState : IEquatable<NavigationState>
     /// </summary>
     /// <param name="windows">
     /// The windows. At least the active one, none <see langword="null"/>, no two with the same id, and no route-entry
-    /// id used twice among them all. They are enumerated once, one at a time, and copied.
+    /// id used twice among them all. The constructor enumerates the source once and copies all its windows before
+    /// checking them.
     /// </param>
     /// <param name="activeWindowId">The id of the active window, which must be one of the windows.</param>
     /// <exception cref="ArgumentNullException">
