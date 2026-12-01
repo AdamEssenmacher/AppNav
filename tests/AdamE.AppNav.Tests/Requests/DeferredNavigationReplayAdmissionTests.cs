@@ -26,7 +26,11 @@ public sealed class DeferredNavigationReplayAdmissionTests
         {
             if (firstCheck.TrySetResult(invalidated))
                 resume.Wait(token);
-        }, acknowledged.Add);
+        }, index =>
+        {
+            acknowledged.Add(index);
+            return ValueTask.CompletedTask;
+        });
 
         List<RouterNavigationRequest> navigated = [];
         Task replay = Task.Run(async () => await DeferredNavigationRequestReplayer.ReplayAsync(
@@ -57,14 +61,60 @@ public sealed class DeferredNavigationReplayAdmissionTests
         Assert.Same(replacement, Assert.Single(next.Requests));
     }
 
+    [Fact(Timeout = 30_000)]
+    public async Task AFailedAcknowledgementStopsReplayBeforeTheNextNavigationAndReleasesTheLease()
+    {
+        CancellationToken token = TestContext.Current.CancellationToken;
+        InMemoryDeferredNavigationRequestStore store = new();
+        RouterNavigationRequest first = RouterNavigationRequest.FromRoute(new ProductRoute("a"), NavigationRequestSource.AppLink);
+        RouterNavigationRequest second = first.WithTarget(new ProductRoute("b"));
+        await store.EnqueueAsync(first, token);
+        await store.EnqueueAsync(second, token);
+
+        var started = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var acknowledgement = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var observedStore = new ObservedStore(store, onCheck: null, index =>
+        {
+            started.TrySetResult(index);
+            return new ValueTask(acknowledgement.Task);
+        });
+        List<RouterNavigationRequest> navigated = [];
+        Task replay = DeferredNavigationRequestReplayer.ReplayAsync(observedStore, (request, _) =>
+        {
+            navigated.Add(request);
+            return ValueTask.FromResult(true);
+        }, token).AsTask();
+
+        Assert.Same(started.Task, await Task.WhenAny(started.Task, replay).WaitAsync(token));
+        Assert.Equal(0, await started.Task);
+        Task<IDeferredNavigationRequestLease> waitingLease = store.AcquireReplayLeaseAsync(token).AsTask();
+        var failure = new InvalidOperationException("Acknowledgement failed.");
+        try
+        {
+            Assert.Same(first, Assert.Single(navigated));
+            Assert.False(replay.IsCompleted);
+            Assert.False(waitingLease.IsCompleted);
+        }
+        finally
+        {
+            acknowledgement.SetException(failure);
+        }
+
+        InvalidOperationException thrown = await Assert.ThrowsAsync<InvalidOperationException>(() => replay.WaitAsync(token));
+        Assert.Same(failure, thrown);
+        Assert.Same(first, Assert.Single(navigated));
+        await using IDeferredNavigationRequestLease next = await waitingLease;
+        Assert.Equal([first, second], next.Requests);
+    }
+
     private sealed class ObservedStore(
         IDeferredNavigationRequestStore store,
-        Action<bool> onCheck,
-        Action<int> onAcknowledge) : IDeferredNavigationRequestStore
+        Action<bool>? onCheck,
+        Func<int, ValueTask> beforeAcknowledge) : IDeferredNavigationRequestStore
     {
         public async ValueTask<IDeferredNavigationRequestLease> AcquireReplayLeaseAsync(
             CancellationToken cancellationToken = default) =>
-            new ObservedLease(await store.AcquireReplayLeaseAsync(cancellationToken), onCheck, onAcknowledge);
+            new ObservedLease(await store.AcquireReplayLeaseAsync(cancellationToken), onCheck, beforeAcknowledge);
 
         public ValueTask<bool> HasDeferredRequestsAsync(CancellationToken cancellationToken = default) =>
             store.HasDeferredRequestsAsync(cancellationToken);
@@ -78,8 +128,8 @@ public sealed class DeferredNavigationReplayAdmissionTests
 
     private sealed class ObservedLease(
         IDeferredNavigationRequestLease lease,
-        Action<bool> onCheck,
-        Action<int> onAcknowledge) : IDeferredNavigationRequestLease
+        Action<bool>? onCheck,
+        Func<int, ValueTask> beforeAcknowledge) : IDeferredNavigationRequestLease
     {
         public IReadOnlyList<RouterNavigationRequest> Requests => lease.Requests;
 
@@ -89,15 +139,15 @@ public sealed class DeferredNavigationReplayAdmissionTests
             {
                 bool invalidated = lease.IsInvalidated;
                 // Pause after reading the real lease. A clear during the pause cannot change the value already read.
-                onCheck(invalidated);
+                onCheck?.Invoke(invalidated);
                 return invalidated;
             }
         }
 
-        public ValueTask AcknowledgeAsync(int requestIndex, CancellationToken cancellationToken = default)
+        public async ValueTask AcknowledgeAsync(int requestIndex, CancellationToken cancellationToken = default)
         {
-            onAcknowledge(requestIndex);
-            return lease.AcknowledgeAsync(requestIndex, cancellationToken);
+            await beforeAcknowledge(requestIndex);
+            await lease.AcknowledgeAsync(requestIndex, cancellationToken);
         }
 
         public ValueTask DisposeAsync() => lease.DisposeAsync();
