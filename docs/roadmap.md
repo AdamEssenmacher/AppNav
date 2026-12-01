@@ -30,7 +30,7 @@ The core is the `AdamE.AppNav` package. Its milestones are the layers in the [ar
 - [ ] **6. Presenter contract and topology.** `INavigationPresenter`, presentation context, reconciliation, and `NavigationTopology` for checking a plan against a presenter's supported shape.
 - [ ] **7. Diagnostics.** Structured diagnostic events, data redaction with safe and full data modes, logging, and activity sources for tracing.
 - [ ] **8. The router.** `IRouterNavigator` and its factory: the navigation pipeline, results, fallback routes, history, operation serialization, redirect-loop protection, reconciliation and refresh.
-- [ ] **9. Back navigation.** The back navigator contract (`IBackNavigator`), the default back navigator, Back policies that can cancel a candidate plan, and the router's Back operation.
+- [ ] **9. Back navigation.** The back navigator contract (`IBackNavigator`), the default back navigator (including how it chooses a column in a split and when the split yields Back), Back policies that can cancel a candidate plan, and the router's Back operation.
 - [ ] **10. Deferred navigation.** Metadata lifetimes, which say what a stored request keeps; the versioned request serializer and the replayer.
 - [ ] **11. Route-entry leases.** `RouteEntryLease`, which owns what a route entry borrows and is retired and released as its entry leaves the committed state; the lease registry; and the leases' part in the router's commit.
 - [ ] **12. Core release gate.** Allocation budgets, package inspection, a clean consumer build from the packed package, the release workflow, and the first preview package of `AdamE.AppNav`.
