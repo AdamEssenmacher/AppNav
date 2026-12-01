@@ -20,6 +20,15 @@ public sealed class NavigationNodeDepthTests
         Assert.Throws<ArgumentException>("branches", () => Wrap(host));
     }
 
+    [Fact]
+    public void AParentCountsTheDeepestBranchEvenWhenItComesFirst()
+    {
+        var host = new BranchHostNode(
+            "outer", [new("deep", Content(63, "one")), new("shallow", Stack("two"))], "shallow");
+
+        Assert.Throws<ArgumentException>("branches", () => Wrap(host));
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
