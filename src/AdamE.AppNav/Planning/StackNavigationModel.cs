@@ -79,8 +79,9 @@ namespace AdamE.AppNav.Planning;
 /// <see cref="ContextualChange.Push"/> these entries are put into the stack together, in that order: in place of the
 /// lowest entry of the stack that has the id or the slot of one of them, with every entry above that one gone, or on
 /// top where no entry has either. So a route that is in the stack already is not added a second time: the stack goes
-/// back to it. For <see cref="ContextualChange.ReplaceTop"/> the top entry is taken off first, also where it is the
-/// only one, and the entries are then put in the same way. A recipe can declare the slot of a route; a route whose
+/// back to it, unless a lower entry has the id or the slot of one of the entries that are added, whose place they then
+/// take. For <see cref="ContextualChange.ReplaceTop"/> the top entry is taken off first, also where it is the only one,
+/// and the entries are then put in the same way. A recipe can declare the slot of a route; a route whose
 /// recipe declares none, or whose slot function returns <see langword="null"/>, has none, and takes no entry's place by
 /// a slot. Slots are compared ordinally and case-sensitively, and an empty slot is a slot.
 /// </para>
