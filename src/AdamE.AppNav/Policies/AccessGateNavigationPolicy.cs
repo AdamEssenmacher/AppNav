@@ -29,38 +29,46 @@ namespace AdamE.AppNav.Policies;
 /// </para>
 /// <para>
 /// <b>Deferred.</b> For <see cref="NavigationAccessDecision.DeferAndRedirect"/> the gate first enqueues the request it
-/// was given in the store, the same instance and whole, with its own target, metadata and disposition, and awaits
-/// that before it returns. A request made for a URI is kept with the URI, and with the metadata it carried, not
-/// with what the match read from the link, which a replay reads again. The store keeps one of each request, so a
-/// request that is deferred again is not kept twice. The request stays in the store whether or not the navigation
-/// to the other route then succeeds: it is kept because it could not be carried out, which is so either way.
-/// Nothing in the gate replays it; the app does, when it can be carried out, as after sign-in.
+/// was given in the store, the same instance and whole, with its own target, metadata and disposition, and awaits that
+/// before it returns. A request made for a URI is kept with the URI, and with the metadata it carried, not with what
+/// the match read from the link, which a replay reads again. The store keeps one of each request, so a request that the
+/// gate is given again as it was, and defers again, is not kept twice. Whether two requests are the same is the store's
+/// to say, on the request as the gate was given it: where a transformer or a policy before the gate changes a request
+/// in another way each time, as one that puts the id of the operation in its metadata does, the second is another
+/// request to the store, and is kept beside the first. The request stays in the store whether or not the navigation to
+/// the other route then succeeds: it is kept because it could not be carried out, which is so either way. Nothing in
+/// the gate replays it; the app does, when it can be carried out, as after sign-in.
 /// </para>
 /// <para>
 /// <b>Replayed.</b> A replayed request goes through the gate like any other. One that the evaluator turns away again
-/// leads to a navigation that succeeds, at the other route, so the success of a replayed navigation does not say
-/// that the request was carried out. Where the decision is <see cref="NavigationAccessDecision.DeferAndRedirect"/>
-/// again, the gate enqueues the request while the lease of the replay holds it, which the store counts as a new
-/// deferral: acknowledging the replayed request does not remove it, and it is there for the next replay. Where the
-/// decision is <see cref="NavigationAccessDecision.Redirect"/>, nothing is enqueued, and acknowledging the replayed
-/// request removes it for good. So an app replays when its evaluator will allow what was kept.
+/// leads to a navigation to the other route, which succeeds if nothing else stops it, so the success of a replayed
+/// navigation does not say that the request was carried out. What becomes of the request in the store depends on the
+/// decision. Where it is <see cref="NavigationAccessDecision.Redirect"/>, nothing is enqueued, and acknowledging the
+/// replayed request removes it for good. Where it is <see cref="NavigationAccessDecision.DeferAndRedirect"/> again, the
+/// gate enqueues the request it was given while the lease of the replay is held. If that request is the same to the
+/// store as the one the lease holds, as it is when it reaches the gate as it was kept, the store counts it as a new
+/// deferral: acknowledging the replayed request does not remove it, and it is there for the next replay. If a
+/// transformer or a policy before the gate has made it another request to the store, it is added after the others, and
+/// the replayed one stays as well unless it is acknowledged. So an app replays when its evaluator will allow what was
+/// kept.
 /// </para>
 /// <para>
 /// <b>Mistakes of the evaluator.</b> The gate throws <see cref="InvalidOperationException"/>, which fails the
 /// navigation, when the evaluator returns <see langword="null"/>, and when it redirects to a route that equals the
-/// route the request already resolved to, the <see cref="NavigationRequestPolicyContext.Route"/> of the context:
-/// an evaluator must allow a request for the route it sends to. The route of the context is asked whether it equals
-/// the one of the decision, with its <see cref="object.Equals(object)"/>, and an exception that throws propagates
-/// unchanged. In each of these cases that call of the gate keeps no request, and the message contains no part of the
-/// request, of a route or of metadata. A request that an earlier call kept stays in the store: an evaluator that
-/// defers a link and then does not allow the route it sent to fails the navigation on the second call, with the link
-/// kept by the first.
+/// route the request already resolved to, the <see cref="NavigationRequestPolicyContext.Route"/> of the context: an
+/// evaluator must allow a request for the route it sends to. The messages of these two exceptions contain no part of
+/// the request, of a route or of metadata. The route of the context is asked whether it equals the one of the decision,
+/// with its <see cref="object.Equals(object)"/>, and an exception that throws is not the gate's: it propagates
+/// unchanged, with whatever its message says. In each of these three cases that call of the gate keeps no request. A
+/// request that an earlier call kept stays in the store: an evaluator that defers a link and then does not allow the
+/// route it sent to fails the navigation on the second call, with the link kept by the first.
 /// </para>
 /// <para>
 /// <b>Failing and cancelling.</b> The gate catches nothing. An exception from the evaluator, which is how an
 /// evaluator refuses a request, and an exception from the store both fail the navigation, as one from any policy
-/// does. The gate passes its token to the evaluator and to the store, and does not look at it itself: a store
-/// that is given a cancelled token keeps nothing and its call is cancelled, which ends the navigation. Where the
+/// does. The call of the gate in which the evaluator throws keeps no request, and a request that an earlier call kept
+/// stays in the store. The gate passes its token to the evaluator and to the store, and does not look at it itself: a
+/// store that is given a cancelled token keeps nothing and its call is cancelled, which ends the navigation. Where the
 /// evaluator returns <see cref="NavigationAccessDecision.Allow"/> or <see cref="NavigationAccessDecision.Redirect"/>
 /// although the token is cancelled, the gate returns what it would return otherwise: the request, or the copy.
 /// </para>
