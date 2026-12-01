@@ -727,7 +727,8 @@ public sealed class StackNavigationModelContextualTests
     }
 
     // An id says which occurrence of a route an entry is, so an entry is not added under the id that the stack uses
-    // for a route that is not equal, whether that entry stays, is the one whose place is taken, or is taken off.
+    // for a route that is not equal, whether that entry is the one whose place is taken or is taken off. The
+    // test after this one covers an entry that is gone because a lower entry's place is taken.
     [Theory]
     [InlineData(ContextualChange.Push)]
     [InlineData(ContextualChange.ReplaceTop)]
@@ -744,6 +745,45 @@ public sealed class StackNavigationModelContextualTests
             () => model.TryCreateContextualState(current, new GameRoute("8"), RouteMetadata.Empty, change));
 
         Assert.Equal(OtherRouteMessage, exception.Message);
+    }
+
+    // An id of a route that is not equal is refused also where its entry is above the one whose place is taken.
+    // Here the help screen is lower and has the slot, and the game that has the id is above it. Settings is the top,
+    // so that a replace takes off neither.
+    [Theory]
+    [InlineData(ContextualChange.Push)]
+    [InlineData(ContextualChange.ReplaceTop)]
+    public void AnAddedEntryWithTheIdOfAnotherRouteAboveThePlaceTakenIsRefused(ContextualChange change)
+    {
+        StackNavigationModel model = new StackNavigationModelBuilder("main", "main-stack")
+            .Map<HomeRoute>(_ => "home")
+            .Map<HelpRoute>(_ => "help", recipe => recipe.Slot(_ => "detail"))
+            .Map<GameRoute>(_ => "game", recipe => recipe.Slot(_ => "detail"))
+            .Map<SettingsRoute>(_ => "settings")
+            .Build();
+        var current = new NavigationState(
+        [
+            new WindowNode(
+                "main",
+                new StackNode(
+                    "main-stack",
+                    [
+                        new RouteEntry("home", new HomeRoute()),
+                        new RouteEntry("help", new HelpRoute()),
+                        new RouteEntry("game", new GameRoute("7")),
+                        new RouteEntry("settings", new SettingsRoute()),
+                    ])),
+        ]);
+
+        InvalidOperationException exception = Assert.Throws<InvalidOperationException>(
+            () => model.TryCreateContextualState(current, new GameRoute("8"), RouteMetadata.Empty, change));
+
+        Assert.Equal(OtherRouteMessage, exception.Message);
+
+        // The place taken is that of the lower entry: a game that is equal is put there.
+        NavigationState? equal = model.TryCreateContextualState(
+            current, new GameRoute("7"), RouteMetadata.Empty, change);
+        Assert.Equal(["home", "game"], Ids(Stack(equal!)));
     }
 
     // The entries that are carried over, the same entries, are not asked whether their routes equal themselves.
