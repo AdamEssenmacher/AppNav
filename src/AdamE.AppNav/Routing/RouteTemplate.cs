@@ -826,21 +826,21 @@ public sealed class RouteTemplate
     }
 
     // Only reached when the name as written is not a key, which is also how an optional parameter is left out. Reads
-    // every entry, except that it reads none when nothing can be found: in an empty dictionary, or in a Dictionary
-    // that compares keys without regard to case, such as the one Match returns, whose own lookup has already tried
-    // every spelling of the name.
+    // every entry unless the dictionary is empty or its own lookup already compared keys ordinally ignoring case.
     private static bool TryGetValueIgnoringCase(
         IReadOnlyDictionary<string, string> pathValues,
         string name,
         out string? value)
     {
         value = null;
-        if (pathValues.Count == 0 ||
-            (pathValues is Dictionary<string, string> dictionary &&
-             dictionary.Comparer.Equals(StringComparer.OrdinalIgnoreCase)))
+        IEqualityComparer<string>? comparer = pathValues switch
         {
+            Dictionary<string, string> dictionary => dictionary.Comparer,
+            ReadOnlyDictionaryView<string> view => view.Comparer,
+            _ => null,
+        };
+        if (pathValues.Count == 0 || comparer?.Equals(StringComparer.OrdinalIgnoreCase) == true)
             return false;
-        }
 
         string? foundKey = null;
         foreach (KeyValuePair<string, string> entry in pathValues)

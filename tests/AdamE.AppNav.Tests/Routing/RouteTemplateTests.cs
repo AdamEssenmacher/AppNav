@@ -414,6 +414,19 @@ public sealed class RouteTemplateTests
         Assert.Equal("northwind", value);
     }
 
+    [Theory]
+    [InlineData("OrderId", true)]
+    [InlineData("orderid", true)]
+    [InlineData("other", false)]
+    public void CapturedKeyMembershipUsesTheDictionaryComparer(string key, bool present)
+    {
+        IReadOnlyDictionary<string, string>? values = RouteTemplate.Parse("/orders/{OrderId}").Match("/orders/42");
+
+        Assert.NotNull(values);
+        Assert.Equal(present, values.ContainsKey(key));
+        Assert.Equal(present, values.Keys.Contains(key));
+    }
+
     [Fact]
     public void EachMatchReturnsItsOwnValues()
     {
@@ -431,6 +444,13 @@ public sealed class RouteTemplateTests
         Assert.False(first is System.Collections.ICollection);
         Assert.False(first.Keys is System.Collections.ICollection);
         Assert.False(first.Values is System.Collections.ICollection);
+        if (first.Keys is ICollection<string> keys)
+        {
+            Assert.True(keys.IsReadOnly);
+            Assert.Throws<NotSupportedException>(() => keys.Add("other"));
+            Assert.Throws<NotSupportedException>(() => keys.Remove("id"));
+            Assert.Throws<NotSupportedException>(keys.Clear);
+        }
     }
 
     [Fact]
