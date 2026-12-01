@@ -25,26 +25,36 @@ namespace AdamE.AppNav.Policies;
 /// names none. Its window, its source, its time and its provenance are those of the request: a navigation that began as
 /// a link from outside the app is still one at the sign-in screen, and opens in the window that was asked for. A
 /// request with another target is a redirect, so the navigation starts again with the copy: it is given to the
-/// transformers, resolved to a route, and given to the policies from the first. Unless something stops the navigation
-/// before it gets there, as a transformer or a policy before the gate that throws does, the gate is given the copy in
-/// turn, and asks the evaluator about it. A redirect is not always followed: redirects are bounded, and a redirect to a
+/// transformers, resolved to a route, and given to the policies from the first. The gate is given it in turn as the
+/// transformers and the policies before the gate leave it, and asks the evaluator about that. Where none of them
+/// changes it, that is the request for the route of the decision. One of them can change a part of the copy, or send it
+/// on elsewhere, and then the evaluator is asked about the request as it was changed, with the route it then resolved
+/// to. One of them can also fail the navigation before the gate is given anything: by throwing, or with a redirect that
+/// is beyond the bound or is a loop. A redirect is not always followed: redirects are bounded, and a redirect to a
 /// target the navigation has had before is a loop, and either fails the navigation without the gate being given the
-/// copy. An evaluator that sends a request for one route to a second, and the request for the second back to the first,
-/// fails the navigation with its second redirect, and a request the gate kept before then stays in the store.
+/// copy. Take an evaluator that sends a request for one route to a second, and the request for the second back to the
+/// first, with nothing before the gate that changes either. For a request made for the first route, its second redirect
+/// is the loop, and where its decisions deferred, the gate has by then handed the store two requests. For a request
+/// made for a URI that resolves to the first route, the redirect back is no loop, since a URI and a route are never the
+/// same target: where the bound allows that redirect, the evaluator is asked about the copy that goes back, and its
+/// third redirect is the loop, the gate having by then handed the store three requests. A router that allows fewer
+/// redirects fails the navigation sooner. What the store kept of the requests it was handed before the navigation
+/// failed stays there.
 /// </para>
 /// <para>
 /// <b>Deferred.</b> For <see cref="NavigationAccessDecision.DeferAndRedirect"/> the gate first enqueues the request it
 /// was given in the store, the same instance and whole, with its own target, metadata and disposition, and awaits that
 /// before it returns. A request made for a URI is handed over with the URI, and with the metadata it carried, not with
 /// what the match read from the link, which a replay reads again. What is kept of the request is the store's to say:
-/// the in-memory store keeps it whole, and a store that writes requests somewhere durable can keep less, such as only
-/// the metadata it is configured to keep. The store keeps one of each request, so a request that the gate is given
-/// again as it was, and defers again, is not kept twice. Whether two requests are the same is the store's to say, on
-/// the request as the gate was given it: where a transformer or a policy before the gate changes a request in another
-/// way each time, as one that puts the id of the operation in its metadata does, the second is another request to the
-/// store, and is kept beside the first. The request stays in the store whether or not the navigation to the other route
-/// then succeeds: it is kept because it could not be carried out, which is so either way. Nothing in the gate replays
-/// it; the app does, when it can be carried out, as after sign-in.
+/// the in-memory store keeps whole requests, and keeps this instance unless it already holds the same request, and a
+/// store that writes requests somewhere durable can keep less, such as only the metadata it is configured to keep. The
+/// store keeps one of each request, so a request that the gate is given again as it was, and defers again, is not kept
+/// twice. Whether two requests are the same is the store's to say, on the request as the gate was given it: where a
+/// transformer or a policy before the gate changes a request in another way each time, as one that puts the id of the
+/// operation in its metadata does, the second is another request to a store that keeps that entry, as the in-memory
+/// store does, and is kept beside the first. The request stays in the store whether or not the navigation to the other
+/// route then succeeds: it is kept because it could not be carried out, which is so either way. Nothing in the gate
+/// replays it; the app does, when it can be carried out, as after sign-in.
 /// </para>
 /// <para>
 /// <b>Replayed.</b> A replayed request goes through the gate like any other. One that the evaluator turns away again
@@ -53,13 +63,14 @@ namespace AdamE.AppNav.Policies;
 /// decision. Where it is <see cref="NavigationAccessDecision.Redirect"/>, nothing is enqueued, and acknowledging the
 /// replayed request removes it for good. Where it is <see cref="NavigationAccessDecision.DeferAndRedirect"/> again, the
 /// gate enqueues the request it was given while the lease of the replay is held. If that request is the same to the
-/// store as the one the lease holds, as it is when it reaches the gate as it was kept, the store counts it as a new
-/// deferral: acknowledging the replayed request does not remove it, and it is there for the next replay. If a
-/// transformer or a policy before the gate has made it another request to the store, it is enqueued as any other
-/// request is, by the same rules of the store: it is added after the others when the store does not hold it yet, and
-/// when the store already holds it, as after an earlier replay that changed the request in the same way, it is not
-/// added again. The replayed one stays as well unless it is acknowledged. So an app replays when its evaluator will
-/// allow what was kept.
+/// store as the replayed one, as it is when it reaches the gate as it was kept, the store counts it as a new deferral:
+/// acknowledging the replayed request does not remove it, and it is there for the next replay. If a transformer or a
+/// policy before the gate has made it another request to the store, it is enqueued as any other request is, by the same
+/// rules of the store: it is added after the others when the store does not hold it yet, and when the store already
+/// holds it, as after an earlier replay that changed the request in the same way, it is not added again. Where the
+/// lease of this replay holds the one the store already has, it counts as a new deferral in that one's place, which
+/// acknowledging that one does not remove. The replayed one stays as well unless it is acknowledged. So an app replays
+/// when its evaluator will allow what was kept.
 /// </para>
 /// <para>
 /// <b>Mistakes of the evaluator.</b> The gate throws <see cref="InvalidOperationException"/>, which fails the
@@ -69,8 +80,9 @@ namespace AdamE.AppNav.Policies;
 /// the request, of a route or of metadata. The route of the context is asked whether it equals the one of the decision,
 /// with its <see cref="object.Equals(object)"/>, and an exception that throws is not the gate's: it propagates
 /// unchanged, with whatever its message says. In each of these three cases that call of the gate keeps no request. A
-/// request that an earlier call kept stays in the store: an evaluator that defers a link and then does not allow the
-/// route it sent to fails the navigation on the second call, with the link kept by the first.
+/// request that an earlier call kept stays in the store: an evaluator that defers a link, and then redirects the
+/// request for the route it sent to to that same route, fails the navigation on the second call, with the link kept by
+/// the first.
 /// </para>
 /// <para>
 /// <b>Failing and cancelling.</b> The gate catches nothing. An exception from the evaluator, which is how an
@@ -82,10 +94,14 @@ namespace AdamE.AppNav.Policies;
 /// although the token is cancelled, the gate returns what it would return otherwise: the request, or the copy.
 /// </para>
 /// <para>
-/// <b>Order among policies.</b> A policy that runs before the gate has run by the time a request is turned away, and
-/// what it changed is in the request that is kept. A policy that runs after the gate is not given a request the gate
-/// turned away, since a redirect starts the policies again from the first. So a policy whose work is only for
-/// requests that are allowed goes after the gate.
+/// <b>Order among policies.</b> A policy that changes what the evaluator decides on goes before the gate. A policy
+/// after the gate that changes a part of an allowed request and leaves its target, such as an entry of its metadata
+/// that says which workspace is asked for, starts nothing again: the gate is not asked about the change, and the
+/// planner is given it. So whatever the evaluator reads to decide, of the request or of the metadata of the context, is
+/// settled before the gate. A policy that runs before the gate has run by the time a request is turned away, and what
+/// it changed is in the request the store is handed. A policy that only acts on a request being allowed, and changes
+/// nothing the evaluator reads, goes after the gate: it is not given a request the gate turned away, since a redirect
+/// starts the policies again from the first.
 /// </para>
 /// <para>
 /// <b>Threads.</b> A gate holds nothing but its evaluator and its store, and can be shared by several routers and

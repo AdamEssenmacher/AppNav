@@ -25,11 +25,15 @@ namespace AdamE.AppNav.Policies;
 /// the navigation: the gate throws <see cref="InvalidOperationException"/>.
 /// </para>
 /// <para>
-/// <b>The route it sends to is allowed.</b> A redirect runs the policies again, so unless something stops the
-/// navigation first, the evaluator is asked about the request for the route it sent the navigation to, and must allow
-/// it. A decision that redirects to a route that equals the one the request already resolved to is a mistake of the
-/// evaluator, and fails the navigation: the gate throws <see cref="InvalidOperationException"/>, and that call of the
-/// gate keeps no request. A request the gate kept when it sent the navigation there stays in the store.
+/// <b>The route it sends to is allowed.</b> A redirect runs the transformers and the policies again, so the evaluator
+/// is asked about the request the gate is then given, and must allow it. Where nothing before the gate changes the
+/// copy, that is the request for the route the evaluator sent the navigation to. Where a transformer or a policy before
+/// the gate sends the copy on to another route, the evaluator is asked about that route, and must allow it too: an
+/// evaluator that allows only the sign-in screen, behind a policy that sends the sign-in screen on to an onboarding
+/// screen, sends the navigation back to the sign-in screen, which is a loop. A decision that redirects to a route that
+/// equals the one the request already resolved to is a mistake of the evaluator, and fails the navigation: the gate
+/// throws <see cref="InvalidOperationException"/>, and that call of the gate keeps no request. A request the gate kept
+/// when it sent the navigation there stays in the store.
 /// </para>
 /// <para>
 /// <b>Refusing.</b> An evaluator refuses a request by throwing. The gate does not catch the exception, so it fails the

@@ -475,7 +475,8 @@ public sealed class AccessGateNavigationPolicyTests
     }
 
     // The call that fails keeps nothing, and what an earlier call of the same navigation kept stays: an evaluator
-    // that defers a link and does not allow the route it sent to fails on the second call, with the link kept.
+    // that defers a link, and redirects the request for the route it sent to to that same route, fails on the
+    // second call, with the link kept.
     [Fact]
     public async Task ARequestKeptByAnEarlierCallStaysWhenALaterCallFails()
     {
@@ -648,29 +649,55 @@ public sealed class AccessGateNavigationPolicyTests
         }
     }
 
-    // An evaluator that sends one route to a second and the second back to the first makes a redirect loop, which
-    // the router fails. The gate has by then kept both requests.
+    // An evaluator that sends one route to a second and the second back to the first. For a request made for the
+    // first route, the second redirect goes to a target the navigation has had, which a router fails as a loop: the
+    // gate has by then kept two requests.
     [Fact]
-    public async Task BothRequestsOfAnEvaluatorThatSendsTwoRoutesToEachOtherAreKept()
+    public async Task ARouteRequestSentBetweenTwoRoutesLeavesTwoRequestsKept()
     {
         var store = new InMemoryDeferredNavigationRequestStore();
-        var gate = new AccessGateNavigationPolicy(
-            new Evaluator(context => NavigationAccessDecision.DeferAndRedirect(
-                context.Route is AccountRoute ? new SignInRoute() : new AccountRoute())),
-            store);
+        var gate = new AccessGateNavigationPolicy(new Evaluator(BetweenTwoRoutes), store);
+        RouterNavigationRequest asked = RouteRequest(new AccountRoute());
+
+        RouterNavigationRequest sent = await gate.ApplyAsync(
+            Context(asked, new AccountRoute()), TestContext.Current.CancellationToken);
+        RouterNavigationRequest back = await gate.ApplyAsync(
+            Context(sent, new SignInRoute()), TestContext.Current.CancellationToken);
+
+        Assert.Equal(asked.Route, back.Route);
+        await using IDeferredNavigationRequestLease lease =
+            await store.AcquireReplayLeaseAsync(TestContext.Current.CancellationToken);
+        Assert.Equal(2, lease.Requests.Count);
+        Assert.Same(asked, lease.Requests[0]);
+        Assert.Same(sent, lease.Requests[1]);
+    }
+
+    // For a request made for a URI, the redirect back to the first route is to a target the navigation has not had,
+    // since a URI and a route are never the same target. The gate is given that copy too, and the third redirect is
+    // the one that repeats a target: the gate has by then kept three requests.
+    [Fact]
+    public async Task ALinkSentBetweenTwoRoutesLeavesThreeRequestsKept()
+    {
+        var store = new InMemoryDeferredNavigationRequestStore();
+        var gate = new AccessGateNavigationPolicy(new Evaluator(BetweenTwoRoutes), store);
         RouterNavigationRequest link = Link("/account");
 
         RouterNavigationRequest sent = await gate.ApplyAsync(
             Context(link, new AccountRoute()), TestContext.Current.CancellationToken);
         RouterNavigationRequest back = await gate.ApplyAsync(
             Context(sent, new SignInRoute()), TestContext.Current.CancellationToken);
+        RouterNavigationRequest again = await gate.ApplyAsync(
+            Context(back, new AccountRoute()), TestContext.Current.CancellationToken);
 
+        Assert.Null(link.Route);
         Assert.Equal(new AccountRoute(), back.Route);
+        Assert.Equal(sent.Route, again.Route);
         await using IDeferredNavigationRequestLease lease =
             await store.AcquireReplayLeaseAsync(TestContext.Current.CancellationToken);
-        Assert.Equal(2, lease.Requests.Count);
+        Assert.Equal(3, lease.Requests.Count);
         Assert.Same(link, lease.Requests[0]);
         Assert.Same(sent, lease.Requests[1]);
+        Assert.Same(back, lease.Requests[2]);
     }
 
     // A null context fails through the task, like every failure of the gate: the call itself does not throw.
@@ -794,6 +821,12 @@ public sealed class AccessGateNavigationPolicyTests
         return defers
             ? NavigationAccessDecision.DeferAndRedirect(route, metadata, disposition)
             : NavigationAccessDecision.Redirect(route, metadata, disposition);
+    }
+
+    private static NavigationAccessDecision BetweenTwoRoutes(NavigationRequestPolicyContext context)
+    {
+        return NavigationAccessDecision.DeferAndRedirect(
+            context.Route is AccountRoute ? new SignInRoute() : new AccountRoute());
     }
 
     private static RouterNavigationRequest RouteRequest(AppRoute route)
