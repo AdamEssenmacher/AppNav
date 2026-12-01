@@ -64,6 +64,10 @@ public sealed class StackNavigationModelBuilder
     /// A <paramref name="configure"/> that maps <typeparamref name="TRoute"/> itself, on this builder, makes this
     /// call the second mapping: it throws the same exception once the function has returned.
     /// </exception>
+    /// <exception cref="InvalidOperationException">
+    /// <paramref name="configure"/> returned after declaring <see cref="StackRouteRecipeBuilder{TRoute}.PushesWithParent"/>
+    /// without declaring a parent with <see cref="StackRouteRecipeBuilder{TRoute}.Under"/>.
+    /// </exception>
     /// <exception cref="Exception">
     /// Any exception that <paramref name="configure"/> throws, unchanged. This call then maps nothing. A mapping that
     /// <paramref name="configure"/> itself made on this builder before it threw is another call's, and stays. So
@@ -136,6 +140,10 @@ public sealed class StackNavigationModelBuilder
     /// <exception cref="ArgumentNullException"><paramref name="entryId"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException">
     /// <typeparamref name="TRoute"/> is abstract or already mapped on this builder, as for the other overload.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    /// <paramref name="configure"/> returned after declaring <see cref="StackRouteRecipeBuilder{TRoute}.PushesWithParent"/>
+    /// without declaring a parent with <see cref="StackRouteRecipeBuilder{TRoute}.Under"/>.
     /// </exception>
     /// <exception cref="Exception">
     /// Any exception that <paramref name="configure"/> throws, unchanged. This call then maps nothing. A mapping that

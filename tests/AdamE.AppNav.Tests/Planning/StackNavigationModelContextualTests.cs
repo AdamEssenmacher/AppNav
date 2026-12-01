@@ -533,6 +533,53 @@ public sealed class StackNavigationModelContextualTests
         Assert.Equal(["help", "hub", "slots", "purchase"], Ids(Stack(state!)));
     }
 
+    [Fact]
+    public void AParentAndChildWithTheSameSlotAreAddedTogether()
+    {
+        StackNavigationModel model = new StackNavigationModelBuilder("main", "main-stack")
+            .Map<HomeRoute>(_ => "home")
+            .Map<SlotsRoute>(_ => "slots", recipe => recipe.Slot(_ => "detail"))
+            .Map<PurchaseRoute>(
+                _ => "purchase", recipe => recipe.Under(_ => new SlotsRoute()).PushesWithParent().Slot(_ => "detail"))
+            .Build();
+
+        NavigationState? state = model.TryCreateContextualState(
+            Shown(model, new HomeRoute()), new PurchaseRoute(), Spring, ContextualChange.Push);
+
+        Assert.Equal(["home", "slots", "purchase"], Ids(Stack(state!)));
+    }
+
+    [Fact]
+    public void ReplacingTheOnlyEntrySkipsTheIncomingSlot()
+    {
+        StackNavigationModel model = new StackNavigationModelBuilder("main", "main-stack")
+            .Map<HomeRoute>(_ => "home")
+            .Map<HelpRoute>(_ => "help", recipe => recipe.Slot(_ => throw new InvalidOperationException()))
+            .Build();
+
+        NavigationState? state = model.TryCreateContextualState(
+            Shown(model, new HomeRoute()), new HelpRoute(), Spring, ContextualChange.ReplaceTop);
+
+        Assert.Equal(["help"], Ids(Stack(state!)));
+    }
+
+    [Fact]
+    public void AParentMatchingTheRootSkipsTheChildSlot()
+    {
+        StackNavigationModel model = new StackNavigationModelBuilder("main", "main-stack")
+            .Map<HomeRoute>(_ => "home")
+            .Map<HelpRoute>(
+                _ => "help",
+                recipe => recipe.Under(_ => new HomeRoute()).PushesWithParent()
+                    .Slot(_ => throw new InvalidOperationException()))
+            .Build();
+
+        NavigationState? state = model.TryCreateContextualState(
+            Shown(model, new HomeRoute()), new HelpRoute(), Spring, ContextualChange.Push);
+
+        Assert.Equal(["home", "help"], Ids(Stack(state!)));
+    }
+
     // An entry that is added takes the place of the entry that has its slot, and what was above that entry is gone.
     [Theory]
     [InlineData(ContextualChange.Push)]

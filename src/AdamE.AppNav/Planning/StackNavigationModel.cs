@@ -281,6 +281,9 @@ public sealed class StackNavigationModel : INavigationModel
         int place = entries.Count;
         foreach (RouteEntry entry in added)
         {
+            if (place == 0)
+                break;
+
             AppRoute route = entry.Route;
             string? slot = _recipes[route.GetType()].Slot?.Invoke(route);
 

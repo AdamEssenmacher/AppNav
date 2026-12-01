@@ -103,8 +103,7 @@ public sealed class StackRouteRecipeBuilder<TRoute>
     }
 
     /// <summary>
-    /// Declares the slot of a route of this type: a place in a stack that one entry has at a time, as the one
-    /// product a shop shows in detail.
+    /// Declares the slot used to match a route of this type against entries already in the stack.
     /// </summary>
     /// <param name="slot">
     /// A function that returns the slot of a route, or <see langword="null"/> for a route that has none. It is
@@ -116,7 +115,7 @@ public sealed class StackRouteRecipeBuilder<TRoute>
     /// An entry that is added to a stack takes the place of the lowest entry that has its slot, where the stack has
     /// one, and what was above that entry is gone. Slots are compared ordinally and case-sensitively, and an empty
     /// slot is a slot. A route of a type that declares no slot has none, and never takes the place of another by a
-    /// slot. A parent that comes along takes a place by its slot as the route does.
+    /// slot. A parent and child added together can share a slot because both match against the existing stack.
     /// </remarks>
     /// <exception cref="ArgumentNullException"><paramref name="slot"/> is <see langword="null"/>.</exception>
     /// <exception cref="InvalidOperationException">A slot was already declared for this route type.</exception>
