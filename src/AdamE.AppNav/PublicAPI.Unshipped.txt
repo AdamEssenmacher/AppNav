@@ -312,6 +312,8 @@ AdamE.AppNav.Planning.BranchHostNavigationModelBuilder.Map<TRoute>(string! branc
 AdamE.AppNav.Planning.BranchHostNavigationModelBuilder.Map<TRoute>(string! branchId, System.Func<TRoute!, string!>! entryId, System.Action<AdamE.AppNav.Planning.BranchHostRouteRecipeBuilder<TRoute!>!>? configure) -> AdamE.AppNav.Planning.BranchHostNavigationModelBuilder!
 AdamE.AppNav.Planning.BranchHostRouteRecipeBuilder<TRoute>
 AdamE.AppNav.Planning.BranchHostRouteRecipeBuilder<TRoute>.Under(System.Func<TRoute!, AdamE.AppNav.AppRoute!>! parent) -> AdamE.AppNav.Planning.BranchHostRouteRecipeBuilder<TRoute!>!
+AdamE.AppNav.Planning.BranchHostRouteRecipeBuilder<TRoute>.PushesWithParent() -> AdamE.AppNav.Planning.BranchHostRouteRecipeBuilder<TRoute!>!
+AdamE.AppNav.Planning.BranchHostRouteRecipeBuilder<TRoute>.Slot(System.Func<TRoute!, string?>! slot) -> AdamE.AppNav.Planning.BranchHostRouteRecipeBuilder<TRoute!>!
 AdamE.AppNav.Planning.NavigationPlan
 AdamE.AppNav.Planning.NavigationPlan.ContextualFallback.get -> bool
 AdamE.AppNav.Planning.NavigationPlan.Equals(AdamE.AppNav.Planning.NavigationPlan? other) -> bool

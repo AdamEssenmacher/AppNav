@@ -2,7 +2,7 @@
 
 A navigation model declares how a set of routes is shown: the shape each of them has when it is shown on its own, and how one of them is added to where the app is. A planner that works from models asks one for the state a navigation is to lead to, so an app that declares models does not write a [planner](planning.md#the-planner). This guide describes [the model](#the-model), [what a model is asked](#what-a-model-is-asked), and the two models the library supplies: [the stack model](#the-stack-model) and [the branch-host model](#the-branch-host-model). The types are in the `AdamE.AppNav.Planning` namespace.
 
-The library is not finished here. The branch-host model makes canonical states and declines every contextual change for now, and the standard planner that works from models is not built yet. The contract this guide describes is the one they keep, and also the contract of a model an app writes itself.
+The library is not finished here. The standard planner that works from models is not built yet. The contract this guide describes is the one the models of the library keep, and also the contract of a model an app writes itself.
 
 ## The model
 
@@ -445,6 +445,8 @@ public sealed record HelpRoute : AppRoute;
 - **`Map<TRoute>(branchId, entryId)` maps a route type that is the root of a branch,** one that is shown under no other route. `entryId` is a function that returns the id of the entry that shows a route.
 - **`Map<TRoute>(branchId, entryId, configure)` maps a route type with the rest of its recipe,** which `configure` declares on the `BranchHostRouteRecipeBuilder<TRoute>` it is given. A `null` `configure` declares nothing more, as the shorter call does.
 - **`Under(parent)` declares the route a route is shown under,** in the same branch. `parent` is a function that returns the parent of a route, as the example returns the catalog of a product. A `null` function throws `ArgumentNullException` whose `ParamName` is `parent`, and a second `Under` on the same recipe throws `InvalidOperationException`.
+- **`Slot(slot)` and `PushesWithParent()` declare how a route is added to the stack of its branch,** as [Contextual changes of a branch-host model](#contextual-changes-of-a-branch-host-model) describes. `slot` is a function of the route that returns a text or `null`. A `null` function throws `ArgumentNullException` whose `ParamName` is `slot`, and a second `Slot` on the same recipe throws `InvalidOperationException`. `PushesWithParent` can be declared more than once, which is the same as once.
+- **A recipe that declares `PushesWithParent` declares its parent too,** with `Under`, before or after. One that does not is rejected once `configure` has returned: `Map` throws `InvalidOperationException`, and the route type is not mapped.
 - **A route is mapped by its exact type, to one branch.** A route of a type derived from a mapped type is not mapped by that, and `Maps` is `false` for it unless its own type is mapped as well. So an abstract type cannot be mapped, since no route is exactly of it, and a type cannot be mapped twice, to the same branch or to another: both throw `ArgumentException` whose `ParamName` is `TRoute`, and whose message names the type. The checks of `Map` are made in this order: the branch id for `null` and white space, a `null` `entryId`, which throws `ArgumentNullException`, whether the branch is declared, whether the type is abstract, whether it is mapped. All are made before `configure` is called. A `configure` that itself maps the same type on the same builder makes the outer call the second mapping, which throws the same exception once `configure` has returned.
 - **A mapping that fails is not made.** An exception that `configure` throws comes out unchanged, and the call that was given that `configure` maps nothing. What `configure` itself declared on the builder before it threw is another call's, and stays. So the route type can be mapped again, unless `configure` mapped it itself.
 - **`Build` makes an immutable model.** What is declared on the builder afterwards is not in it; `Build` can be called again for a model that has it. A builder with no branch throws `InvalidOperationException`, since a host has at least one branch. A model with no mappings is valid and maps no route. A builder is for one thread; a model is safe to share across threads and routers as far as its functions are.
@@ -465,9 +467,9 @@ The declared shape of a route is a branch host with the branches the model decla
 The root of a branch is what the root function of the branch returns for the route the model is asked to show. The roots of a model often depend on that route: the example shows the cart of the store whose product is asked for. A root that does not, as a settings tab has, ignores the route it is given.
 
 - **The function is given the route that is asked for,** the same route, which can be a route of any branch the model maps.
-- **The function is called for every branch each time the model makes a state,** the branch the route is mapped to as well, and can be called from several threads at once.
+- **For a canonical state the function of every branch is called,** the branch the route is mapped to as well. For a contextual change only the function of the branch the route is mapped to is called. A function can be called from several threads at once.
 - **The root is a route that is mapped to that branch with no parent.**
-- **A route with no parent is shown only as the root of its branch.** Two route types can both be mapped to one branch with no parent, and `Build` accepts that. A route of either is then shown where the root function returns an equal route for it, and refused otherwise.
+- **A route with no parent is shown only as the root of its branch.** Two route types can both be mapped to one branch with no parent, and `Build` accepts that. A route of either is then shown, as the root, only where the root function returns an equal route for it. Otherwise a canonical state for it is refused, and a contextual change for it is declined or refused, as [The root a change needs](#contextual-changes-of-a-branch-host-model) describes.
 - **The stack of the route begins with the root of its branch.** The route at the bottom of that stack, which is the route itself or the last of its ancestors, must be equal to the root the function of its branch returns. Whether it is equal is asked of the route at the bottom of the stack, with its `Equals`, given the root the function returned. It is the route at the bottom of the stack that is shown.
 
 ### The canonical state of a branch-host model
@@ -501,4 +503,121 @@ The messages contain no id and no part of a route. An exception that a function 
 
 ### Contextual changes of a branch-host model
 
-Contextual changes are not built yet. `TryCreateContextualState` returns `null` for every change and every state, so a planner that asks a branch-host model for a contextual state is always declined, and can ask for the canonical state instead. It checks its arguments all the same: a `null` state, route or metadata throws `ArgumentNullException`, a change that is not a value of `ContextualChange` throws `ArgumentOutOfRangeException` whose `ParamName` is `change`, and a route the model does not map throws `ArgumentException` whose `ParamName` is `route`, in that order.
+`TryCreateContextualState` changes the host of the active window, as [every model's contextual state](#the-contextual-state) is made where the app is. This model is the shop again. A product has a slot, so that one product is shown at a time, and the checkout is shown over the cart.
+
+```csharp
+using System.Globalization;
+using AdamE.AppNav;
+using AdamE.AppNav.Planning;
+using AdamE.AppNav.State;
+
+BranchHostNavigationModel model = new BranchHostNavigationModelBuilder(windowId: "main", hostId: "tabs")
+    .Branch("home", route => new StoreRoute(StoreOf(route)))
+    .Branch("catalog", route => new CatalogRoute(StoreOf(route)))
+    .Branch("cart", route => new CartRoute(StoreOf(route)))
+    .Map<StoreRoute>("home", store => $"store/{Id(store.StoreId)}")
+    .Map<CatalogRoute>("catalog", catalog => $"catalog/{Id(catalog.StoreId)}")
+    .Map<ProductRoute>(
+        "catalog",
+        product => $"product/{Id(product.StoreId)}/{Id(product.ProductId)}",
+        recipe => recipe.Under(product => new CatalogRoute(product.StoreId)).Slot(_ => "product"))
+    .Map<CartRoute>("cart", cart => $"cart/{Id(cart.StoreId)}")
+    .Map<CheckoutRoute>(
+        "cart",
+        checkout => $"checkout/{Id(checkout.StoreId)}",
+        recipe => recipe.Under(checkout => new CartRoute(checkout.StoreId)))
+    .Build();
+
+NavigationState catalog = model.CreateCanonicalState(
+    NavigationState.Empty, new CatalogRoute("north"), RouteMetadata.Empty, windowId: null);
+Show(catalog);
+// catalog: store/5:north | catalog/5:north | cart/5:north
+
+// A product is pushed onto the stack of the catalog tab.
+NavigationState product = Change(catalog, new ProductRoute("north", "42"), ContextualChange.Push)!;
+Show(product);
+// catalog: store/5:north | catalog/5:north, product/5:north/2:42 | cart/5:north
+
+// Another product has the same slot, and takes the place of the first.
+Show(Change(product, new ProductRoute("north", "43"), ContextualChange.Push)!);
+// catalog: store/5:north | catalog/5:north, product/5:north/2:43 | cart/5:north
+
+// The checkout is of the cart tab: it is added there, and that tab is selected. The catalog tab keeps its product.
+Show(Change(product, new CheckoutRoute("north"), ContextualChange.Push)!);
+// cart: store/5:north | catalog/5:north, product/5:north/2:42 | cart/5:north, checkout/5:north
+
+// Replacing with the checkout also takes the product off the tab the app was in.
+Show(Change(product, new CheckoutRoute("north"), ContextualChange.ReplaceTop)!);
+// cart: store/5:north | catalog/5:north | cart/5:north, checkout/5:north
+
+// The root of a tab leaves that tab at its root.
+Show(Change(product, new CatalogRoute("north"), ContextualChange.Push)!);
+// catalog: store/5:north | catalog/5:north | cart/5:north
+
+// These tabs are of the store north. A product of another store is declined, and a planner falls back.
+Console.WriteLine(Change(product, new ProductRoute("south", "1"), ContextualChange.Push) is null);   // True
+
+NavigationState? Change(NavigationState state, AppRoute route, ContextualChange change) =>
+    model.TryCreateContextualState(state, route, RouteMetadata.Empty, change);
+
+// The selected tab, and the entries of each tab.
+static void Show(NavigationState state)
+{
+    var host = (BranchHostNode)state.ActiveWindow!.Root!;
+    IEnumerable<string> stacks = host.Branches.Select(
+        branch => string.Join(", ", ((StackNode)branch.Content).Entries.Select(entry => entry.Id)));
+    Console.WriteLine($"{host.SelectedBranchId}: {string.Join(" | ", stacks)}");
+}
+
+static string StoreOf(AppRoute route) => ((ShopRoute)route).StoreId;
+
+static string Id(string value) => $"{value.Length.ToString(CultureInfo.InvariantCulture)}:{value}";
+
+public abstract record ShopRoute(string StoreId) : AppRoute;
+public sealed record StoreRoute(string StoreId) : ShopRoute(StoreId);
+public sealed record CatalogRoute(string StoreId) : ShopRoute(StoreId);
+public sealed record ProductRoute(string StoreId, string ProductId) : ShopRoute(StoreId);
+public sealed record CartRoute(string StoreId) : ShopRoute(StoreId);
+public sealed record CheckoutRoute(string StoreId) : ShopRoute(StoreId);
+```
+
+**Where a change is made.**
+
+- **The model changes only a host of its own with no modal over it.** The root of the active window must be a branch host whose id is the model's `HostId`. It must have the branches the model declares, under their ids and in their order, and no others. Each branch must hold a stack that has the id of the branch, every entry of which shows a route the model maps to that branch. The window must have no modals. Ids are compared ordinally and case-sensitively. Anywhere else, and where the current state has no window, the model declines by returning `null`. What the other windows show does not make it decline, and neither does which branch is selected or which is the default one.
+- **The change is made in the branch the route is mapped to,** whichever branch is selected, and that branch is the selected one of the state returned.
+- **The state returned is the current state with that host changed.** The host keeps its id and its default branch, the window is still the active one, and every other window is kept, the same window. Every branch but the one the route is mapped to is kept, the same branch, except that a replacement from another branch also changes the branch that was selected. The entries that stay in a stack are carried over, the same entries.
+- **The arguments are checked first.** A `null` state, route or metadata throws `ArgumentNullException`, a change that is not a value of `ContextualChange` throws `ArgumentOutOfRangeException` whose `ParamName` is `change`, and a route the model does not map throws `ArgumentException` whose `ParamName` is `route`, in that order, also where the model would decline.
+
+**The root a change needs.** A host is made for the roots of one route, as the tabs of the example are of one store. A change is made only for a route that those roots are right for.
+
+- **The stack of the route's branch must begin with the root of that branch for the route.** The model calls the root function of the branch with the route, and asks the route at the bottom of the stack, with its `Equals`, whether it is equal to what the function returned. Where it is not, the model declines.
+- **Only the root function of that one branch is called.** What the other branches hold is not compared.
+- **A route with no parent is the root of its branch.** Where one is among the entries that are added, as the route that is asked for or as a parent that comes along, it is itself asked, with its `Equals`, whether it is equal to what the function returned. One that is not is a mistake of the recipes, and the model throws `InvalidOperationException`.
+- **A branch-host model has no scopes.** The root functions say what a route belongs to, so a recipe declares nothing more for it.
+
+**What is added.** The entry of the route is added, with the metadata the model is given.
+
+- **A route whose recipe declares `PushesWithParent` brings its parent along.** The entry of the parent is added with the route's, under it and with no metadata. Where the parent's own recipe declares the same, the parent of the parent is added under both, and so on, as far as the recipes say.
+- **Where the root of the branch is among the entries that are added, they become the whole stack,** whichever change was asked for and whatever the stack held. A route with no parent is the root itself, so asking for it leaves the root alone in its branch, with the metadata given. Where parents come along as far as the root, the stack is the root, with no metadata, and the entries over it.
+- **Otherwise, for `Push`, the entries are put in together: in place of the lowest entry over the root that has the id or the slot of one of them, and every entry above that one is gone.** Where there is no such entry, they are added on top. So a route that is in the stack already is not added a second time. Its entry is put in again with the metadata given, under the id it had. Where no lower entry matches, the stack goes back to it. Where a lower entry has its slot, it takes the place of that entry, and the entries between the two are gone as well. A parent that comes along and is in the stack already is put in again with no metadata.
+- **For `ReplaceTop` in the selected branch, the top entry is taken off first,** unless it is the root, which stays. The entries are then put in the same way. Where the top was the parent that comes along, it is added again with the route.
+- **A recipe can use `Slot` to match a route against entries already in the stack,** as the example gives every product one slot. Slots are compared ordinally and case-sensitively, and an empty slot is a slot. A route whose recipe declares no slot has none, as one whose slot function returns `null` has none, and takes no entry's place by a slot.
+- **The root of a branch has no slot.** The slot function of a recipe is not called for a route that is the root of its branch, so no entry takes the place of the root by a slot, and the root takes no entry's place by one.
+
+**A change in another branch.** Where the route is mapped to a branch that is not the selected one, the change is made in the route's branch, which becomes the selected one.
+
+- **The entries are put into the stack of the route's branch as for `Push`,** whichever change was asked for. The top of that stack is not taken off.
+- **For `Push`, the branch that was selected is kept as it is.**
+- **For `ReplaceTop`, the top entry of the stack of the branch that was selected is taken off,** unless it is the root of that branch. The app leaves what it showed there, as a replacement in one stack leaves what was on top.
+
+**Declining and throwing.** Declining is for a change that cannot be made where the app is. A mistake of a recipe or of a branch, and an entry id that breaks a rule, throw `InvalidOperationException`, with the messages of [the canonical state](#the-canonical-state-of-a-branch-host-model). A mistake is found only as far as the change gets:
+
+1. The arguments are checked.
+2. The model looks at what the active window shows. Where that is not a host of its own with no modal over it, it declines, and calls no function of the model.
+3. It calls the root function of the route's branch. A mistake of that function throws. Where the stack does not begin with the root, the model declines.
+4. It makes the entries. A mistake of an entry id function or a parent function throws, and so does a route with no parent that is not the root. A parent that does not come along is not asked for, so a mistake of its parent function is not found.
+5. It checks the ids of the entries it made, by the [rules for entry ids](#entry-ids).
+
+Two rules for ids are a branch host's own. An id that an entry of another branch of the host has is refused whatever route that entry shows, since a route is mapped to one branch. So is the id of the root of the route's branch, where the root is not among the entries that are added. The routes of those entries are not asked whether they are equal.
+
+An exception from a root function, a slot function, another function of the model or the `Equals` of a route is not the model's: it comes out unchanged.
