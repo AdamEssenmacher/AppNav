@@ -72,8 +72,8 @@ public sealed class StackRouteRecipeBuilder<TRoute>
     /// its top, only where its scope is the scope of the stack, compared ordinally and case-sensitively; otherwise
     /// the model declines the change. A route of a type that declares no scope has none, as one whose function
     /// returns <see langword="null"/> has none, and having no scope is a scope like any other: the routes that have
-    /// none are in one scope together. An empty scope is a scope, and not the same as none. So a model that declares
-    /// no scopes makes every contextual change.
+    /// none are in one scope together. An empty scope is a scope, and not the same as none. When no recipe declares
+    /// a scope, the route and stack always pass the scope check.
     /// </remarks>
     /// <exception cref="ArgumentNullException"><paramref name="scope"/> is <see langword="null"/>.</exception>
     /// <exception cref="InvalidOperationException">A scope was already declared for this route type.</exception>
@@ -112,10 +112,13 @@ public sealed class StackRouteRecipeBuilder<TRoute>
     /// </param>
     /// <returns>This builder.</returns>
     /// <remarks>
-    /// An entry that is added to a stack takes the place of the lowest entry that has its slot, where the stack has
-    /// one, and what was above that entry is gone. Slots are compared ordinally and case-sensitively, and an empty
-    /// slot is a slot. A route of a type that declares no slot has none, and never takes the place of another by a
-    /// slot. A parent and child added together can share a slot because both match against the existing stack.
+    /// When matching entries for <see cref="ContextualChange.ReplaceTop"/>, the model removes the top entry first.
+    /// It then applies the same rule as for <see cref="ContextualChange.Push"/>. The lowest existing entry whose
+    /// id or slot matches any incoming entry determines where the whole group goes. The group replaces that entry
+    /// and all entries above it, or is appended when there is no match. A parent and child added together can share
+    /// a slot.
+    /// Slots are compared ordinally and case-sensitively. An empty string is a slot. A route with no slot can
+    /// still match by id.
     /// </remarks>
     /// <exception cref="ArgumentNullException"><paramref name="slot"/> is <see langword="null"/>.</exception>
     /// <exception cref="InvalidOperationException">A slot was already declared for this route type.</exception>

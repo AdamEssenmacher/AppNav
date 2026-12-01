@@ -500,12 +500,16 @@ public sealed class StackNavigationModelContextualTests
         NavigationState? routeBelowTheParent = Push(
             model,
             [hub, new RouteEntry("purchase", new PurchaseRoute()), new RouteEntry("slots", new SlotsRoute()), inbox]);
+        NavigationState? parentBelowTheRouteSlot = Push(
+            model,
+            [hub, new RouteEntry("slots", new SlotsRoute()), inbox, new RouteEntry("offer", new OfferRoute(null))]);
 
         Assert.Equal(["hub", "slots", "purchase"], Ids(Stack(bySlotOfTheRoute!)));
         Assert.Equal(["hub", "slots", "purchase"], Ids(Stack(byIdOfTheRoute!)));
         Assert.Equal(["hub", "slots", "purchase"], Ids(Stack(bySlotOfTheParent!)));
         Assert.Equal(["hub", "inbox", "slots", "purchase"], Ids(Stack(onTop!)));
         Assert.Equal(["hub", "slots", "purchase"], Ids(Stack(routeBelowTheParent!)));
+        Assert.Equal(["hub", "slots", "purchase"], Ids(Stack(parentBelowTheRouteSlot!)));
 
         static NavigationState? Push(StackNavigationModel model, RouteEntry[] entries)
         {

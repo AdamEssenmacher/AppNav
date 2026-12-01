@@ -67,9 +67,9 @@ namespace AdamE.AppNav.Planning;
 /// scope is the scope of the stack, compared ordinally and case-sensitively, unless the recipe of the route says that
 /// it is shown from any scope. Having no scope is a scope like any other: a route whose recipe declares none, or whose
 /// scope function returns <see langword="null"/>, has none, and the routes that have none are in one scope together. An
-/// empty scope is a scope, and not the same as none. So a model that declares no scopes makes every change. The scope
-/// is asked of the root before a top that is the root is taken off, so a route replaces a root only where its scope is
-/// that of the root, or where it is shown from any scope.
+/// empty scope is a scope, and not the same as none. When no recipe declares a scope, the route and stack always
+/// pass the scope check. The scope is asked of the root before a top that is the root is taken off, so a route
+/// replaces a root only where its scope is that of the root, or where it is shown from any scope.
 /// </para>
 /// <para>
 /// <b>What is added.</b> The entry of the route is added, with the metadata the model is given. Where the recipe of the
