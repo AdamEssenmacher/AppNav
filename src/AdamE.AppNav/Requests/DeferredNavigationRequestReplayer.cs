@@ -17,6 +17,8 @@ public static class DeferredNavigationRequestReplayer
     /// <param name="cancellationToken">Passed to lease acquisition, each navigation and each acknowledgement.</param>
     /// <returns>A task that completes when the replay lease has been released.</returns>
     /// <remarks>
+    /// The callback can run on a different thread from the caller, so it must dispatch any thread-affine UI work
+    /// to the UI thread.
     /// The callback runs while the lease is held. Awaiting another replay of the same store from the callback
     /// would wait for its own lease. Reading <see cref="IDeferredNavigationRequestLease.IsInvalidated"/> as
     /// <see langword="false"/> admits one request. If the store is then cleared, that navigation can still start

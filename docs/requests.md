@@ -180,7 +180,9 @@ static ValueTask<bool> OpenItemAsync(RouterNavigationRequest request, Cancellati
 public sealed record ItemRoute(int Id) : AppRoute;
 ```
 
-Call `DeferredNavigationRequestReplayer.ReplayAsync` when the app is ready, for example after sign-in. It takes one lease and passes each admitted request and the caller's cancellation token to the navigation callback. Return `true` when navigation succeeds, including a successful redirect. The replayer acknowledges that entry before attempting the next. Return `false` to leave the entry queued and continue with the next request. If navigation or acknowledgement throws, replay releases the lease and propagates the exception. The next replay can retry any entry still queued, including one whose navigation succeeded before its acknowledgement was cancelled.
+Call `DeferredNavigationRequestReplayer.ReplayAsync` when the app is ready, for example after sign-in. It takes one lease and passes each admitted request and the caller's cancellation token to the navigation callback. Even when replay starts on the UI thread, the callback can run on another thread, so dispatch any work that touches UI controls to the UI thread.
+
+Return `true` when navigation succeeds, including a successful redirect. The replayer acknowledges that entry before attempting the next. Return `false` to leave the entry queued and continue with the next request. If navigation or acknowledgement throws, replay releases the lease and propagates the exception. The next replay can retry any entry still queued, including one whose navigation succeeded before its acknowledgement was cancelled.
 
 Every store keeps these rules:
 
