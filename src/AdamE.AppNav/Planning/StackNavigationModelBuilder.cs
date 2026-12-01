@@ -65,7 +65,9 @@ public sealed class StackNavigationModelBuilder
     /// call the second mapping: it throws the same exception once the function has returned.
     /// </exception>
     /// <exception cref="Exception">
-    /// Any exception that <paramref name="configure"/> throws, unchanged. The route type is then not mapped.
+    /// Any exception that <paramref name="configure"/> throws, unchanged. This call then maps nothing. A mapping that
+    /// <paramref name="configure"/> itself made on this builder before it threw is another call's, and stays. So
+    /// <typeparamref name="TRoute"/> can be mapped again, unless <paramref name="configure"/> mapped it itself.
     /// </exception>
     public StackNavigationModelBuilder Map<TRoute>(
         Func<TRoute, string> entryId,
@@ -136,7 +138,9 @@ public sealed class StackNavigationModelBuilder
     /// <typeparamref name="TRoute"/> is abstract or already mapped on this builder, as for the other overload.
     /// </exception>
     /// <exception cref="Exception">
-    /// Any exception that <paramref name="configure"/> throws, unchanged. The route type is then not mapped.
+    /// Any exception that <paramref name="configure"/> throws, unchanged. This call then maps nothing. A mapping that
+    /// <paramref name="configure"/> itself made on this builder before it threw is another call's, and stays. So
+    /// <typeparamref name="TRoute"/> can be mapped again, unless <paramref name="configure"/> mapped it itself.
     /// </exception>
     public StackNavigationModelBuilder Map<TRoute>(
         Func<TRoute, string, string> entryId,
@@ -187,8 +191,8 @@ public sealed class StackNavigationModelBuilder
 
         ThrowIfMapped<TRoute>();
 
-        // The recipe is added only once the function has declared everything, so that a mapping that fails part way
-        // leaves the builder as it was.
+        // The recipe is added only once the function has declared everything, so that a call that fails part way
+        // adds nothing itself.
         var recipe = new StackRouteRecipeBuilder<TRoute>();
         configure?.Invoke(recipe);
 

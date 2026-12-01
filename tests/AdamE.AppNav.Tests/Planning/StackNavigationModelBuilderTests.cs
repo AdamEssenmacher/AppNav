@@ -129,8 +129,32 @@ public sealed class StackNavigationModelBuilderTests
         Assert.Equal("inner", Root(builder.Build(), new HomeRoute()).Id);
     }
 
-    // An exception from the function that declares a recipe comes out unchanged, and the route type is not mapped:
-    // it can be mapped again.
+    // A call whose recipe function throws maps nothing itself. What the function mapped on the builder before it
+    // threw is another call's, and stays: its own route type too, which then cannot be mapped again.
+    [Fact]
+    public void AMappingThatARecipeFunctionMadeBeforeItThrewStays()
+    {
+        var builder = new StackNavigationModelBuilder("main", "main-stack");
+        var thrown = new InvalidTimeZoneException("recipe");
+
+        InvalidTimeZoneException exception = Assert.Throws<InvalidTimeZoneException>(
+            () => builder.Map<HomeRoute>(
+                _ => "outer",
+                _ =>
+                {
+                    builder.Map<HelpRoute>(_ => "help").Map<HomeRoute>(_ => "inner");
+                    throw thrown;
+                }));
+
+        Assert.Same(thrown, exception);
+        StackNavigationModel model = builder.Build();
+        Assert.Equal("inner", Root(model, new HomeRoute()).Id);
+        Assert.Equal("help", Root(model, new HelpRoute()).Id);
+        Assert.Equal("TRoute", Assert.Throws<ArgumentException>(() => builder.Map<HomeRoute>(_ => "again")).ParamName);
+    }
+
+    // An exception from the function that declares a recipe comes out unchanged, and the call maps nothing: where
+    // the function mapped nothing itself, the route type is not mapped, and can be mapped again.
     [Fact]
     public void ARecipeFunctionThatThrowsLeavesTheRouteTypeUnmapped()
     {

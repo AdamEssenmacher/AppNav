@@ -179,11 +179,14 @@ using AdamE.AppNav.State;
 
 StackNavigationModel model = new StackNavigationModelBuilder(windowId: "main", stackId: "main-stack")
     .Map<HomeRoute>(_ => "home")
-    .Map<GameRoute>(game => $"game:{game.GameId}", recipe => recipe.Under(_ => new HomeRoute()))
+    .Map<GameRoute>(game => $"game/{Id(game.GameId)}", recipe => recipe.Under(_ => new HomeRoute()))
     .Map<MissionRoute>(
-        mission => $"game:{mission.GameId}:mission:{mission.MissionId}",
+        mission => $"mission/{Id(mission.GameId)}/{Id(mission.MissionId)}",
         recipe => recipe.Under(mission => new GameRoute(mission.GameId)))
     .Build();
+
+// A value is escaped where it goes into an id, so that it holds no "/" and cannot run into the next part.
+static string Id(string value) => Uri.EscapeDataString(value);
 
 // A link to a mission opens it over its game, over home, whatever the app showed: here, nothing.
 NavigationState state = model.CreateCanonicalState(
@@ -195,8 +198,8 @@ Console.WriteLine(stack.Id);                             // main-stack
 foreach (RouteEntry entry in stack.Entries)
     Console.WriteLine($"{entry.Id} = {entry.Route}");
 // home = HomeRoute { }
-// game:7 = GameRoute { GameId = 7 }
-// game:7:mission:3 = MissionRoute { GameId = 7, MissionId = 3 }
+// game/7 = GameRoute { GameId = 7 }
+// mission/7/3 = MissionRoute { GameId = 7, MissionId = 3 }
 
 Console.WriteLine(model.Maps(new HelpRoute()));          // False
 
@@ -213,7 +216,7 @@ public sealed record HelpRoute : AppRoute;
 - **`Map<TRoute>(entryId, configure)` maps a route type with the rest of its recipe,** which `configure` declares on the `StackRouteRecipeBuilder<TRoute>` it is given. A `null` `configure` declares nothing more, as the shorter call does.
 - **`Under(parent)` declares the route a route is shown under.** `parent` is a function that returns the parent of a route, as the example returns the game of a mission. A `null` function throws `ArgumentNullException` whose `ParamName` is `parent`, and a second `Under` on the same recipe throws `InvalidOperationException`.
 - **A route is mapped by its exact type.** A route of a type derived from a mapped type is not mapped by that, and `Maps` is `false` for it unless its own type is mapped as well. So an abstract type cannot be mapped, since no route is exactly of it, and a type cannot be mapped twice: both throw `ArgumentException` whose `ParamName` is `TRoute`, and whose message names the type. A `null` `entryId` throws `ArgumentNullException` and is checked first; all three are checked before `configure` is called. A `configure` that itself maps the same type on the same builder makes the outer call the second mapping, which throws the same exception once `configure` has returned.
-- **A mapping that fails is not made.** An exception that `configure` throws comes out unchanged, and the route type is then not mapped: it can be mapped again.
+- **A mapping that fails is not made.** An exception that `configure` throws comes out unchanged, and the call that was given that `configure` maps nothing. A mapping that `configure` itself made on the builder before it threw is another call's, and stays. So the route type can be mapped again, unless `configure` mapped it itself.
 - **`Build` makes an immutable model.** Mappings made on the builder afterwards are not in it; `Build` can be called again for a model that has them. A model with no mappings is valid and maps no route. A builder is for one thread; a model is safe to share across threads and routers as far as the functions of its recipes are.
 
 ### The declared shape
@@ -247,7 +250,7 @@ The messages contain no id and no part of a route.
 
 ### Entry ids
 
-The id of each entry is what the entry id function of its recipe returns for the route. [An id says which occurrence of a route an entry is](#the-model), so the function returns the same id for equal routes and different ids for routes that are not equal: the example makes a game's id from its `GameId`, and gives home, which has no values, one fixed id. Ids are compared ordinally and case-sensitively, as a state compares them.
+The id of each entry is what the entry id function of its recipe returns for the route. [An id says which occurrence of a route an entry is](#the-model), so the function returns the same id for equal routes and different ids for routes that are not equal: the example makes a game's id from its `GameId`, and gives home, which has no values, one fixed id. To keep routes that are not equal from being given the same id, the example begins the ids of each route type with a word of its own, and escapes each value, so that a value cannot hold the `/` that parts the values: without the word, the game `home` and home would be given one id, and without the escaping, the mission `1` of the game `7/3` and the mission `3/1` of the game `7` would. That holds for values that are well-formed text. `Uri.EscapeDataString` writes every lone surrogate the same way, so two values that differ only in such characters are given one id; an app whose values can hold them writes its values another way. Ids are compared ordinally and case-sensitively, as a state compares them.
 
 - **An entry that the window showed under the same id, for an equal route, is the same occurrence.** It is put in again, with the metadata the declared shape gives it.
 - **An id that the window uses for a route that is not equal is refused,** wherever in the window that entry is: in its root, whatever kind of node that is, in a modal or in the content of one. Whether the routes are equal is asked of the route of the entry that is there, with its `Equals`, given the route of the declared shape, and an exception it throws comes out unchanged.
@@ -256,12 +259,35 @@ The id of each entry is what the entry id function of its recipe returns for the
 
 Each of these throws `InvalidOperationException`, whose message contains no id and no part of a route, and fails the navigation.
 
-An app whose windows can show the same route gives `Map` a function that also takes the id of the window, and puts that id in the id it returns:
+An app whose windows can show the same route gives `Map` a function that also takes the id of the window, and puts that id in the id it returns. Every route type of a declared shape needs it, the ancestors too: a game in a second window is shown over a home of that window.
 
 ```csharp
-builder.Map<GameRoute>(
-    (game, windowId) => $"{windowId}:game:{game.GameId}",
-    recipe => recipe.Under(_ => new HomeRoute()));
+using AdamE.AppNav;
+using AdamE.AppNav.Planning;
+using AdamE.AppNav.State;
+
+StackNavigationModel model = new StackNavigationModelBuilder(windowId: "main", stackId: "main-stack")
+    .Map<HomeRoute>((_, windowId) => $"home/{Id(windowId)}")
+    .Map<GameRoute>(
+        (game, windowId) => $"game/{Id(windowId)}/{Id(game.GameId)}",
+        recipe => recipe.Under(_ => new HomeRoute()))
+    .Build();
+
+NavigationState one = model.CreateCanonicalState(
+    NavigationState.Empty, new GameRoute("7"), RouteMetadata.Empty, windowId: null);
+NavigationState two = model.CreateCanonicalState(one, new GameRoute("7"), RouteMetadata.Empty, windowId: "second");
+
+foreach (WindowNode window in two.Windows)
+    Console.WriteLine(string.Join(", ", ((StackNode)window.Root!).Entries.Select(entry => entry.Id)));
+// home/main, game/main/7
+// home/second, game/second/7
+
+Console.WriteLine(two.ActiveWindowId);                   // second
+
+static string Id(string value) => Uri.EscapeDataString(value);
+
+public sealed record HomeRoute : AppRoute;
+public sealed record GameRoute(string GameId) : AppRoute;
 ```
 
 The function is given the id of the window the route is shown in, which is never `null`, for the route and for each of its ancestors.
