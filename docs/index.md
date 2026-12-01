@@ -4,6 +4,7 @@ AppNav is under construction, and nothing is published yet. Guides and API docum
 
 - [The access gate](access-gate.md): the request policy the library supplies for screens that need a signed-in user, which sends a navigation that is not allowed to another route and keeps the request for later where the app says so, with the evaluator the app writes for it and the decision the evaluator returns.
 - [Architecture](architecture.md): the design, the path of one navigation, the layers of the core library, package boundaries and invariants.
+- [Navigation models](navigation-models.md): the model, which declares how a set of routes is shown, with what it is asked: the canonical state, in which a route is shown in its declared shape, and a contextual state, in which it is added to where the app is or put in place of what is on top.
 - [Navigation state](navigation-state.md): route entries, the leaves of the state, each one occurrence of a route with its metadata and an id, stacks of them, branch hosts, such as tabs, split layouts of two columns, modals and windows, the state that holds them, with the rules that make a state valid, and how to make a changed copy of each.
 - [Planning](planning.md): the navigation plan, which holds the state an operation is to lead to, and the planner that makes one, with what it is given.
 - [Request policies](policies.md): the policy, which lets a request go on, as it is or with a part changed, sends it somewhere else or refuses it, once its route is known, with what it is given.
