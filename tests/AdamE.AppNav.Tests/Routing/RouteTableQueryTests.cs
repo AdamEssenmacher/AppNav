@@ -492,24 +492,12 @@ public sealed class RouteTableQueryTests
         for (var i = 0; i < 100; i++)
             Assert.Equal(success, table.Match(makeUri()).IsSuccess);
 
-        // The least of several rounds, because the runtime now and then allocates a few bytes of its own on the
-        // thread among the measured calls, which a single round would count as the table's. Each round calls
-        // makeUri again before it is measured, so that when it makes a new Uri, no round matches one already read.
-        long least = long.MaxValue;
-        for (var round = 0; round < 5; round++)
+        var uris = new Uri[Calls];
+        return AllocationMeasurement.LeastBytesPerCall(Calls, i => table.Match(uris[i]), prepareRound: () =>
         {
-            var uris = new Uri[Calls];
-            for (var i = 0; i < Calls; i++)
+            for (var i = 0; i < uris.Length; i++)
                 uris[i] = makeUri();
-
-            long before = GC.GetAllocatedBytesForCurrentThread();
-            foreach (Uri uri in uris)
-                table.Match(uri);
-
-            least = Math.Min(least, (GC.GetAllocatedBytesForCurrentThread() - before) / Calls);
-        }
-
-        return least;
+        });
     }
 
     private static void AssertNoQueryValue(Uri uri, string name)

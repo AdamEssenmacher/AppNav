@@ -1958,9 +1958,7 @@ public sealed class RouteTableFormatTests
         return context.TryGetPath(name, out string? value) ? value : null;
     }
 
-    // Formats the same route each time, after enough calls for the code under test to be compiled. The runtime
-    // sometimes allocates once on its own account among the measured calls, which can only add bytes, so the least of
-    // several samples is what the calls themselves allocate.
+    // Formats the same route each time, after enough calls for the code under test to be compiled.
     private static long AllocatedBytesPerFormat(RouteTable table, AppRoute route)
     {
         return AllocatedBytesPerCall(() => table.Format(route));
@@ -1978,17 +1976,7 @@ public sealed class RouteTableFormatTests
         for (var i = 0; i < 200; i++)
             format();
 
-        long least = long.MaxValue;
-        for (var sample = 0; sample < 5; sample++)
-        {
-            long before = GC.GetAllocatedBytesForCurrentThread();
-            for (var i = 0; i < Calls; i++)
-                format();
-
-            least = Math.Min(least, (GC.GetAllocatedBytesForCurrentThread() - before) / Calls);
-        }
-
-        return least;
+        return AllocationMeasurement.LeastBytesPerCall(Calls, _ => format());
     }
 
     private static RouteTable TagsTable()
