@@ -361,7 +361,7 @@ public sealed record MissionRoute(string GameId, string MissionId) : AppRoute;
 **Scopes.** A recipe can declare the scope of a route, with `Scope`: what the route belongs to, as the game of a mission.
 
 - **The scope of a stack is the scope of the route of its root,** as the recipe of that route declares it. What is over the root does not change it.
-- **A change is made only for a route whose scope is the scope of the stack,** compared ordinally and case-sensitively. For any other route the model declines.
+- **The incoming route must match the scope of the stack unless its recipe declares `FromAnyScope`.** The model compares scopes ordinally and case-sensitively.
 - **Having no scope is a scope like any other.** A route whose recipe declares no scope has none, as one whose scope function returns `null` has none, and the routes that have none are in one scope together. When no recipe declares a scope, the route and stack always pass the scope check. A route with no scope is declined in a stack that has one unless it declares `FromAnyScope`. An empty scope is a scope, and not the same as none.
 - **A route whose recipe declares `FromAnyScope` is added whatever the scope of the stack.** The scope its recipe declares still counts where such a route is the root of a stack: it is the scope of that stack.
 

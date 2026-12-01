@@ -54,9 +54,10 @@ namespace AdamE.AppNav.Planning;
 /// <b>Contextual changes.</b> <see cref="TryCreateContextualState"/> changes the stack of the active window, where that
 /// is a stack of this model with no modal over it: the root of the window is a stack whose id is <see cref="StackId"/>,
 /// every entry of which shows a route the model maps, and the window has no modals. Anywhere else, and where the
-/// current state has no window, it declines by returning <see langword="null"/>. It also declines a route whose scope
-/// is not the scope of the stack. What the other windows show does not make it decline. The state it returns is the
-/// current state with the entries of that stack changed: the stack keeps its id, the window is still the active one,
+/// current state has no window, it declines by returning <see langword="null"/>. The model also declines a change
+/// when the scopes differ, unless the incoming recipe declares <c>FromAnyScope</c>. What the other windows show does
+/// not make it decline. The state it returns is the current state with the entries of that stack changed:
+/// the stack keeps its id, the window is still the active one,
 /// and every other window is kept as it is. Declining is for a change that cannot be made where the app is. A mistake
 /// of a recipe, and an entry id that breaks the rules for ids, throw for a contextual change as they do for a canonical
 /// state.

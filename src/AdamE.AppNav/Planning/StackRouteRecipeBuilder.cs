@@ -58,8 +58,8 @@ public sealed class StackRouteRecipeBuilder<TRoute>
     }
 
     /// <summary>
-    /// Declares the scope of a route of this type: what the route belongs to, as a game for the screens of that
-    /// game. A contextual change is made only in a stack of the same scope.
+    /// Declares the scope of a route of this type, such as the game a screen belongs to. A contextual change
+    /// requires a matching stack scope unless this recipe declares <see cref="FromAnyScope"/>.
     /// </summary>
     /// <param name="scope">
     /// A function that returns the scope of a route, or <see langword="null"/> for a route that has none. It is
@@ -68,9 +68,10 @@ public sealed class StackRouteRecipeBuilder<TRoute>
     /// </param>
     /// <returns>This builder.</returns>
     /// <remarks>
-    /// The scope of a stack is the scope of the route of its root. A route is added to a stack, or put in place of
-    /// its top, only where its scope is the scope of the stack, compared ordinally and case-sensitively; otherwise
-    /// the model declines the change. A route of a type that declares no scope has none, as one whose function
+    /// The root route sets the scope of the stack. For a push or replacement, the model compares the incoming
+    /// route's scope with the stack scope ordinally and case-sensitively. If the incoming recipe declares
+    /// <see cref="FromAnyScope"/>, the model skips this comparison. The route's declared scope still sets the
+    /// stack scope when it is the root. A route of a type that declares no scope has none, as one whose function
     /// returns <see langword="null"/> has none, and having no scope is a scope like any other: the routes that have
     /// none are in one scope together. An empty scope is a scope, and not the same as none. When no recipe declares
     /// a scope, the route and stack always pass the scope check.
