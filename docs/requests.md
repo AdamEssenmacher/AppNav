@@ -163,25 +163,26 @@ await store.EnqueueAsync(RouterNavigationRequest.FromRoute(new ItemRoute(1), Nav
 await store.EnqueueAsync(RouterNavigationRequest.FromRoute(new ItemRoute(2), NavigationRequestSource.Push));
 await store.EnqueueAsync(RouterNavigationRequest.FromRoute(new ItemRoute(1), NavigationRequestSource.AppLink));
 
-Console.WriteLine(await store.HasDeferredRequestsAsync());   // True
+await DeferredNavigationRequestReplayer.ReplayAsync(store, OpenItemAsync); // Displays item 1, then item 2.
+Console.WriteLine(await store.HasDeferredRequestsAsync());                 // False
 
-await using (IDeferredNavigationRequestLease lease = await store.AcquireReplayLeaseAsync())
+// This console app displays each item as a line of text.
+static ValueTask<bool> OpenItemAsync(RouterNavigationRequest request, CancellationToken cancellationToken)
 {
-    Console.WriteLine(lease.Requests.Count);                 // 2: the repeat of the first was not added
-    for (var i = 0; i < lease.Requests.Count; i++)
-    {
-        if (lease.IsInvalidated)
-            break;
+    cancellationToken.ThrowIfCancellationRequested();
+    if (request.Route is not ItemRoute item)
+        return ValueTask.FromResult(false);
 
-        // Navigate to lease.Requests[i] here, and acknowledge it only when that succeeds.
-        await lease.AcknowledgeAsync(i);
-    }
+    Console.WriteLine($"Item {item.Id}");
+    return ValueTask.FromResult(true);
 }
-
-Console.WriteLine(await store.HasDeferredRequestsAsync());   // False
 
 public sealed record ItemRoute(int Id) : AppRoute;
 ```
+
+Call `DeferredNavigationRequestReplayer.ReplayAsync` when the app is ready, for example after sign-in. It takes one lease. Before each request, the replayer checks the caller's cancellation token and throws `OperationCanceledException` if it is cancelled. It then checks the lease immediately before navigation. If a clear has invalidated the lease, replay stops. Otherwise, the replayer calls the app's navigation callback with the request and the token. A clear between the lease check and the callback still allows that one navigation to start. Even when replay starts on the UI thread, the callback can run on another thread, so dispatch any work that touches UI controls to the UI thread.
+
+Return `true` when navigation succeeds, including a successful redirect. The replayer waits for acknowledgement before attempting the next entry. Return `false` to leave the entry queued and continue with the next request. An exception from navigation or acknowledgement stops replay. If replay fails or is cancelled while it holds the lease, the caller receives the original exception when disposal succeeds, or the disposal exception when disposal fails. The next replay can retry any entry still queued, including one whose navigation succeeded before its acknowledgement was cancelled.
 
 Every store keeps these rules:
 
@@ -190,7 +191,7 @@ Every store keeps these rules:
 - **One replay at a time.** `AcquireReplayLeaseAsync` gives a lease with the requests then in the store, and waits while another lease is held. Requests enqueued while a lease is held are kept, but are not part of that lease. Dispose the lease to let the next replay begin. A lease is not reentrant: the wait for one ends only when the lease that is held is disposed or the token is cancelled, so code that a replay runs, such as a handler of a replayed navigation that starts a replay of its own, must not await another lease, or both wait forever. A lease that is never disposed keeps every later replay waiting. When several callers wait, which of them gets the next lease is not specified.
 - **At least once.** Taking a lease removes nothing. A request stays in the store until its lease acknowledges it, with `AcknowledgeAsync` and its position in `Requests`, so one that was replayed and not acknowledged is replayed again. How long a request is kept is as long as the store's storage lasts. A store that writes requests somewhere durable keeps them through the end of the process, and replays again a request whose acknowledgement the process did not live to make. The in-memory store loses every request when the process ends.
 - **Deferred again.** A request enqueued while a lease holds the same request, and that leased request is still in the queue, as one that is replayed and deferred once more is, counts as a new deferral, and is the one exception to keeping the request the store already holds. The new request takes the leased one's place in the queue, so the order of the queue does not change, acknowledging the leased one does not remove it, and it is there for the next replay. That happens once for a leased request: the request now in its place was not given to the lease, so a further repeat during the same lease is an ordinary repeat, and the store keeps the first new deferral. When the leased request has already been acknowledged, the store no longer holds it, so a repeat is added after the others like any new request.
-- **Clearing.** `ClearAsync` removes every request, at any time. Check `lease.IsInvalidated` immediately before each navigation. A result of `true` ends this replay. A result of `false` admits that one request. Its navigation can start even if `ClearAsync` completes between the check and the call to navigate. After the clear, every check on that lease returns `true`. An acknowledgement through the old lease applies only to its original queue entry, so an equivalent request enqueued after the clear stays queued.
+- **Clearing.** `ClearAsync` removes every request, at any time. If you acquire a replay lease directly, check `lease.IsInvalidated` immediately before each navigation. A result of `true` ends this replay. A result of `false` admits that one request. Its navigation can start even if `ClearAsync` completes between the check and the call to navigate. After the clear, every check on that lease returns `true`. An acknowledgement through the old lease applies only to its original queue entry, so an equivalent request enqueued after the clear stays queued.
 
 A lease's `Requests` never changes while the lease is held, so a position in it keeps naming the same request. Acknowledging does nothing for a request that is already gone: acknowledged before, removed by a clear, or deferred again. A position that is not in the list throws `ArgumentOutOfRangeException`, and acknowledging through a disposed lease throws `ObjectDisposedException` and removes nothing, even when the disposal and the acknowledgement are made at once. Disposing a lease more than once does nothing more.
 
