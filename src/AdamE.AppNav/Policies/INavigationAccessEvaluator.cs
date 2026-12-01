@@ -11,12 +11,12 @@ namespace AdamE.AppNav.Policies;
 /// the navigation goes on with, and has the request that was asked kept where the evaluator says so.
 /// </para>
 /// <para>
-/// <b>When an evaluator is called.</b> The gate calls it once each time the gate is given a request, with the
-/// context the gate was given and the token of the navigation. The gate is a request policy, so that is once the
-/// request has been resolved to a route, and again for the request a redirect led to, the gate's own redirect
-/// included. An evaluator reads where the request goes from the <see cref="NavigationRequestPolicyContext.Route"/>
-/// and <see cref="NavigationRequestPolicyContext.Metadata"/> of the context, not from the request, whose route is
-/// <see langword="null"/> when it was made for a URI.
+/// <b>When an evaluator is called.</b> The gate calls it once each time the gate is given a request, with the context
+/// the gate was given and the token of the navigation. The gate is a request policy, so that is once the request has
+/// been resolved to a route, and again for the request a redirect led to, the gate's own redirect included, when the
+/// navigation gets as far as the gate again. An evaluator reads where the request goes from the
+/// <see cref="NavigationRequestPolicyContext.Route"/> and <see cref="NavigationRequestPolicyContext.Metadata"/> of the
+/// context, not from the request, whose route is <see langword="null"/> when it was made for a URI.
 /// </para>
 /// <para>
 /// <b>What an evaluator returns.</b> It returns a decision, which is not <see langword="null"/>:
@@ -25,11 +25,11 @@ namespace AdamE.AppNav.Policies;
 /// the navigation: the gate throws <see cref="InvalidOperationException"/>.
 /// </para>
 /// <para>
-/// <b>The route it sends to is allowed.</b> A redirect runs the policies again, so the evaluator is asked about the
-/// request for the route it sent the navigation to, and must allow it. A decision that redirects to a route that
-/// equals the one the request already resolved to is a mistake of the evaluator, and fails the navigation: the gate
-/// throws <see cref="InvalidOperationException"/>, and that call of the gate keeps no request. A request the gate
-/// kept when it sent the navigation there stays in the store.
+/// <b>The route it sends to is allowed.</b> A redirect runs the policies again, so unless something stops the
+/// navigation first, the evaluator is asked about the request for the route it sent the navigation to, and must allow
+/// it. A decision that redirects to a route that equals the one the request already resolved to is a mistake of the
+/// evaluator, and fails the navigation: the gate throws <see cref="InvalidOperationException"/>, and that call of the
+/// gate keeps no request. A request the gate kept when it sent the navigation there stays in the store.
 /// </para>
 /// <para>
 /// <b>Refusing.</b> An evaluator refuses a request by throwing. The gate does not catch the exception, so it fails the

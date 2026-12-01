@@ -119,11 +119,12 @@ public sealed class NavigationAccessDecision
     /// <param name="route">The route the navigation is sent to, such as the sign-in screen.</param>
     /// <param name="metadata">
     /// The metadata that goes to the route, or <see langword="null"/> for none. The metadata of the request that was
-    /// asked does not go along; the request that is kept keeps it.
+    /// asked does not go along. The request handed to the store has its own, and what the store keeps of it is the
+    /// store's to say.
     /// </param>
     /// <param name="disposition">
     /// The disposition the navigation goes on with, or <see langword="null"/> to keep the one the request has. The
-    /// request that is kept keeps its own.
+    /// request handed to the store has its own.
     /// </param>
     /// <returns>A new decision.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="route"/> is <see langword="null"/>.</exception>

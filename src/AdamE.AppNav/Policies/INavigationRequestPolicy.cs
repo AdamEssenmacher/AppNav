@@ -42,8 +42,8 @@ namespace AdamE.AppNav.Policies;
 /// asked for, and puts in what it wants kept, with <see cref="RouterNavigationRequest.WithMetadata(RouteMetadata)"/>.
 /// The disposition and the window the request named stay as well, unless the policy changes them with
 /// <see cref="RouterNavigationRequest.WithDisposition(RouterNavigationDisposition)"/> or
-/// <see cref="RouterNavigationRequest.WithWindowId(string)"/>: a request that asked to replace what is on top still asks
-/// for that at the sign-in screen.
+/// <see cref="RouterNavigationRequest.WithWindowId(string)"/>: a request that asked to replace what is on top still
+/// asks for that at the sign-in screen.
 /// </para>
 /// <para>
 /// <b>How the request arrived stays.</b> The source, the time and the provenance of a request say how it arrived,

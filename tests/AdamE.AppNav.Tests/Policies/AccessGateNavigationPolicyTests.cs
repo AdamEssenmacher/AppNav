@@ -609,6 +609,70 @@ public sealed class AccessGateNavigationPolicyTests
         Assert.Equal(acknowledged, !next.Requests.Contains(link, ReferenceEqualityComparer.Instance));
     }
 
+    // A replay that changes the request in the same way as an earlier replay did meets the changed request in the
+    // store: it is not added again. The lease holds it, so it is a new deferral in its place.
+    [Fact]
+    public async Task AReplayedRequestThatReachesTheGateChangedAsBeforeIsNotAddedAgain()
+    {
+        var store = new InMemoryDeferredNavigationRequestStore();
+        var gate = new AccessGateNavigationPolicy(
+            new Evaluator(_ => NavigationAccessDecision.DeferAndRedirect(new SignInRoute())), store);
+        RouterNavigationRequest link = Link("/account");
+        await gate.ApplyAsync(Context(link, new AccountRoute()), TestContext.Current.CancellationToken);
+        RouterNavigationRequest changed = link.WithMetadata(RouteMetadata.Empty.With(Campaign, "replay"));
+        RouterNavigationRequest changedAgain = link.WithMetadata(RouteMetadata.Empty.With(Campaign, "replay"));
+
+        await using (await store.AcquireReplayLeaseAsync(TestContext.Current.CancellationToken))
+        {
+            await gate.ApplyAsync(Replayed(changed), TestContext.Current.CancellationToken);
+        }
+
+        await using (IDeferredNavigationRequestLease second =
+            await store.AcquireReplayLeaseAsync(TestContext.Current.CancellationToken))
+        {
+            Assert.Equal([link, changed], second.Requests);
+            await gate.ApplyAsync(Replayed(changedAgain), TestContext.Current.CancellationToken);
+            await second.AcknowledgeAsync(1, TestContext.Current.CancellationToken);
+        }
+
+        await using IDeferredNavigationRequestLease next =
+            await store.AcquireReplayLeaseAsync(TestContext.Current.CancellationToken);
+        Assert.Equal(2, next.Requests.Count);
+        Assert.Same(link, next.Requests[0]);
+        Assert.Same(changedAgain, next.Requests[1]);
+
+        static NavigationRequestPolicyContext Replayed(RouterNavigationRequest request)
+        {
+            return new NavigationRequestPolicyContext(
+                request, new AccountRoute(), request.Metadata, NavigationState.Empty, "operation-2");
+        }
+    }
+
+    // An evaluator that sends one route to a second and the second back to the first makes a redirect loop, which
+    // the router fails. The gate has by then kept both requests.
+    [Fact]
+    public async Task BothRequestsOfAnEvaluatorThatSendsTwoRoutesToEachOtherAreKept()
+    {
+        var store = new InMemoryDeferredNavigationRequestStore();
+        var gate = new AccessGateNavigationPolicy(
+            new Evaluator(context => NavigationAccessDecision.DeferAndRedirect(
+                context.Route is AccountRoute ? new SignInRoute() : new AccountRoute())),
+            store);
+        RouterNavigationRequest link = Link("/account");
+
+        RouterNavigationRequest sent = await gate.ApplyAsync(
+            Context(link, new AccountRoute()), TestContext.Current.CancellationToken);
+        RouterNavigationRequest back = await gate.ApplyAsync(
+            Context(sent, new SignInRoute()), TestContext.Current.CancellationToken);
+
+        Assert.Equal(new AccountRoute(), back.Route);
+        await using IDeferredNavigationRequestLease lease =
+            await store.AcquireReplayLeaseAsync(TestContext.Current.CancellationToken);
+        Assert.Equal(2, lease.Requests.Count);
+        Assert.Same(link, lease.Requests[0]);
+        Assert.Same(sent, lease.Requests[1]);
+    }
+
     // A null context fails through the task, like every failure of the gate: the call itself does not throw.
     [Fact]
     public void ANullContextFailsThroughTheTask()
