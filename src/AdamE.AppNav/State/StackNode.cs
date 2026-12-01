@@ -110,6 +110,8 @@ public sealed class StackNode : NavigationNode, IEquatable<StackNode>
     /// </summary>
     public RouteEntry Top => _entries[^1];
 
+    internal override int Depth => 1;
+
     // A stack holds route entries only.
     internal override bool ContainsSplit => false;
 

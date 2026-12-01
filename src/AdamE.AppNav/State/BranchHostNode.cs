@@ -53,8 +53,8 @@ public sealed class BranchHostNode : NavigationNode, IEquatable<BranchHostNode>
     /// </exception>
     /// <exception cref="ArgumentException">
     /// <paramref name="id"/> is empty or only white space; or <paramref name="branches"/> has no branches, has a
-    /// branch that is <see langword="null"/>, or has two branches with the same id; or
-    /// <paramref name="selectedBranchId"/> is not the id of one of the branches.
+    /// branch that is <see langword="null"/>, has two branches with the same id, or would make the host deeper than
+    /// 64 nodes; or <paramref name="selectedBranchId"/> is not the id of one of the branches.
     /// </exception>
     /// <exception cref="Exception">
     /// Any exception that <paramref name="branches"/> throws while it is enumerated, unchanged.
@@ -88,8 +88,8 @@ public sealed class BranchHostNode : NavigationNode, IEquatable<BranchHostNode>
     /// </exception>
     /// <exception cref="ArgumentException">
     /// <paramref name="id"/> is empty or only white space; or <paramref name="branches"/> has no branches, has a
-    /// branch that is <see langword="null"/>, or has two branches with the same id; or
-    /// <paramref name="selectedBranchId"/>, or a <paramref name="defaultBranchId"/> that is not
+    /// branch that is <see langword="null"/>, has two branches with the same id, or would make the host deeper than
+    /// 64 nodes; or <paramref name="selectedBranchId"/>, or a <paramref name="defaultBranchId"/> that is not
     /// <see langword="null"/>, is not the id of one of the branches. The arguments are checked in order, and the
     /// exception's <see cref="ArgumentException.ParamName"/> names the first that is wrong. The message gives the
     /// position of a branch, counted from zero, but no id.
@@ -142,6 +142,8 @@ public sealed class BranchHostNode : NavigationNode, IEquatable<BranchHostNode>
                     "so that an id names one branch.",
                     nameof(branches));
             }
+
+            Depth = Math.Max(Depth, DepthWithBranch(current, i, nameof(branches)));
         }
 
         ArgumentNullException.ThrowIfNull(selectedBranchId);
@@ -166,7 +168,7 @@ public sealed class BranchHostNode : NavigationNode, IEquatable<BranchHostNode>
             ContainsSplit |= branch.Content.ContainsSplit;
 
         // A read-only wrapper, so that a caller cannot cast Branches back to the array and change the host.
-        Branches = Array.AsReadOnly(copy);
+        Branches = new ReadOnlyListView<NavigationBranch>(copy);
         SelectedBranch = copy[selected];
         DefaultBranchId = defaultBranchId;
     }
@@ -175,6 +177,8 @@ public sealed class BranchHostNode : NavigationNode, IEquatable<BranchHostNode>
     /// Gets the branches, in the order the host has them. There is always at least one.
     /// </summary>
     public IReadOnlyList<NavigationBranch> Branches { get; }
+
+    internal override int Depth { get; }
 
     // A host holds a split when the content of any of its branches is one or holds one.
     internal override bool ContainsSplit { get; }
@@ -236,8 +240,8 @@ public sealed class BranchHostNode : NavigationNode, IEquatable<BranchHostNode>
     /// </returns>
     /// <exception cref="ArgumentNullException"><paramref name="branch"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException">
-    /// No branch of this host has the id of <paramref name="branch"/>, so there is none to replace. The message does
-    /// not contain the id.
+    /// No branch of this host has the id of <paramref name="branch"/>, or its content would make the host deeper
+    /// than 64 nodes. The message does not contain the id.
     /// </exception>
     public BranchHostNode WithBranch(NavigationBranch branch)
     {
@@ -247,6 +251,7 @@ public sealed class BranchHostNode : NavigationNode, IEquatable<BranchHostNode>
             if (!string.Equals(_branches[i].Id, branch.Id, StringComparison.Ordinal))
                 continue;
 
+            DepthWithBranch(branch, i, nameof(branch));
             NavigationBranch[] replaced = [.. _branches];
             replaced[i] = branch;
             return new BranchHostNode(Id, replaced, SelectedBranchId, DefaultBranchId);
@@ -271,8 +276,9 @@ public sealed class BranchHostNode : NavigationNode, IEquatable<BranchHostNode>
     /// <exception cref="ArgumentNullException"><paramref name="branches"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException">
     /// <paramref name="branches"/> has no branches, has a branch that is <see langword="null"/>, has two branches
-    /// with the same id, or has no branch with the selected branch id or the default branch id of this host. The
-    /// exception's <see cref="ArgumentException.ParamName"/> is <c>branches</c> in each case.
+    /// with the same id, would make the host deeper than 64 nodes, or has no branch with the selected branch id or
+    /// the default branch id of this host. The exception's <see cref="ArgumentException.ParamName"/> is
+    /// <c>branches</c> in each case.
     /// </exception>
     /// <exception cref="Exception">
     /// Any exception that <paramref name="branches"/> throws while it is enumerated, unchanged.
@@ -292,6 +298,18 @@ public sealed class BranchHostNode : NavigationNode, IEquatable<BranchHostNode>
             ThrowIfKeptIdIsMissing(list, DefaultBranchId, "default");
 
         return new BranchHostNode(Id, list, SelectedBranchId, DefaultBranchId);
+    }
+
+    private static int DepthWithBranch(NavigationBranch branch, int position, string paramName)
+    {
+        if (branch.Content.Depth >= MaximumDepth)
+        {
+            throw new ArgumentException(
+                $"The content of the branch at position {position} would make the host deeper than {MaximumDepth} nodes.",
+                paramName);
+        }
+
+        return 1 + branch.Content.Depth;
     }
 
     private static void ThrowIfKeptIdIsMissing(List<NavigationBranch> branches, string id, string which)
