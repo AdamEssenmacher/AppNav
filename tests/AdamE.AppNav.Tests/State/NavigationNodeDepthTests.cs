@@ -70,7 +70,8 @@ public sealed class NavigationNodeDepthTests
     private static NavigationState MakeState()
     {
         var root = new SplitNode("split", Stack("primary"), Content(63, "root-leaf"), SplitColumn.Primary);
-        var modal = new ModalNode("modal", new RouteEntry("modal-entry", new DepthRoute("modal")), Content(64, "modal-leaf"));
+        var entry = new RouteEntry("modal-entry", new DepthRoute("modal"));
+        var modal = new ModalNode("modal", entry, Content(64, "modal-leaf"));
         return new NavigationState([new WindowNode("window", root, [modal])]);
     }
 

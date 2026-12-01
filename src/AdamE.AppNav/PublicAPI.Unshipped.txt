@@ -295,6 +295,23 @@ AdamE.AppNav.Requests.InMemoryDeferredNavigationRequestStore.ClearAsync(System.T
 AdamE.AppNav.Requests.InMemoryDeferredNavigationRequestStore.EnqueueAsync(AdamE.AppNav.Requests.RouterNavigationRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask
 AdamE.AppNav.Requests.InMemoryDeferredNavigationRequestStore.HasDeferredRequestsAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<bool>
 AdamE.AppNav.Requests.InMemoryDeferredNavigationRequestStore.InMemoryDeferredNavigationRequestStore() -> void
+AdamE.AppNav.Planning.BranchHostNavigationModel
+AdamE.AppNav.Planning.BranchHostNavigationModel.CreateCanonicalState(AdamE.AppNav.State.NavigationState! currentState, AdamE.AppNav.AppRoute! route, AdamE.AppNav.RouteMetadata! metadata, string? windowId) -> AdamE.AppNav.State.NavigationState!
+AdamE.AppNav.Planning.BranchHostNavigationModel.HostId.get -> string!
+AdamE.AppNav.Planning.BranchHostNavigationModel.Maps(AdamE.AppNav.AppRoute! route) -> bool
+AdamE.AppNav.Planning.BranchHostNavigationModel.TryCreateContextualState(AdamE.AppNav.State.NavigationState! currentState, AdamE.AppNav.AppRoute! route, AdamE.AppNav.RouteMetadata! metadata, AdamE.AppNav.Planning.ContextualChange change) -> AdamE.AppNav.State.NavigationState?
+AdamE.AppNav.Planning.BranchHostNavigationModel.WindowId.get -> string!
+AdamE.AppNav.Planning.BranchHostNavigationModelBuilder
+AdamE.AppNav.Planning.BranchHostNavigationModelBuilder.Branch(string! branchId, System.Func<AdamE.AppNav.AppRoute!, AdamE.AppNav.AppRoute!>! root) -> AdamE.AppNav.Planning.BranchHostNavigationModelBuilder!
+AdamE.AppNav.Planning.BranchHostNavigationModelBuilder.BranchHostNavigationModelBuilder(string! windowId, string! hostId) -> void
+AdamE.AppNav.Planning.BranchHostNavigationModelBuilder.Build() -> AdamE.AppNav.Planning.BranchHostNavigationModel!
+AdamE.AppNav.Planning.BranchHostNavigationModelBuilder.DefaultBranch(string! branchId) -> AdamE.AppNav.Planning.BranchHostNavigationModelBuilder!
+AdamE.AppNav.Planning.BranchHostNavigationModelBuilder.Map<TRoute>(string! branchId, System.Func<TRoute!, string!, string!>! entryId) -> AdamE.AppNav.Planning.BranchHostNavigationModelBuilder!
+AdamE.AppNav.Planning.BranchHostNavigationModelBuilder.Map<TRoute>(string! branchId, System.Func<TRoute!, string!, string!>! entryId, System.Action<AdamE.AppNav.Planning.BranchHostRouteRecipeBuilder<TRoute!>!>? configure) -> AdamE.AppNav.Planning.BranchHostNavigationModelBuilder!
+AdamE.AppNav.Planning.BranchHostNavigationModelBuilder.Map<TRoute>(string! branchId, System.Func<TRoute!, string!>! entryId) -> AdamE.AppNav.Planning.BranchHostNavigationModelBuilder!
+AdamE.AppNav.Planning.BranchHostNavigationModelBuilder.Map<TRoute>(string! branchId, System.Func<TRoute!, string!>! entryId, System.Action<AdamE.AppNav.Planning.BranchHostRouteRecipeBuilder<TRoute!>!>? configure) -> AdamE.AppNav.Planning.BranchHostNavigationModelBuilder!
+AdamE.AppNav.Planning.BranchHostRouteRecipeBuilder<TRoute>
+AdamE.AppNav.Planning.BranchHostRouteRecipeBuilder<TRoute>.Under(System.Func<TRoute!, AdamE.AppNav.AppRoute!>! parent) -> AdamE.AppNav.Planning.BranchHostRouteRecipeBuilder<TRoute!>!
 AdamE.AppNav.Planning.NavigationPlan
 AdamE.AppNav.Planning.NavigationPlan.ContextualFallback.get -> bool
 AdamE.AppNav.Planning.NavigationPlan.Equals(AdamE.AppNav.Planning.NavigationPlan? other) -> bool

@@ -7,7 +7,7 @@ namespace AdamE.AppNav.Planning;
 /// Collects the routes a <see cref="StackNavigationModel"/> shows, each with its recipe, and builds the model.
 /// </summary>
 /// <remarks>
-/// A builder is for setting a model up, once, on one thread: it is not safe to use from several threads at once.
+/// A builder is for setting a model up on one thread: it is not safe to use from several threads at once.
 /// The model it builds is immutable.
 /// </remarks>
 public sealed class StackNavigationModelBuilder
@@ -65,8 +65,9 @@ public sealed class StackNavigationModelBuilder
     /// call the second mapping: it throws the same exception once the function has returned.
     /// </exception>
     /// <exception cref="InvalidOperationException">
-    /// <paramref name="configure"/> returned after declaring <see cref="StackRouteRecipeBuilder{TRoute}.PushesWithParent"/>
-    /// without declaring a parent with <see cref="StackRouteRecipeBuilder{TRoute}.Under"/>.
+    /// <paramref name="configure"/> returned after declaring
+    /// <see cref="StackRouteRecipeBuilder{TRoute}.PushesWithParent"/> without declaring a parent with
+    /// <see cref="StackRouteRecipeBuilder{TRoute}.Under"/>.
     /// </exception>
     /// <exception cref="Exception">
     /// Any exception that <paramref name="configure"/> throws, unchanged. This call then maps nothing. A mapping that
@@ -142,8 +143,9 @@ public sealed class StackNavigationModelBuilder
     /// <typeparamref name="TRoute"/> is abstract or already mapped on this builder, as for the other overload.
     /// </exception>
     /// <exception cref="InvalidOperationException">
-    /// <paramref name="configure"/> returned after declaring <see cref="StackRouteRecipeBuilder{TRoute}.PushesWithParent"/>
-    /// without declaring a parent with <see cref="StackRouteRecipeBuilder{TRoute}.Under"/>.
+    /// <paramref name="configure"/> returned after declaring
+    /// <see cref="StackRouteRecipeBuilder{TRoute}.PushesWithParent"/> without declaring a parent with
+    /// <see cref="StackRouteRecipeBuilder{TRoute}.Under"/>.
     /// </exception>
     /// <exception cref="Exception">
     /// Any exception that <paramref name="configure"/> throws, unchanged. This call then maps nothing. A mapping that

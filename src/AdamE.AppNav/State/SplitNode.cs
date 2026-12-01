@@ -68,7 +68,8 @@ public sealed class SplitNode : NavigationNode, IEquatable<SplitNode>
     /// </exception>
     /// <exception cref="ArgumentException">
     /// <paramref name="id"/> is empty or only white space, or <paramref name="primary"/> or
-    /// <paramref name="secondary"/> is a split, holds one or would make this split deeper than 64 nodes. The arguments are checked in order.
+    /// <paramref name="secondary"/> is a split, holds one or would make this split deeper than 64 nodes. The
+    /// arguments are checked in order.
     /// </exception>
     public SplitNode(string id, NavigationNode primary, NavigationNode secondary)
         : this(id, primary, secondary, SplitColumn.Secondary, secondaryRequired: true)
@@ -330,8 +331,8 @@ public sealed class SplitNode : NavigationNode, IEquatable<SplitNode>
         if (column.ContainsSplit)
         {
             throw new ArgumentException(
-                $"The {paramName} content of a split is a split or holds one. A split cannot be inside another split, at " +
-                "any depth, because what showing the inner one as one column means is not defined.",
+                $"The {paramName} content of a split is a split or holds one. A split cannot be inside another " +
+                "split, at any depth, because what showing the inner one as one column means is not defined.",
                 paramName);
         }
 

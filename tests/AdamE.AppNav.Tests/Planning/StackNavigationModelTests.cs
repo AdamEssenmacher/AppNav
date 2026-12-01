@@ -9,7 +9,8 @@ public sealed class StackNavigationModelTests
     private const string Secret = "secret-7f3a";
 
     private const string TooDeepMessage =
-        "More than 64 entries would be made for a route. Recipes must not name each other as parents in a circle.";
+        "A stack of more than 64 entries would be made for a route. Recipes must not name each other as parents " +
+        "in a circle.";
 
     private const string BlankIdMessage =
         "The entry id function of a recipe returned an id that is null, empty or only white space.";
