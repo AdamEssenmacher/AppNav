@@ -347,6 +347,24 @@ public sealed class NavigationStateTests
         Assert.Equal(NavigationState.Empty, new NavigationState(ImmutableArray<WindowNode>.Empty));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ASourceExceptionIsReportedBeforeDuplicateEntryIds(bool specifyActiveWindow)
+    {
+        var thrown = new InvalidOperationException("from the window source");
+        IEnumerable<WindowNode> Windows()
+        {
+            yield return Window("main", "shared");
+            yield return Window("second", "shared");
+            throw thrown;
+        }
+
+        Assert.Same(thrown, Assert.Throws<InvalidOperationException>(() => specifyActiveWindow
+            ? new NavigationState(Windows(), "main")
+            : new NavigationState(Windows())));
+    }
+
     [Fact]
     public void TheWindowsAreEnumeratedOnce()
     {
@@ -398,9 +416,43 @@ public sealed class NavigationStateTests
 
         Assert.Equal("second", copy.ActiveWindowId);
         Assert.Same(state.Windows[1], copy.ActiveWindow);
-        Assert.Equal(state.Windows, copy.Windows);
+        Assert.Same(state.Windows, copy.Windows);
+        Assert.Same(copy, copy.WithActiveWindow("second"));
         Assert.Equal("main", state.ActiveWindowId);
         Assert.Equal(state, copy.WithActiveWindow("main"));
+    }
+
+    [Fact]
+    public void SwitchingWindowsAllocatesIndependentlyOfTheNumberOfEntries()
+    {
+        NavigationState small = StateWithEntriesPerWindow(1);
+        NavigationState large = StateWithEntriesPerWindow(100);
+
+        _ = MeasureSwitches(small);
+        _ = MeasureSwitches(large);
+        long smallBytes = MeasureSwitches(small);
+        long largeBytes = MeasureSwitches(large);
+
+        Assert.InRange(largeBytes, 0, smallBytes + 1024);
+
+        static NavigationState StateWithEntriesPerWindow(int count) => new(
+            Enumerable.Range(0, 10).Select(w => new WindowNode(
+                $"window-{w}",
+                new StackNode("root", Enumerable.Range(0, count).Select(e => Entry($"{w}-{e}"))))));
+
+        static long MeasureSwitches(NavigationState state)
+        {
+            long before = GC.GetAllocatedBytesForCurrentThread();
+            for (var i = 0; i < 100; i++)
+            {
+                state = state.WithActiveWindow("window-1");
+                state = state.WithActiveWindow("window-0");
+            }
+
+            long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+            GC.KeepAlive(state);
+            return allocated;
+        }
     }
 
     [Fact]

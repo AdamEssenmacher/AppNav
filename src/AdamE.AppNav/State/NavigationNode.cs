@@ -11,6 +11,10 @@ namespace AdamE.AppNav.State;
 /// case-sensitively. White space is what <see cref="char.IsWhiteSpace(char)"/> says it is.
 /// </para>
 /// <para>
+/// A path from a node to a stack can contain at most 64 nodes, including both ends. A branch host adds a level
+/// to its deepest branch content, and a split adds a level to its deepest column.
+/// </para>
+/// <para>
 /// A node is immutable, and two nodes are equal when they are of the same type and their content is equal, as each
 /// node type describes; <c>==</c> and <c>!=</c> agree with <see cref="Equals(NavigationNode)"/> for variables of
 /// this type or of a node type. For variables of another type, such as <see cref="object"/> or an interface,
@@ -32,6 +36,12 @@ public abstract class NavigationNode : IEquatable<NavigationNode>
     /// Gets the id that names this node in the structure of the state, exactly as it was given.
     /// </summary>
     public string Id { get; }
+
+    internal const int MaximumDepth = 64;
+
+    // The number of nodes on the longest path to a stack, including this node. Containers compute it once from
+    // their immediate children so a new parent can enforce the limit without walking its subtree.
+    internal abstract int Depth { get; }
 
     // Whether this node is a split or holds one at any depth. Each node works it out once, when it is made, from the
     // nodes it holds, so that a place that cannot hold a split, such as a column of another split, can refuse a

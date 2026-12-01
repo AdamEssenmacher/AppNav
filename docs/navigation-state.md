@@ -9,6 +9,8 @@
 
 Every part is valid from the moment it exists, because a part that breaks a rule cannot be made: its constructor throws. A change is a new value, and each type has methods that [make a changed copy](#making-a-changed-copy).
 
+A path through the content of a window or modal can contain at most 64 navigation nodes. A stack counts as one node regardless of its number of entries. Each enclosing branch host or split adds one node. Windows, modals and the branches that name a host's content do not add levels.
+
 ## Route entries
 
 A `RouteEntry` is one occurrence of a route in the navigation state: a [route](architecture.md#the-central-idea), the [metadata](routing.md#route-metadata) that travels with it, and an id that names this occurrence. The id tells one occurrence from another of the same route, so the same route shown twice is two entries; the app chooses it.
@@ -125,6 +127,7 @@ The selected branch is the one the host shows. The default branch, when the host
 
 A host is valid from the moment it exists, because a host that breaks a rule cannot be made: the constructor throws.
 
+- A host counts the deepest content among all its branches, including unselected branches. Constructing a host over branch content that is already 64 nodes deep throws `ArgumentException` with `ParamName` set to `branches`.
 - A host has at least one branch. An empty collection of branches throws `ArgumentException`.
 - The ids of a host's branches are distinct, compared ordinally and case-sensitively, so that an id names one branch. Two branches with the same id throw `ArgumentException`, whatever their content.
 - A `null` collection of branches throws `ArgumentNullException`, and a `null` branch in it throws `ArgumentException`. For all of these the `ParamName` is `branches`.
@@ -186,6 +189,7 @@ A split is valid from the moment it exists, because a split that breaks a rule c
 - `new SplitNode(id, primary)` has nothing selected: no secondary content, and `Primary` as its compact column. `new SplitNode(id, primary, secondary)` has something selected, and `Secondary` as its compact column; a `null` secondary content there throws `ArgumentNullException`. `new SplitNode(id, primary, secondary, compactColumn)` takes both, and there `secondary` can be `null`.
 - A split always has primary content. A `null` one throws `ArgumentNullException` whose `ParamName` is `primary`.
 - The compact column is `Secondary` only when the split has secondary content. `SplitColumn.Secondary` with no secondary content throws `ArgumentException`, and a value that is not a column throws `ArgumentOutOfRangeException`, both with the `ParamName` `compactColumn`.
+- The split counts both columns, whichever column is shown in compact mode. Constructing a split over content that is already 64 nodes deep throws `ArgumentException` with `ParamName` set to the offending column, `primary` or `secondary`.
 - Neither column is a split or holds one at any depth, in a branch of a host that the column holds, for example, selected or not. Such content throws `ArgumentException` whose `ParamName` is `primary` or `secondary`. What showing a split inside a split as one column means is not defined, so it is refused rather than left for each presenter to decide. A split can be inside a branch of a host, as long as that host is not inside another split or a [modal](#modals).
 - The arguments are checked in order: the id, the primary content, the secondary content, the compact column. The id follows the rules of an entry's id: any text that is not empty and not only white space, kept exactly as given.
 - The messages of these exceptions never contain an id.
@@ -302,6 +306,8 @@ public sealed record HomeRoute : AppRoute;
 public sealed record ItemRoute(int Id) : AppRoute;
 ```
 
+Switching the active window reuses the validated windows and their contents. If the named window is already active, `WithActiveWindow` returns the same state instance.
+
 A state is valid from the moment it exists. Three rules hold for every state, and a state that would break one cannot be made:
 
 - **The ids of its windows are distinct**, so that an id names one window.
@@ -314,8 +320,8 @@ All ids are compared ordinally and case-sensitively. The ids of stacks, hosts, s
 - A `null` collection of windows throws `ArgumentNullException`, and a `null` window in it, two windows with the same id, or a route-entry id used twice throws `ArgumentException`. For all of these the `ParamName` is `windows`. The windows are checked before the active window id.
 - The messages of these exceptions never contain an id. They name a window by its position, counted from zero, as in `The windows at positions 0 and 2 of a navigation state both use the id of a route entry.` or `The window at position 1 of a navigation state uses the id of a route entry twice.`
 - A window on its own does not check that its route-entry ids are used once: two branches of a host, or a root and a modal, can share one until the window is in a state. A stack does check its own entries. So a window that no state would accept can exist, but no state can hold it.
-- Each route-entry id is checked as the state reaches it, so a state that repeats one is refused at the first repeat, without reading the rest of its windows.
-- The windows are enumerated once, one at a time, and copied when the state is made, so a later change to the collection they came from does not change the state. `Windows` is a read-only list in the order given, and cannot be cast to a collection that can be changed.
+- The constructor enumerates the source once and copies all its windows before checking them. An exception from the source propagates unchanged, even if the windows it already yielded contain a duplicate. A later change to the source does not change the state. `Windows` is a read-only list in the order given, and cannot be cast to a collection that can be changed.
+- The constructor checks the copied windows for nulls and duplicate window ids, then checks their route-entry ids. The route-entry check stops at the first repeated entry id.
 - `FindWindow(id)` returns the window with an id, or `null` when the state has none with it.
 - Two states are equal when they have equal windows in the same order and the same active window. Equal states have equal hash codes; `==` and `!=` agree with `Equals`, and two `null` states are equal.
 - A state's `ToString` prints only its full type name.
@@ -380,10 +386,10 @@ public sealed record ItemsRoute : AppRoute;
 public sealed record ItemRoute(int Id) : AppRoute;
 ```
 
-- A copy is made by the type's constructor, so every rule of the type holds for it, and a copy that would break one is refused. The exception is the one the constructor throws, except where a method can name the mistake in its own terms, as the next points say. Nothing can make a part of the state that its constructor would refuse.
+- `WithActiveWindow` returns the same state if the requested window is already active. When the selection changes, it shares the validated windows with the original state. Other copy methods use the type's constructor to enforce its rules. The exception is the one the constructor throws, except where a method can name the mistake in its own terms, as the next points say. Nothing can make a part of the state that its constructor would refuse.
 - A copy keeps the id of the original. An id names a place in the structure, so a part with another id is a new part: make it with the constructor.
 - `Push` throws `ArgumentException` whose `ParamName` is `entry` for an entry whose id an entry of the stack already has, and `ArgumentNullException` with the same `ParamName` for a `null` one. `Pop` throws `InvalidOperationException` for a stack of one entry, since a stack always has at least one: check `Entries.Count` first, and where the last entry goes, remove the stack from what holds it. `PushModal` and `PopModal` are their counterparts for the modals of a window: `PushModal` throws `ArgumentException` whose `ParamName` is `modal` for a modal whose id the window already has, and `ArgumentNullException` with the same `ParamName` for a `null` one, and `PopModal` throws `InvalidOperationException` for a window with no modals.
-- `WithBranch` replaces the branch that has the id of the one given, and throws `ArgumentException` when the host has none, so a misspelled id is not silently ignored. `WithBranches` keeps the selected and default branch ids, so the branches given must include them; it throws `ArgumentException` whose `ParamName` is `branches` otherwise. To change the branches and the selection together, make a new host.
+- `WithBranch` replaces the branch with the given id. It throws `ArgumentException` with `ParamName` set to `branch` if the host has no branch with that id or if the replacement would make the host deeper than 64 nodes. `WithBranches` keeps the selected and default branch ids. If the supplied branches omit either id, it throws `ArgumentException` with `ParamName` set to `branches`. To change the branches and the selection together, make a new host.
 - `WithSecondary(content)` and `WithoutSecondary()` set the compact column as the constructors with the same arguments do, whatever it was: selecting something shows it, and clearing the selection shows the primary column. Use `WithSecondary(content, column)` or `WithCompactColumn(column)` to choose. Both overloads of `WithSecondary` throw `ArgumentNullException` for a `null` content, although the constructor that takes a compact column accepts one: use `WithoutSecondary()` to clear the selection.
 - `WithWindow` replaces the window that has the id of the one given, keeps the active window id, and throws `ArgumentException` when the state has no such window; `AddWindow` throws it for a window whose id the state already has. A window added to a state with no windows becomes the active one. Both check the new window against the rest of the state, so one that uses a route-entry id already used throws `ArgumentException` whose `ParamName` is `window`, and whose message says whether the window uses the id twice itself or shares it with another window, which it names by its position. To remove a window, make a new state from the windows that stay, and say which is active.
 - The messages of the exceptions these methods throw never contain an id.
