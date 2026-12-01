@@ -271,7 +271,7 @@ public sealed class StackNavigationModelContextualTests
         Assert.Equal(["help"], Ids(Stack(help!)));
     }
 
-    // A model that declares no scopes makes every contextual change: all its routes are in one scope.
+    // When no recipe declares a scope, the incoming route and the stack always pass the scope check.
     [Fact]
     public void AModelThatDeclaresNoScopesPutsAllItsRoutesInOneScope()
     {

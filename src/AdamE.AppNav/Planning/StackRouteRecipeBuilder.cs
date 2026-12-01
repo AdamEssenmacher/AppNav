@@ -135,7 +135,7 @@ public sealed class StackRouteRecipeBuilder<TRoute>
 
     /// <summary>
     /// Declares that a contextual change for a route of this type gives the stack the declared shape of the route,
-    /// as for a home screen that is always shown alone.
+    /// so navigating to a home route with no parent leaves only home in the stack.
     /// </summary>
     /// <returns>This builder.</returns>
     /// <remarks>

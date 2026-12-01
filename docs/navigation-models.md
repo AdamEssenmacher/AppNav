@@ -298,7 +298,7 @@ The function is given the id of the window the route is shown in, which is never
 
 ### Contextual changes of a stack model
 
-`TryCreateContextualState` changes the stack of the active window, as [every model's contextual state](#the-contextual-state) is made where the app is. This model is for games. A game is a root, and it and its missions have the game as their scope; help can be shown from anywhere, and home is always shown alone.
+`TryCreateContextualState` changes the stack of the active window, as [every model's contextual state](#the-contextual-state) is made where the app is. This model is for games. A game is a root, and it and its missions have the game as their scope. Help can be shown from anywhere. Navigating to home leaves only home in the stack.
 
 ```csharp
 using System.Globalization;
