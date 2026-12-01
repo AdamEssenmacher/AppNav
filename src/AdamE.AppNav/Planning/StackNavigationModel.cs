@@ -250,21 +250,27 @@ public sealed class StackNavigationModel : INavigationModel
                 return null;
         }
 
+        // The entries that are made for the route, and the entries of the stack with them in it.
+        List<RouteEntry> made;
         List<RouteEntry> entries;
         if (recipe.ResetsStack)
         {
-            entries = CreateEntries(route, metadata, window.Id, wholeShape: true);
+            made = CreateEntries(route, metadata, window.Id, wholeShape: true);
+            entries = made;
         }
         else
         {
+            made = CreateEntries(route, metadata, window.Id, wholeShape: false);
             entries = [.. stack.Entries];
             if (change is ContextualChange.ReplaceTop)
                 entries.RemoveAt(entries.Count - 1);
 
-            PutIn(entries, CreateEntries(route, metadata, window.Id, wholeShape: false));
+            PutIn(entries, made);
         }
 
-        ThrowIfAnIdIsTaken(currentState, window.Id, entries);
+        // Only the entries that are made can break the rules for ids: those that are carried over are entries of
+        // the current state, which keeps them.
+        ThrowIfAnIdIsTaken(currentState, window.Id, made);
         return currentState.WithWindow(window.WithRoot(stack.WithEntries(entries)));
     }
 
@@ -369,7 +375,8 @@ public sealed class StackNavigationModel : INavigationModel
 
     // An id says which occurrence of a route an entry is. An entry the window shows under one of the new ids is the
     // same occurrence only where its route is equal, and an entry of another window can never be: a state uses an id
-    // once. An entry that is carried over, the same entry, is not asked about.
+    // once. The entries given are those the model made, which are few, so the work grows with the entries of the
+    // state and not with their square.
     private static void ThrowIfAnIdIsTaken(NavigationState currentState, string windowId, List<RouteEntry> entries)
     {
         var shown = new List<RouteEntry>();
@@ -382,11 +389,8 @@ public sealed class StackNavigationModel : INavigationModel
             {
                 foreach (RouteEntry entry in entries)
                 {
-                    if (ReferenceEquals(existing, entry) ||
-                        !string.Equals(existing.Id, entry.Id, StringComparison.Ordinal))
-                    {
+                    if (!string.Equals(existing.Id, entry.Id, StringComparison.Ordinal))
                         continue;
-                    }
 
                     if (!sameWindow)
                     {

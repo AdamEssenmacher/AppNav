@@ -652,6 +652,28 @@ public sealed class StackNavigationModelContextualTests
         Assert.Equal(["main:game:7"], Ids((StackNode)state!.Windows[0].Root!));
     }
 
+    // Every entry that is made is checked, the parent that comes along too, also where the parent and the route
+    // have one slot between them.
+    [Fact]
+    public void AParentThatComesAlongWithAnIdOfAnotherWindowIsRefused()
+    {
+        StackNavigationModel model = new StackNavigationModelBuilder("main", "main-stack")
+            .Map<HubRoute>(_ => "hub")
+            .Map<SlotsRoute>(_ => "slots", recipe => recipe.Slot(_ => "detail"))
+            .Map<PurchaseRoute>(
+                _ => "purchase",
+                recipe => recipe.Under(_ => new SlotsRoute()).PushesWithParent().Slot(_ => "detail"))
+            .Build();
+        NavigationState current = Shown(model, new HubRoute()).AddWindow(
+            new WindowNode("second", new StackNode("x", [new RouteEntry("slots", new SlotsRoute())])));
+
+        InvalidOperationException exception = Assert.Throws<InvalidOperationException>(
+            () => model.TryCreateContextualState(
+                current, new PurchaseRoute(), RouteMetadata.Empty, ContextualChange.Push));
+
+        Assert.Equal(OtherWindowMessage, exception.Message);
+    }
+
     // An id says which occurrence of a route an entry is, so an entry is not added under the id that the stack uses
     // for a route that is not equal, whether that entry stays, is the one whose place is taken, or is taken off.
     [Theory]
