@@ -588,11 +588,10 @@ public sealed class RouteTemplate
     /// Builds the path that this template answers to, using the given parameter values.
     /// </summary>
     /// <param name="pathValues">
-    /// The value of each of the template's parameters, keyed by parameter name without regard to case, as everywhere
-    /// else in a template. Each name is looked up as written in the template first; only if that finds nothing is the
-    /// dictionary searched for a key that equals the name ignoring case. Entries for names the template does not use
-    /// are ignored. An optional or catch-all parameter is left out when it has no entry, neither under its name as
-    /// written nor under a key that equals it ignoring case.
+    /// The values keyed by parameter name. Each name is looked up as written in the template using the dictionary's
+    /// own comparer. Only if that lookup misses are keys compared using <see cref="StringComparer.OrdinalIgnoreCase"/>.
+    /// An optional or catch-all parameter is left out when neither lookup finds an entry. Entries for names the
+    /// template does not use are ignored.
     /// </param>
     /// <returns>
     /// The path: <c>/</c> followed by the segments separated by <c>/</c>, with no trailing slash; <c>/</c> for the root
@@ -632,8 +631,8 @@ public sealed class RouteTemplate
     /// </remarks>
     /// <exception cref="ArgumentNullException"><paramref name="pathValues"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException">
-    /// A parameter that is not optional or catch-all has no entry in <paramref name="pathValues"/>; a parameter has no
-    /// entry under its name as written and more than one whose key equals it ignoring case; a parameter's value is
+    /// A parameter that is not optional or catch-all has no entry in <paramref name="pathValues"/>; the fallback
+    /// search for a parameter matches more than one key; a parameter's value is
     /// <see langword="null"/>, empty, not valid UTF-16 (it contains a lone surrogate, which cannot be percent-encoded
     /// and read back unchanged), is <c>.</c> or <c>..</c>, or does not satisfy the parameter's constraint; a catch-all
     /// parameter's value starts or ends with <c>/</c>, contains <c>//</c>, or has <c>.</c> or <c>..</c> as a part
