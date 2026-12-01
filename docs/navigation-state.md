@@ -302,6 +302,8 @@ public sealed record HomeRoute : AppRoute;
 public sealed record ItemRoute(int Id) : AppRoute;
 ```
 
+Switching the active window reuses the validated windows and their contents. If the named window is already active, `WithActiveWindow` returns the same state instance.
+
 A state is valid from the moment it exists. Three rules hold for every state, and a state that would break one cannot be made:
 
 - **The ids of its windows are distinct**, so that an id names one window.
