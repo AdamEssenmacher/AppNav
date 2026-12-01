@@ -197,6 +197,91 @@ public sealed class StackNavigationModelBuilderTests
     }
 
     [Fact]
+    public void AScopeOrASlotFunctionThatIsNullIsRejected()
+    {
+        var builder = new StackNavigationModelBuilder("main", "main-stack");
+
+        Assert.Equal(
+            "scope",
+            Assert.Throws<ArgumentNullException>(
+                () => builder.Map<HomeRoute>(_ => "home", recipe => recipe.Scope(null!))).ParamName);
+        Assert.Equal(
+            "slot",
+            Assert.Throws<ArgumentNullException>(
+                () => builder.Map<HomeRoute>(_ => "home", recipe => recipe.Slot(null!))).ParamName);
+        Assert.False(builder.Build().Maps(new HomeRoute()));
+    }
+
+    [Fact]
+    public void AScopeOrASlotDeclaredTwiceIsRejected()
+    {
+        var builder = new StackNavigationModelBuilder("main", "main-stack");
+
+        InvalidOperationException scope = Assert.Throws<InvalidOperationException>(
+            () => builder.Map<HomeRoute>(_ => "home", recipe => recipe.Scope(_ => "a").Scope(_ => "a")));
+        InvalidOperationException slot = Assert.Throws<InvalidOperationException>(
+            () => builder.Map<HomeRoute>(_ => "home", recipe => recipe.Slot(_ => "a").Slot(_ => "a")));
+
+        Assert.Equal("A scope was already declared for this route type.", scope.Message);
+        Assert.Equal("A slot was already declared for this route type.", slot.Message);
+        Assert.False(builder.Build().Maps(new HomeRoute()));
+    }
+
+    // A parent can come along only where the recipe declares one. The parent can be declared before or after, and
+    // a recipe that declares none is rejected once its function has returned: the route type is then not mapped.
+    [Fact]
+    public void ARecipeThatPushesWithAParentItDoesNotDeclareIsRejected()
+    {
+        var builder = new StackNavigationModelBuilder("main", "main-stack");
+        var returned = false;
+
+        InvalidOperationException exception = Assert.Throws<InvalidOperationException>(
+            () => builder.Map<GameRoute>(
+                game => game.GameId,
+                recipe =>
+                {
+                    recipe.PushesWithParent();
+                    returned = true;
+                }));
+
+        Assert.Equal(
+            "A recipe that declares PushesWithParent must declare the parent, with Under.", exception.Message);
+        Assert.True(returned);
+        Assert.False(builder.Build().Maps(new GameRoute("1")));
+        builder.Map<GameRoute>(game => game.GameId, recipe => recipe.PushesWithParent().Under(_ => new HomeRoute()));
+        Assert.True(builder.Build().Maps(new GameRoute("1")));
+    }
+
+    // What a recipe declares without a function can be declared more than once, and every method returns the
+    // recipe builder.
+    [Fact]
+    public void TheMethodsOfARecipeBuilderReturnIt()
+    {
+        StackRouteRecipeBuilder<GameRoute>? given = null;
+        var returned = new List<StackRouteRecipeBuilder<GameRoute>>();
+
+        new StackNavigationModelBuilder("main", "main-stack").Map<GameRoute>(
+            game => game.GameId,
+            recipe =>
+            {
+                given = recipe;
+                returned.Add(recipe.Scope(game => game.GameId));
+                returned.Add(recipe.Slot(_ => "detail"));
+                returned.Add(recipe.FromAnyScope());
+                returned.Add(recipe.FromAnyScope());
+                returned.Add(recipe.ResetsStack());
+                returned.Add(recipe.ResetsStack());
+                returned.Add(recipe.PushesWithParent());
+                returned.Add(recipe.PushesWithParent());
+                returned.Add(recipe.Under(_ => new HomeRoute()));
+            });
+
+        Assert.NotNull(given);
+        Assert.Equal(9, returned.Count);
+        Assert.All(returned, builder => Assert.Same(given, builder));
+    }
+
+    [Fact]
     public void UnderReturnsItsRecipeBuilder()
     {
         StackRouteRecipeBuilder<GameRoute>? given = null;

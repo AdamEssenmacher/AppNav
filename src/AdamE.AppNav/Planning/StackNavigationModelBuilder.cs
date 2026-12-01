@@ -199,9 +199,26 @@ public sealed class StackNavigationModelBuilder
         // The function can have mapped the type itself, on this builder.
         ThrowIfMapped<TRoute>();
         Func<TRoute, AppRoute>? parent = recipe.Parent;
+        if (recipe.IsPushedWithParent && parent is null)
+        {
+            throw new InvalidOperationException(
+                "A recipe that declares PushesWithParent must declare the parent, with Under.");
+        }
+
+        Func<TRoute, string?>? scope = recipe.ScopeFunction;
+        Func<TRoute, string?>? slot = recipe.SlotFunction;
         _recipes.Add(
             typeof(TRoute),
-            new StackRouteRecipe(entryId, parent is null ? null : route => parent((TRoute)route)));
+            new StackRouteRecipe
+            {
+                EntryId = entryId,
+                Parent = parent is null ? null : route => parent((TRoute)route),
+                Scope = scope is null ? null : route => scope((TRoute)route),
+                AnyScope = recipe.IsForAnyScope,
+                Slot = slot is null ? null : route => slot((TRoute)route),
+                ResetsStack = recipe.IsResettingStack,
+                PushesWithParent = recipe.IsPushedWithParent,
+            });
         return this;
     }
 }

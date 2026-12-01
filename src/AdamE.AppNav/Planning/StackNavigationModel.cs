@@ -5,7 +5,7 @@ namespace AdamE.AppNav.Planning;
 
 /// <summary>
 /// A navigation model for routes that are shown in one stack: each route type has a recipe, which says how the id of
-/// the entry of a route is made and which route it is shown under.
+/// the entry of a route is made, which route it is shown under, and how it is added to a stack.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -30,28 +30,63 @@ namespace AdamE.AppNav.Planning;
 /// states, as long as the functions of the recipes return the same for the same arguments.
 /// </para>
 /// <para>
-/// <b>Entry ids.</b> The id of each entry is what the function of its recipe returns for the route, and for the id of
-/// the window where the function takes one. Ids are compared ordinally and case-sensitively, as a state compares them.
-/// An id says which occurrence of a route an entry is, so a function returns the same id for equal routes and different
-/// ids for routes that are not equal: an entry that the window showed under the same id, for an equal route, is taken
-/// as the same occurrence, and is put in again with the metadata the declared shape gives it. The model refuses what
-/// breaks this, by throwing <see cref="InvalidOperationException"/>: an id that an entry of the same window has for a
-/// route that is not equal, wherever in the window that entry is, an id that two entries of the declared shape share,
-/// and an id that an entry of another window has, since an id is used once in the whole state. A function that takes
-/// the window id can keep the ids of two windows apart. Whether two routes are equal is asked of the route of the entry
-/// that is there, with its <see cref="object.Equals(object)"/>, given the route of the declared shape.
+/// <b>Entry ids.</b> The id of each entry the model makes is what the function of its recipe returns for the route, and
+/// for the id of the window where the function takes one. Ids are compared ordinally and case-sensitively, as a state
+/// compares them. An id says which occurrence of a route an entry is, so a function returns the same id for equal
+/// routes and different ids for routes that are not equal: an entry that the window showed under the same id, for an
+/// equal route, is taken as the same occurrence, and is put in again with the metadata the model gives it. The model
+/// refuses what breaks this, by throwing <see cref="InvalidOperationException"/>: an id that an entry of the same
+/// window has for a route that is not equal, wherever in the window that entry is, an id that two of the entries made
+/// for one route share, and an id that an entry of another window has, since an id is used once in the whole state. A
+/// function that takes the window id can keep the ids of two windows apart. Whether two routes are equal is asked of
+/// the route of the entry that is there, with its <see cref="object.Equals(object)"/>, given the route of the entry
+/// that is made. An entry that is carried over into the state returned, the same entry, is not asked.
 /// </para>
 /// <para>
-/// <b>Mistakes of a recipe.</b> Making a declared shape throws <see cref="InvalidOperationException"/> when a
-/// function returns an id that is <see langword="null"/>, empty or only white space, when a function returns a
-/// parent that is <see langword="null"/> or that the model does not map, and when a declared shape has more than
-/// 64 entries, as when recipes name each other as parents in a circle. The messages of these exceptions contain no
-/// id and no part of a route. An exception that a function of a recipe, or the
-/// <see cref="object.Equals(object)"/> of a route, throws is not the model's: it propagates unchanged.
+/// <b>Mistakes of a recipe.</b> Making the entries for a route throws <see cref="InvalidOperationException"/> when a
+/// function returns an id that is <see langword="null"/>, empty or only white space, when a function returns a parent
+/// that is <see langword="null"/> or that the model does not map, and when more than 64 entries would be made for one
+/// route, as when recipes name each other as parents in a circle. The messages of these exceptions contain no id and no
+/// part of a route. An exception that a function of a recipe, or the <see cref="object.Equals(object)"/> of a route,
+/// throws is not the model's: it propagates unchanged.
 /// </para>
 /// <para>
-/// <b>Contextual changes.</b> Contextual changes are not built yet: <see cref="TryCreateContextualState"/> declines
-/// every change by returning <see langword="null"/>, for any state.
+/// <b>Contextual changes.</b> <see cref="TryCreateContextualState"/> changes the stack of the active window, where that
+/// is a stack of this model with no modal over it: the root of the window is a stack whose id is <see cref="StackId"/>,
+/// every entry of which shows a route the model maps, and the window has no modals. Anywhere else, and where the
+/// current state has no window, it declines by returning <see langword="null"/>. It also declines a route whose scope
+/// is not the scope of the stack. What the other windows show does not make it decline. The state it returns is the
+/// current state with the entries of that stack changed: the stack keeps its id, the window is still the active one,
+/// and every other window is kept as it is. Declining is for a change that cannot be made where the app is. A mistake
+/// of a recipe, and an entry id that breaks the rules for ids, throw for a contextual change as they do for a canonical
+/// state.
+/// </para>
+/// <para>
+/// <b>Scopes.</b> A recipe can declare the scope of a route: what the route belongs to. The scope of a stack is the
+/// scope of the route of its root, as the recipe of that route declares it. A change is made only for a route whose
+/// scope is the scope of the stack, compared ordinally and case-sensitively, unless the recipe of the route says that
+/// it is shown from any scope. Having no scope is a scope like any other: a route whose recipe declares none, or whose
+/// scope function returns <see langword="null"/>, has none, and the routes that have none are in one scope together. An
+/// empty scope is a scope, and not the same as none. So a model that declares no scopes makes every change. The scope
+/// is asked of the root before a top that is the root is taken off, so a route replaces a root only where its scope is
+/// that of the root, or where it is shown from any scope.
+/// </para>
+/// <para>
+/// <b>What is added.</b> The entry of the route is added, with the metadata the model is given. Where the recipe of the
+/// route says that its parent comes along, the entry of the parent is added with it, under it and with no metadata, and
+/// under that the parent's own parent where its recipe says the same, and so on. For
+/// <see cref="ContextualChange.Push"/> these entries are put into the stack together, in that order: in place of the
+/// lowest entry of the stack that has the id or the slot of one of them, with every entry above that one gone, or on
+/// top where no entry has either. So a route that is in the stack already is not added a second time: the stack goes
+/// back to it. For <see cref="ContextualChange.ReplaceTop"/> the top entry is taken off first, also where it is the
+/// only one, and the entries are then put in the same way. A recipe can declare the slot of a route; a route whose
+/// recipe declares none, or whose slot function returns <see langword="null"/>, has none, and takes no entry's place by
+/// a slot. Slots are compared ordinally and case-sensitively, and an empty slot is a slot.
+/// </para>
+/// <para>
+/// <b>Resetting the stack.</b> Where the recipe of the route says that it resets the stack, the entries of the stack
+/// become those of the declared shape of the route, whatever the stack held and whichever change was asked for. It is
+/// still a contextual change: the model declines it where it would decline another.
 /// </para>
 /// <para>
 /// <b>Threads.</b> A model holds nothing that changes, and is safe to share across threads and routers as far as the
@@ -137,7 +172,7 @@ public sealed class StackNavigationModel : INavigationModel
         ThrowIfNotMapped(route);
 
         string id = windowId ?? currentState.ActiveWindowId ?? WindowId;
-        List<RouteEntry> entries = CreateDeclaredEntries(route, metadata, id);
+        List<RouteEntry> entries = CreateEntries(route, metadata, id, wholeShape: true);
         ThrowIfAnIdIsTaken(currentState, id, entries);
 
         var window = new WindowNode(id, new StackNode(StackId, entries));
@@ -148,13 +183,18 @@ public sealed class StackNavigationModel : INavigationModel
     }
 
     /// <summary>
-    /// Returns <see langword="null"/>: contextual changes are not built yet, so this model declines every one.
+    /// Returns the current state with a route added to the stack of the active window, or put in place of its top,
+    /// by the rules the remarks of this class give, or <see langword="null"/> where the model declines the change.
     /// </summary>
     /// <param name="currentState">The state the app is in.</param>
     /// <param name="route">The route to show, which this model maps.</param>
-    /// <param name="metadata">The route metadata that travels with the route.</param>
+    /// <param name="metadata">The route metadata that travels with the route, which goes on its entry.</param>
     /// <param name="change">The change that is asked for.</param>
-    /// <returns><see langword="null"/>.</returns>
+    /// <returns>
+    /// The whole state, or <see langword="null"/> where the active window does not show a stack of this model with
+    /// no modal over it, where the current state has no window, and where the scope of the stack does not allow the
+    /// route.
+    /// </returns>
     /// <exception cref="ArgumentNullException">
     /// <paramref name="currentState"/>, <paramref name="route"/> or <paramref name="metadata"/> is
     /// <see langword="null"/>.
@@ -166,6 +206,9 @@ public sealed class StackNavigationModel : INavigationModel
     /// This model does not map <paramref name="route"/>; the exception's
     /// <see cref="ArgumentException.ParamName"/> is <c>route</c>. The arguments are checked in the order they are
     /// given, the route's mapping last.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    /// A recipe made a mistake, or an entry id breaks the rules for ids, as the remarks of this class describe.
     /// </exception>
     public NavigationState? TryCreateContextualState(
         NavigationState currentState,
@@ -183,7 +226,80 @@ public sealed class StackNavigationModel : INavigationModel
         }
 
         ThrowIfNotMapped(route);
-        return null;
+
+        // Where the app is, is the active window. A change is made only in a stack of this model with no modal over
+        // it: a stack with the id of the model's stack, every entry of which shows a route the model maps.
+        if (currentState.ActiveWindow is not { Root: StackNode stack, Modals.Count: 0 } window ||
+            !string.Equals(stack.Id, StackId, StringComparison.Ordinal))
+        {
+            return null;
+        }
+
+        foreach (RouteEntry shown in stack.Entries)
+        {
+            if (!_recipes.ContainsKey(shown.Route.GetType()))
+                return null;
+        }
+
+        StackRouteRecipe recipe = _recipes[route.GetType()];
+        if (!recipe.AnyScope)
+        {
+            AppRoute root = stack.Entries[0].Route;
+            string? scopeOfTheStack = _recipes[root.GetType()].Scope?.Invoke(root);
+            if (!string.Equals(scopeOfTheStack, recipe.Scope?.Invoke(route), StringComparison.Ordinal))
+                return null;
+        }
+
+        List<RouteEntry> entries;
+        if (recipe.ResetsStack)
+        {
+            entries = CreateEntries(route, metadata, window.Id, wholeShape: true);
+        }
+        else
+        {
+            entries = [.. stack.Entries];
+            if (change is ContextualChange.ReplaceTop)
+                entries.RemoveAt(entries.Count - 1);
+
+            PutIn(entries, CreateEntries(route, metadata, window.Id, wholeShape: false));
+        }
+
+        ThrowIfAnIdIsTaken(currentState, window.Id, entries);
+        return currentState.WithWindow(window.WithRoot(stack.WithEntries(entries)));
+    }
+
+    // Puts the entries made for a route into the entries of a stack, together: in place of the lowest entry that has
+    // the id or the slot of one of them, with what was above that entry gone, or on top where there is none.
+    private void PutIn(List<RouteEntry> entries, List<RouteEntry> added)
+    {
+        int place = entries.Count;
+        foreach (RouteEntry entry in added)
+        {
+            AppRoute route = entry.Route;
+            string? slot = _recipes[route.GetType()].Slot?.Invoke(route);
+
+            // Only the entries below the lowest place found so far can lower it.
+            for (var i = 0; i < place; i++)
+            {
+                RouteEntry existing = entries[i];
+                if (!string.Equals(existing.Id, entry.Id, StringComparison.Ordinal))
+                {
+                    if (slot is null)
+                        continue;
+
+                    AppRoute shown = existing.Route;
+                    string? slotOfTheEntry = _recipes[shown.GetType()].Slot?.Invoke(shown);
+                    if (!string.Equals(slotOfTheEntry, slot, StringComparison.Ordinal))
+                        continue;
+                }
+
+                place = i;
+                break;
+            }
+        }
+
+        entries.RemoveRange(place, entries.Count - place);
+        entries.AddRange(added);
     }
 
     private void ThrowIfNotMapped(AppRoute route)
@@ -196,9 +312,10 @@ public sealed class StackNavigationModel : INavigationModel
         }
     }
 
-    // The entries of the declared shape of a route in a window: its ancestors, the root first, and the route last,
-    // which alone carries the metadata.
-    private List<RouteEntry> CreateDeclaredEntries(AppRoute route, RouteMetadata metadata, string windowId)
+    // The entries a model makes for a route in a window, the route last, which alone carries the metadata. For the
+    // whole declared shape they are the route's ancestors, the root first. Otherwise they are the entries that are
+    // added to a stack: the route, under it its parent where its recipe says that the parent comes along, and so on.
+    private List<RouteEntry> CreateEntries(AppRoute route, RouteMetadata metadata, string windowId, bool wholeShape)
     {
         var entries = new List<RouteEntry>();
         AppRoute current = route;
@@ -208,8 +325,8 @@ public sealed class StackNavigationModel : INavigationModel
             if (entries.Count == MaximumDepth)
             {
                 throw new InvalidOperationException(
-                    "The declared shape of a route has more than 64 entries. Recipes must not name each other as " +
-                    "parents in a circle.");
+                    "More than 64 entries would be made for a route. Recipes must not name each other as parents " +
+                    "in a circle.");
             }
 
             string entryId = recipe.EntryId(current, windowId);
@@ -220,7 +337,7 @@ public sealed class StackNavigationModel : INavigationModel
             }
 
             entries.Add(new RouteEntry(entryId, current, entries.Count == 0 ? metadata : RouteMetadata.Empty));
-            if (recipe.Parent is null)
+            if (recipe.Parent is null || !(wholeShape || recipe.PushesWithParent))
                 break;
 
             current = recipe.Parent(current) ?? throw new InvalidOperationException(
@@ -228,8 +345,8 @@ public sealed class StackNavigationModel : INavigationModel
             if (!_recipes.TryGetValue(current.GetType(), out recipe!))
             {
                 throw new InvalidOperationException(
-                    "The parent function of a recipe returned a route that the model does not map. Every route of " +
-                    "a declared shape is mapped on the builder.");
+                    "The parent function of a recipe returned a route that the model does not map. Every parent " +
+                    "is mapped on the builder.");
             }
         }
 
@@ -241,8 +358,8 @@ public sealed class StackNavigationModel : INavigationModel
                 if (string.Equals(entries[i].Id, entries[j].Id, StringComparison.Ordinal))
                 {
                     throw new InvalidOperationException(
-                        "Two entries of the declared shape of a route were given the same id. The entry id " +
-                        "function of a recipe returns different ids for routes that are not equal.");
+                        "Two entries made for a route were given the same id. The entry id function of a recipe " +
+                        "returns different ids for routes that are not equal.");
                 }
             }
         }
@@ -252,7 +369,7 @@ public sealed class StackNavigationModel : INavigationModel
 
     // An id says which occurrence of a route an entry is. An entry the window shows under one of the new ids is the
     // same occurrence only where its route is equal, and an entry of another window can never be: a state uses an id
-    // once.
+    // once. An entry that is carried over, the same entry, is not asked about.
     private static void ThrowIfAnIdIsTaken(NavigationState currentState, string windowId, List<RouteEntry> entries)
     {
         var shown = new List<RouteEntry>();
@@ -265,23 +382,26 @@ public sealed class StackNavigationModel : INavigationModel
             {
                 foreach (RouteEntry entry in entries)
                 {
-                    if (!string.Equals(existing.Id, entry.Id, StringComparison.Ordinal))
+                    if (ReferenceEquals(existing, entry) ||
+                        !string.Equals(existing.Id, entry.Id, StringComparison.Ordinal))
+                    {
                         continue;
+                    }
 
                     if (!sameWindow)
                     {
                         throw new InvalidOperationException(
-                            "An entry of the declared shape of a route was given an id that an entry of another " +
-                            "window has. An id is used once in the whole state: an entry id function that takes " +
-                            "the id of the window can return a different id for each window.");
+                            "An entry made for a route was given an id that an entry of another window has. An id " +
+                            "is used once in the whole state: an entry id function that takes the id of the window " +
+                            "can return a different id for each window.");
                     }
 
                     if (!existing.Route.Equals(entry.Route))
                     {
                         throw new InvalidOperationException(
-                            "An entry of the declared shape of a route was given an id that the window uses for " +
-                            "another route. The entry id function of a recipe returns different ids for routes " +
-                            "that are not equal.");
+                            "An entry made for a route was given an id that the window uses for another route. " +
+                            "The entry id function of a recipe returns different ids for routes that are not " +
+                            "equal.");
                     }
                 }
             }

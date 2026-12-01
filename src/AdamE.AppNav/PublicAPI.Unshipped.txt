@@ -371,3 +371,8 @@ AdamE.AppNav.Planning.StackNavigationModelBuilder.Map<TRoute>(System.Func<TRoute
 AdamE.AppNav.Planning.StackNavigationModelBuilder.StackNavigationModelBuilder(string! windowId, string! stackId) -> void
 AdamE.AppNav.Planning.StackRouteRecipeBuilder<TRoute>
 AdamE.AppNav.Planning.StackRouteRecipeBuilder<TRoute>.Under(System.Func<TRoute!, AdamE.AppNav.AppRoute!>! parent) -> AdamE.AppNav.Planning.StackRouteRecipeBuilder<TRoute!>!
+AdamE.AppNav.Planning.StackRouteRecipeBuilder<TRoute>.FromAnyScope() -> AdamE.AppNav.Planning.StackRouteRecipeBuilder<TRoute!>!
+AdamE.AppNav.Planning.StackRouteRecipeBuilder<TRoute>.PushesWithParent() -> AdamE.AppNav.Planning.StackRouteRecipeBuilder<TRoute!>!
+AdamE.AppNav.Planning.StackRouteRecipeBuilder<TRoute>.ResetsStack() -> AdamE.AppNav.Planning.StackRouteRecipeBuilder<TRoute!>!
+AdamE.AppNav.Planning.StackRouteRecipeBuilder<TRoute>.Scope(System.Func<TRoute!, string?>! scope) -> AdamE.AppNav.Planning.StackRouteRecipeBuilder<TRoute!>!
+AdamE.AppNav.Planning.StackRouteRecipeBuilder<TRoute>.Slot(System.Func<TRoute!, string?>! slot) -> AdamE.AppNav.Planning.StackRouteRecipeBuilder<TRoute!>!
