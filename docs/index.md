@@ -9,6 +9,6 @@ AppNav is under construction, and nothing is published yet. Guides and API docum
 - [Planning](planning.md): the navigation plan, which holds the state an operation is to lead to, and the planner that makes one, with what it is given.
 - [Request policies](policies.md): the policy, which lets a request go on, as it is or with a part changed, sends it somewhere else or refuses it, once its route is known, with what it is given.
 - [Request transformers](transformers.md): the transformer, which changes a request before it is matched to a route, with what it is given.
-- [Requests](requests.md): the navigation request, with its target and metadata, and what it says about how it arrived and how it is to be carried out: its source, its time and its provenance, and its disposition and its window; and the store that keeps requests for later.
+- [Requests](requests.md): the navigation request, with its target and metadata, and what it says about how it arrived and how it is to be carried out: its source, its time and its provenance, and its disposition and its window; and the store that keeps requests for later. The [replayer](requests.md#keeping-requests-for-later) passes those requests to the app's navigation callback.
 - [Roadmap](roadmap.md): the order in which the library is being built, and what is done.
 - [Routing](routing.md): route templates, how paths are matched against them, which templates are rejected, route metadata, route requests, and how a request is written as a link with its metadata as query values and read back.
