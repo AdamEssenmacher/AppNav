@@ -278,6 +278,7 @@ public sealed class RouteTemplateTests
         Assert.Empty(values);
         IDictionary<string, string> mutable = Assert.IsAssignableFrom<IDictionary<string, string>>(values);
         Assert.True(mutable.IsReadOnly);
+        Assert.Same(values, ((System.Collections.ICollection)values).SyncRoot);
         Assert.Throws<NotSupportedException>(() => mutable.Add("key", "value"));
     }
 
@@ -426,6 +427,10 @@ public sealed class RouteTemplateTests
         Assert.NotSame(first, second);
         Assert.Equal("1", first["id"]);
         Assert.Equal("2", second["id"]);
+        Assert.False(first is IDictionary<string, string>);
+        Assert.False(first is System.Collections.ICollection);
+        Assert.False(first.Keys is System.Collections.ICollection);
+        Assert.False(first.Values is System.Collections.ICollection);
     }
 
     [Fact]

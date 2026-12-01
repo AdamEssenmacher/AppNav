@@ -239,11 +239,8 @@ public sealed class StackNodeTests
         RouteEntry[] source = [Entry("a"), Entry("b")];
         StackNode stack = new("main", source);
 
-        Assert.IsNotType<RouteEntry[]>(stack.Entries);
-        IList<RouteEntry> list = Assert.IsAssignableFrom<IList<RouteEntry>>(stack.Entries);
-        Assert.True(list.IsReadOnly);
-        Assert.Throws<NotSupportedException>(() => list[0] = Entry("c"));
-        Assert.Throws<NotSupportedException>(() => list.Add(Entry("c")));
+        Assert.False(stack.Entries is ICollection<RouteEntry>);
+        Assert.False(stack.Entries is System.Collections.ICollection);
         Assert.Same(stack.Entries, stack.Entries);
     }
 

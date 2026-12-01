@@ -328,11 +328,8 @@ public sealed class BranchHostNodeTests
         NavigationBranch[] source = [Branch("home"), Branch("search")];
         BranchHostNode host = new("tabs", source, "home");
 
-        Assert.IsNotType<NavigationBranch[]>(host.Branches);
-        IList<NavigationBranch> list = Assert.IsAssignableFrom<IList<NavigationBranch>>(host.Branches);
-        Assert.True(list.IsReadOnly);
-        Assert.Throws<NotSupportedException>(() => list[0] = Branch("other"));
-        Assert.Throws<NotSupportedException>(() => list.Add(Branch("other")));
+        Assert.False(host.Branches is ICollection<NavigationBranch>);
+        Assert.False(host.Branches is System.Collections.ICollection);
         Assert.Same(host.Branches, host.Branches);
     }
 

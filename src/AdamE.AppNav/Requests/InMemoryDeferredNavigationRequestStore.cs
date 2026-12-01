@@ -178,7 +178,7 @@ public sealed class InMemoryDeferredNavigationRequestStore : IDeferredNavigation
                 requests[i] = entries[i].Request;
 
             // A read-only wrapper, so that a caller cannot cast Requests back to the array and change it.
-            Requests = Array.AsReadOnly(requests);
+            Requests = new ReadOnlyListView<RouterNavigationRequest>(requests);
         }
 
         public IReadOnlyList<RouterNavigationRequest> Requests { get; }

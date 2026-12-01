@@ -69,7 +69,7 @@ public sealed class RouteTable
         }
 
         // A read-only wrapper, so that a caller cannot cast Definitions back to the array and change the table.
-        Definitions = Array.AsReadOnly(definitions);
+        Definitions = new ReadOnlyListView<RouteDefinition>(definitions);
         _codecs = codecs;
         _formatters = BindFormatters(definitions, positions, codecs, queryMetadata);
         _queryMetadata = BindQueryMetadata(queryMetadata, codecs);

@@ -1,5 +1,3 @@
-using System.Collections.ObjectModel;
-
 namespace AdamE.AppNav.Routing;
 
 /// <summary>
@@ -14,7 +12,7 @@ public sealed class RouteDiagnostic
     {
         Code = code;
         Message = message;
-        Data = new ReadOnlyDictionary<string, object?>(data);
+        Data = new ReadOnlyDictionaryView<object?>(data);
     }
 
     /// <summary>

@@ -1,4 +1,4 @@
-using System.Collections.ObjectModel;
+using System.Collections.Frozen;
 using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using System.Text;
@@ -203,7 +203,7 @@ public sealed class RouteTemplate
     /// The values captured by the template's parameters, keyed by parameter name as written in the template and
     /// looked up without regard to case, or <see langword="null"/> when the path does not match. An optional
     /// parameter that the path leaves out has no entry, and neither has a catch-all parameter when nothing is left of
-    /// the path. Each match that captures a value returns its own dictionary; treat it as read-only. When nothing is
+    /// the path. Each match that captures a value returns its own read-only dictionary. When nothing is
     /// captured, the dictionary is empty.
     /// </returns>
     /// <remarks>
@@ -267,7 +267,7 @@ public sealed class RouteTemplate
             ? _parameterCount - (rest is null ? 1 : 0)
             : _parameterCount - (_segments.Length - pathSegments.Length);
         if (capturedCount == 0)
-            return ReadOnlyDictionary<string, string>.Empty;
+            return FrozenDictionary<string, string>.Empty;
 
         var values = new Dictionary<string, string>(capturedCount, StringComparer.OrdinalIgnoreCase);
         for (var i = 0; i < positionalCount; i++)
@@ -280,7 +280,7 @@ public sealed class RouteTemplate
         if (rest is not null)
             values.Add(_segments[^1].Text, rest);
 
-        return values;
+        return new ReadOnlyDictionaryView<string>(values);
     }
 
     // Whether the template matches a path already split into segments, decoding them in place as Match does, but

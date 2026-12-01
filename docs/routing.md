@@ -74,7 +74,7 @@ Console.WriteLine(product.Match("/stores/northwind/products") is null); // True:
 - A parameter is the whole segment. Its name starts with an ASCII letter or `_`, followed by ASCII letters, digits or `_`.
 - Names are compared without regard to case. A template cannot use two names that differ only by case. The dictionary `Match` returns is keyed by the names as written in the template and looks them up without regard to case.
 - A parameter matches exactly one segment, unless it is [optional](#optional-parameters) or a [catch-all](#catch-all-parameters). Its value is the segment after decoding, exactly as a literal would be compared: `%2F` becomes `/` inside the value, white space is kept, an invalid percent sequence is kept as written, and the text is not [normalized](#how-text-is-compared). Unless the parameter has a [constraint](#constraints), values are not checked further, so a value can be any text, including a decoded control character.
-- Each match that captures a value returns its own dictionary. Treat it as read-only.
+- Each match that captures a value returns its own read-only dictionary.
 
 ## Constraints
 
@@ -446,7 +446,7 @@ When a template matches, its create function is called once with a `RouteMatchCo
 - `TryGetPath(name, out value)` returns `true` with the value when the path has one, and `false` with `null` in the cases where `Path` throws. Use it for an optional or catch-all parameter, as in `c.TryGetPath("tab", out string? tab) ? tab : null`.
 - `Path<T>(name)` and `TryGetPath<T>(name, out value)` read a value as a number, `bool`, `Guid`, a registered enum or a type with a codec, as described in [Typed values](#typed-values).
 - Names are compared without regard to case.
-- `PathValues` is the dictionary `RouteTemplate.Match` returned. Treat it as read-only.
+- `PathValues` is the read-only dictionary `RouteTemplate.Match` returned.
 - `TryGetQuery(name, out value)` and `GetQueryValues(name)` read the query, as described in [Query values](#query-values), and `TryGetQuery<T>(name, out value)` and `GetQueryValues<T>(name)` read query values as typed values, as described in [Typed query values](#typed-query-values).
 - `SourceUri` is the URI that was matched.
 

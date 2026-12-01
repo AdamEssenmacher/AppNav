@@ -1,4 +1,4 @@
-using System.Collections.ObjectModel;
+using System.Collections.Frozen;
 
 namespace AdamE.AppNav.Routing;
 
@@ -9,7 +9,7 @@ namespace AdamE.AppNav.Routing;
 internal static class QueryString
 {
     private static readonly IReadOnlyDictionary<string, IReadOnlyList<string>> NoPairs =
-        ReadOnlyDictionary<string, IReadOnlyList<string>>.Empty;
+        FrozenDictionary<string, IReadOnlyList<string>>.Empty;
 
     // Splits the query into pairs and groups their values by name:
     // - One leading '?' is removed, so both Uri.Query and a bare query are accepted; a second '?' belongs to the name.

@@ -169,7 +169,7 @@ public sealed class RouteMatchContextTypedQueryTests
                 IReadOnlyList<string> values = context.GetQueryValues<string>(name);
                 Assert.Equal(context.GetQueryValues(name), values);
                 Assert.Equal(context.GetQueryValues(name), GenericReadAll<string>(context, name));
-                AssertCannotBeChanged(values, "changed");
+                AssertCannotBeChanged(values);
             }
 
             AssertNullName(() => context.TryGetQuery<string>(null!, out string? _));
@@ -208,7 +208,7 @@ public sealed class RouteMatchContextTypedQueryTests
             Assert.Null(value);
             Assert.False(GenericRead(context, "v", out string? generic));
             Assert.Null(generic);
-            AssertEmptyAndUnchangeable(context.GetQueryValues<string>("v"), "added");
+            AssertEmptyAndUnchangeable(context.GetQueryValues<string>("v"));
         });
     }
 
@@ -1007,7 +1007,7 @@ public sealed class RouteMatchContextTypedQueryTests
                 Assert.False(context.TryGetQuery("v", out T? nullable));
                 Assert.Null(nullable);
                 IReadOnlyList<T> values = context.GetQueryValues<T>("v");
-                AssertEmptyAndUnchangeable(values, firstValue);
+                AssertEmptyAndUnchangeable(values);
             });
         }
 
@@ -1044,7 +1044,7 @@ public sealed class RouteMatchContextTypedQueryTests
             AssertSameValue(secondValue, value);
             IReadOnlyList<T> values = context.GetQueryValues<T>("v");
             AssertSameValues([secondValue, firstValue, secondValue], values);
-            AssertCannotBeChanged(values, firstValue);
+            AssertCannotBeChanged(values);
             AssertSameValues([secondValue, firstValue, secondValue], context.GetQueryValues<T>("v"));
         });
 
@@ -1241,22 +1241,16 @@ public sealed class RouteMatchContextTypedQueryTests
         return context.GetQueryValues<T>(name);
     }
 
-    private static void AssertEmptyAndUnchangeable<T>(IReadOnlyList<T> values, T other)
+    private static void AssertEmptyAndUnchangeable<T>(IReadOnlyList<T> values)
     {
         Assert.Empty(values);
-        var list = Assert.IsAssignableFrom<IList<T>>(values);
-        Assert.True(list.IsReadOnly);
-        Assert.Throws<NotSupportedException>(() => list.Add(other));
+        AssertCannotBeChanged(values);
     }
 
-    private static void AssertCannotBeChanged<T>(IReadOnlyList<T> values, T other)
+    private static void AssertCannotBeChanged<T>(IReadOnlyList<T> values)
     {
-        Assert.IsNotType<T[]>(values);
-        Assert.IsNotType<List<T>>(values);
-        var list = Assert.IsAssignableFrom<IList<T>>(values);
-        Assert.True(list.IsReadOnly);
-        Assert.Throws<NotSupportedException>(() => list[0] = other);
-        Assert.Throws<NotSupportedException>(() => list.Add(other));
+        Assert.False(values is ICollection<T>);
+        Assert.False(values is System.Collections.ICollection);
     }
 
     private static void AssertInvalid(Action read, string name, string? typeName = null)

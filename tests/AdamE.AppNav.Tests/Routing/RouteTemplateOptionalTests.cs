@@ -1,3 +1,4 @@
+using System.Collections.Frozen;
 using System.Collections.ObjectModel;
 using System.Globalization;
 using System.Text;
@@ -249,7 +250,7 @@ public sealed class RouteTemplateOptionalTests
 
         IReadOnlyDictionary<string, string>? values = template.Match(path);
 
-        Assert.Same(ReadOnlyDictionary<string, string>.Empty, values);
+        Assert.Same(FrozenDictionary<string, string>.Empty, values);
     }
 
     [Fact]

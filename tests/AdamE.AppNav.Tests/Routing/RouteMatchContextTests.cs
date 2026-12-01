@@ -289,12 +289,8 @@ public sealed class RouteMatchContextTests
             IReadOnlyList<string> first = GetQueryValues(context, "tab");
             string[] expected = [.. first];
 
-            Assert.IsNotType<string[]>(first);
-            Assert.IsNotType<List<string>>(first);
-            var list = Assert.IsAssignableFrom<IList<string>>(first);
-            Assert.True(list.IsReadOnly);
-            Assert.Throws<NotSupportedException>(() => list[0] = "changed");
-            Assert.Throws<NotSupportedException>(() => list.Add("added"));
+            Assert.False(first is ICollection<string>);
+            Assert.False(first is System.Collections.ICollection);
 
             Assert.Equal(expected, GetQueryValues(context, "tab"));
             Assert.True(context.TryGetQuery("tab", out string? value));
