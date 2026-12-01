@@ -173,6 +173,7 @@ A `StackNavigationModel` is a model for routes that are shown in one stack. An a
 This model is for an app of games. Home is the root, a game is shown over home, and a mission over its game.
 
 ```csharp
+using System.Globalization;
 using AdamE.AppNav;
 using AdamE.AppNav.Planning;
 using AdamE.AppNav.State;
@@ -185,8 +186,8 @@ StackNavigationModel model = new StackNavigationModelBuilder(windowId: "main", s
         recipe => recipe.Under(mission => new GameRoute(mission.GameId)))
     .Build();
 
-// A value is escaped where it goes into an id, so that it holds no "/" and cannot run into the next part.
-static string Id(string value) => Uri.EscapeDataString(value);
+// A value goes into an id after its length, so that it cannot run into the next part, whatever it holds.
+static string Id(string value) => $"{value.Length.ToString(CultureInfo.InvariantCulture)}:{value}";
 
 // A link to a mission opens it over its game, over home, whatever the app showed: here, nothing.
 NavigationState state = model.CreateCanonicalState(
@@ -198,8 +199,8 @@ Console.WriteLine(stack.Id);                             // main-stack
 foreach (RouteEntry entry in stack.Entries)
     Console.WriteLine($"{entry.Id} = {entry.Route}");
 // home = HomeRoute { }
-// game/7 = GameRoute { GameId = 7 }
-// mission/7/3 = MissionRoute { GameId = 7, MissionId = 3 }
+// game/1:7 = GameRoute { GameId = 7 }
+// mission/1:7/1:3 = MissionRoute { GameId = 7, MissionId = 3 }
 
 Console.WriteLine(model.Maps(new HelpRoute()));          // False
 
@@ -250,7 +251,7 @@ The messages contain no id and no part of a route.
 
 ### Entry ids
 
-The id of each entry is what the entry id function of its recipe returns for the route. [An id says which occurrence of a route an entry is](#the-model), so the function returns the same id for equal routes and different ids for routes that are not equal: the example makes a game's id from its `GameId`, and gives home, which has no values, one fixed id. To keep routes that are not equal from being given the same id, the example begins the ids of each route type with a word of its own, and escapes each value, so that a value cannot hold the `/` that parts the values: without the word, the game `home` and home would be given one id, and without the escaping, the mission `1` of the game `7/3` and the mission `3/1` of the game `7` would. That holds for values that are well-formed text. `Uri.EscapeDataString` writes every lone surrogate the same way, so two values that differ only in such characters are given one id; an app whose values can hold them writes its values another way. Ids are compared ordinally and case-sensitively, as a state compares them.
+The id of each entry is what the entry id function of its recipe returns for the route. [An id says which occurrence of a route an entry is](#the-model), so the function returns the same id for equal routes and different ids for routes that are not equal: the example makes a game's id from its `GameId`, and gives home, which has no values, one fixed id. To keep routes that are not equal from being given the same id, the example begins the ids of each route type with a word of its own, and writes each value after its length, as `1:7` for `7`, so that where a value ends does not depend on what it holds. The word keeps two route types that have the same values apart, and the lengths keep the values of one route apart: without them, the mission `1` of the game `7/3` and the mission `3/1` of the game `7` would be given one id. The value itself is written as it is, so two values that differ in any character give different ids, as ids are compared. Ids are compared ordinally and case-sensitively, as a state compares them.
 
 - **An entry that the window showed under the same id, for an equal route, is the same occurrence.** It is put in again, with the metadata the declared shape gives it.
 - **An id that the window uses for a route that is not equal is refused,** wherever in the window that entry is: in its root, whatever kind of node that is, in a modal or in the content of one. Whether the routes are equal is asked of the route of the entry that is there, with its `Equals`, given the route of the declared shape, and an exception it throws comes out unchanged.
@@ -262,6 +263,7 @@ Each of these throws `InvalidOperationException`, whose message contains no id a
 An app whose windows can show the same route gives `Map` a function that also takes the id of the window, and puts that id in the id it returns. Every route type of a declared shape needs it, the ancestors too: a game in a second window is shown over a home of that window.
 
 ```csharp
+using System.Globalization;
 using AdamE.AppNav;
 using AdamE.AppNav.Planning;
 using AdamE.AppNav.State;
@@ -279,12 +281,12 @@ NavigationState two = model.CreateCanonicalState(one, new GameRoute("7"), RouteM
 
 foreach (WindowNode window in two.Windows)
     Console.WriteLine(string.Join(", ", ((StackNode)window.Root!).Entries.Select(entry => entry.Id)));
-// home/main, game/main/7
-// home/second, game/second/7
+// home/4:main, game/4:main/1:7
+// home/6:second, game/6:second/1:7
 
 Console.WriteLine(two.ActiveWindowId);                   // second
 
-static string Id(string value) => Uri.EscapeDataString(value);
+static string Id(string value) => $"{value.Length.ToString(CultureInfo.InvariantCulture)}:{value}";
 
 public sealed record HomeRoute : AppRoute;
 public sealed record GameRoute(string GameId) : AppRoute;
