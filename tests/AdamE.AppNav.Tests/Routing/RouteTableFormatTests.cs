@@ -886,6 +886,19 @@ public sealed class RouteTableFormatTests
     }
 
     [Fact]
+    public void ALaterPathFunctionCanThrowBeforeTheTemplateRejectsAnEarlierValue()
+    {
+        var thrown = new InvalidOperationException("from the second path function");
+        RouteTable table = new RouteTableBuilder()
+            .Map("/{a}/{b}", _ => new TwoRoute("a", "b"), f => f
+                .Path("a", r => r.A)
+                .Path<string>("b", _ => throw thrown))
+            .Build();
+
+        Assert.Same(thrown, Assert.Throws<InvalidOperationException>(() => table.Format(new TwoRoute("", "b"))));
+    }
+
+    [Fact]
     public void LaterQueryFunctionsAreNotCalledAfterAValueThatCannotBeWrittenOrAnException()
     {
         var calls = new List<string>();

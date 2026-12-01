@@ -23,12 +23,13 @@ namespace AdamE.AppNav.Routing;
 /// before or after the path values, each name once.
 /// </para>
 /// <para>
-/// <see cref="RouteTable.Format(AppRoute)"/> calls each declared function at most once: the path functions in template
-/// order, then the query functions in the order they were declared. It writes each value as text, builds the path with
-/// <see cref="RouteTemplate.Format(IReadOnlyDictionary{string, string})"/>, and then writes each query value that is
-/// not <see langword="null"/>, and each element of each list, as <c>name=value</c>, joined by <c>&amp;</c> after a
-/// <c>?</c>. After a value that cannot be written, or an exception from a value function, the later functions are not
-/// called.
+/// <see cref="RouteTable.Format(AppRoute)"/> calls each declared function at most once. It reads the path values in
+/// template order and converts each to text. An exception from a function or a failure converting its value to text
+/// stops the calls immediately. Once all path functions have run,
+/// <see cref="RouteTemplate.Format(IReadOnlyDictionary{string, string})"/> checks the collected values. If the path
+/// can be written, the query functions run in declaration order, stopping at the first failure. Each query value
+/// that is not <see langword="null"/>, and each element of each list, is written as <c>name=value</c>, joined by
+/// <c>&amp;</c> after a <c>?</c>.
 /// </para>
 /// </remarks>
 public sealed class RouteFormatBuilder<TRoute>
@@ -104,11 +105,9 @@ public sealed class RouteFormatBuilder<TRoute>
     /// </param>
     /// <param name="value">
     /// Reads the value from the route. It is called at most once each time a route is formatted, in template order,
-    /// before every query value function; after a value that cannot be written as text, or an exception from a value
-    /// function, the later functions are not called. A <see langword="null"/> value, a null reference or a nullable
-    /// value type without a value, leaves an optional or catch-all parameter out, and makes
-    /// <see cref="RouteTable.Format(AppRoute)"/> throw for a required one. An empty string is not left out; the
-    /// template rejects it.
+    /// before every query value function. An exception from the function or a failure converting its value to text
+    /// stops the calls immediately. A <see langword="null"/> value leaves the parameter out. After all path functions
+    /// have run, the template rejects a missing required value or a supplied empty string.
     /// </param>
     /// <returns>This builder, so that calls can be chained.</returns>
     /// <exception cref="ArgumentNullException">
@@ -176,9 +175,9 @@ public sealed class RouteFormatBuilder<TRoute>
     /// separately.
     /// </param>
     /// <param name="value">
-    /// Reads the value from the route. It is called at most once each time a route is formatted, after every path
-    /// value function, in the order the query values were declared; after a value that cannot be written, or an
-    /// exception from a value function, the later functions are not called. A <see langword="null"/> value, a null
+    /// Reads the value from the route. It is called at most once each time a route is formatted, after the template
+    /// accepts the path values, in the order the query values were declared. A failure writing a query value or an
+    /// exception from a query function stops the remaining calls. A <see langword="null"/> value, a null
     /// reference or a nullable value type without a value, leaves the query value out. An empty string is a value,
     /// and is written as <c>name=</c>.
     /// </param>

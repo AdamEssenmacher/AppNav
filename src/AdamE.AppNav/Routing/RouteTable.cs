@@ -293,12 +293,13 @@ public sealed class RouteTable
     /// <remarks>
     /// <para>
     /// The mapping is found by the exact type of the route, as <see cref="object.GetType()"/> gives it: a mapping of a
-    /// base type of the route does not write it. Each declared value function is called at most once: the path
-    /// functions in template order, then the query functions in the order they were declared. After a value that
-    /// cannot be written, or an exception from a value function, the later functions are not called, so no query
-    /// function is called for a route whose path cannot be written. A <see langword="null"/> value leaves out an
-    /// optional or catch-all parameter, or a query value, and a <see langword="null"/> or empty list of query values
-    /// writes nothing.
+    /// base type of the route does not write it. Each declared value function is called at most once. The path
+    /// functions run in template order. An exception from a function or a failure converting its value to text
+    /// stops the calls immediately. After all path functions have run, the template checks the collected values,
+    /// including missing required values, empty strings and constraints. Only if the path passes these checks do
+    /// the query functions run in declaration order, stopping at the first failure. A <see langword="null"/> value
+    /// leaves out an optional or catch-all parameter, or a query value, and a <see langword="null"/> or empty list
+    /// of query values writes nothing.
     /// </para>
     /// <para>
     /// The query values are written in the order they were declared, as <c>name=value</c> pairs joined by
@@ -372,8 +373,7 @@ public sealed class RouteTable
     /// such a codec writes a text that its own parser does not accept. The exception's
     /// <see cref="ArgumentException.ParamName"/> is <c>route</c>, and its message names the route type, the template
     /// and the path parameter or query value and says what is wrong, but never quotes the value, or the text a codec
-    /// wrote for it, either of which can be a secret, such as a sign-in token. It has no inner exception. When more
-    /// than one value cannot be written, which one is reported is not specified.
+    /// wrote for it, either of which can be a secret, such as a sign-in token. It has no inner exception.
     /// <para>-or-</para>
     /// The path written for the route is matched first by the template of another mapping, one that ranks higher, so
     /// <see cref="Match(Uri)"/> of it would select that mapping instead, whether or not that mapping has a format
