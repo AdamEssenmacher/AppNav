@@ -57,10 +57,9 @@ namespace AdamE.AppNav.Requests;
 /// <item>
 /// <description>
 /// <b>Clearing.</b> <see cref="ClearAsync"/> removes every request, at any time, and makes a lease that is held
-/// report <see cref="IDeferredNavigationRequestLease.IsInvalidated"/>. A request enqueued after a clear is a new
-/// one, even when the lease that is still held has the same request: an acknowledgement through that lease, as one
-/// for a navigation that was already running makes, does not remove it. So a lease names the requests it was
-/// given, not whatever request in the store looks the same.
+/// report <see cref="IDeferredNavigationRequestLease.IsInvalidated"/>. A navigation admitted by the lease's check
+/// may start after the clear completes. Acknowledging through that lease applies only to the original queue entry,
+/// so an equivalent request enqueued after the clear stays queued.
 /// </description>
 /// </item>
 /// </list>

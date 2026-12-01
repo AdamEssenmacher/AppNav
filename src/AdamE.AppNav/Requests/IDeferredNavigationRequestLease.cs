@@ -6,10 +6,10 @@ namespace AdamE.AppNav.Requests;
 /// </summary>
 /// <remarks>
 /// <para>
-/// The code that replays goes through <see cref="Requests"/> in order. Before each, it checks
-/// <see cref="IsInvalidated"/> and stops when the store was cleared. It then navigates, and when the navigation
-/// succeeds, calls <see cref="AcknowledgeAsync"/> for that request. A request that is not acknowledged stays in the
-/// store for the next replay.
+/// Replay goes through <see cref="Requests"/> in order. Before each navigation, it checks
+/// <see cref="IsInvalidated"/>. If the check returns true, replay stops. Otherwise, replay navigates and calls
+/// <see cref="AcknowledgeAsync"/> for that request when navigation succeeds. An unacknowledged request that
+/// remains in the store is available to the next replay.
 /// </para>
 /// <para>
 /// While a lease is held, no other can be taken: a call for one waits, with no limit but its token, so the code
@@ -33,10 +33,10 @@ public interface IDeferredNavigationRequestLease : IAsyncDisposable
     IReadOnlyList<RouterNavigationRequest> Requests { get; }
 
     /// <summary>
-    /// Gets whether the store was cleared since the lease was taken, so that the requests of the lease are no longer
-    /// to be replayed. Once it is <see langword="true"/> it stays so, whatever is enqueued afterwards. Check it just
-    /// before starting each navigation. A navigation that had already started when the store was cleared can still
-    /// be acknowledged, which then does nothing.
+    /// Gets whether the store was cleared since the lease was taken. Check this property immediately before each
+    /// navigation. A result of <see langword="false"/> admits that one request for replay. Its navigation may start
+    /// even if <see cref="IDeferredNavigationRequestStore.ClearAsync"/> completes between the check and the call to
+    /// navigate. A result of <see langword="true"/> ends this replay and stays true for the rest of the lease.
     /// </summary>
     bool IsInvalidated { get; }
 
