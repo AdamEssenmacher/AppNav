@@ -9,8 +9,7 @@ public sealed class StackNavigationModelTests
     private const string Secret = "secret-7f3a";
 
     private const string TooDeepMessage =
-        "The declared shape of a route has more than 64 entries. Recipes must not name each other as parents in a " +
-        "circle.";
+        "More than 64 entries would be made for a route. Recipes must not name each other as parents in a circle.";
 
     private const string BlankIdMessage =
         "The entry id function of a recipe returned an id that is null, empty or only white space.";
@@ -19,21 +18,21 @@ public sealed class StackNavigationModelTests
         "The parent function of a recipe returned no route. A route with no parent is mapped without one.";
 
     private const string UnmappedParentMessage =
-        "The parent function of a recipe returned a route that the model does not map. Every route of a declared " +
-        "shape is mapped on the builder.";
+        "The parent function of a recipe returned a route that the model does not map. Every parent is mapped on " +
+        "the builder.";
 
     private const string SameIdTwiceMessage =
-        "Two entries of the declared shape of a route were given the same id. The entry id function of a recipe " +
-        "returns different ids for routes that are not equal.";
+        "Two entries made for a route were given the same id. The entry id function of a recipe returns different " +
+        "ids for routes that are not equal.";
 
     private const string OtherWindowMessage =
-        "An entry of the declared shape of a route was given an id that an entry of another window has. An id is " +
-        "used once in the whole state: an entry id function that takes the id of the window can return a different " +
-        "id for each window.";
+        "An entry made for a route was given an id that an entry of another window has. An id is used once in the " +
+        "whole state: an entry id function that takes the id of the window can return a different id for each " +
+        "window.";
 
     private const string OtherRouteMessage =
-        "An entry of the declared shape of a route was given an id that the window uses for another route. The " +
-        "entry id function of a recipe returns different ids for routes that are not equal.";
+        "An entry made for a route was given an id that the window uses for another route. The entry id function " +
+        "of a recipe returns different ids for routes that are not equal.";
 
     private const string NotMappedMessage =
         "This model does not map the route. A model is asked for a state only for a route it maps.";
@@ -587,21 +586,6 @@ public sealed class StackNavigationModelTests
         Assert.Equal("windowId", empty.ParamName);
         Assert.Equal("route", route.ParamName);
         Assert.StartsWith(NotMappedMessage, route.Message, StringComparison.Ordinal);
-    }
-
-    // Contextual changes are not built yet: the model declines every change, from any state.
-    [Theory]
-    [InlineData(ContextualChange.Push)]
-    [InlineData(ContextualChange.ReplaceTop)]
-    public void EveryContextualChangeIsDeclined(ContextualChange change)
-    {
-        StackNavigationModel model = Games();
-        NavigationState shown = model.CreateCanonicalState(
-            NavigationState.Empty, new GameRoute("7"), RouteMetadata.Empty, windowId: null);
-
-        Assert.Null(model.TryCreateContextualState(shown, new MissionRoute("7", "3"), RouteMetadata.Empty, change));
-        Assert.Null(
-            model.TryCreateContextualState(NavigationState.Empty, new HomeRoute(), RouteMetadata.Empty, change));
     }
 
     [Fact]

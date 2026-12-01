@@ -41,9 +41,11 @@ namespace AdamE.AppNav.Planning;
 /// <see cref="ContextualChange.ReplaceTop"/>. Where the app is, is in the active window of the current state, which is
 /// the active window of the state returned as well. A model that cannot make the change from the current state returns
 /// <see langword="null"/>, and does not throw: the current state can be one that another model made, or one with no
-/// window. The planner that asked can then ask for the canonical state instead, as the standard planner does. What a
-/// contextual change does to the entries that are there, such as going back to an entry that already shows the route in
-/// place of adding another, is the model's to decide.
+/// window. The planner that asked can then ask for the canonical state instead, as the standard planner does. Declining
+/// is for a change that cannot be made where the app is: a model that finds a mistake in what it was set up with, as in
+/// the ids it gives its entries, throws, as it does for a canonical state. What a contextual change does to the entries
+/// that are there, such as going back to an entry that already shows the route in place of adding another, is the
+/// model's to decide.
 /// </para>
 /// <para>
 /// <b>Route entries.</b> The entry a model makes for the route, or goes back to, carries the metadata the model is
