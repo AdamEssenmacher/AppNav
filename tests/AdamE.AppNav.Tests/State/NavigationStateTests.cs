@@ -347,6 +347,24 @@ public sealed class NavigationStateTests
         Assert.Equal(NavigationState.Empty, new NavigationState(ImmutableArray<WindowNode>.Empty));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ASourceExceptionIsReportedBeforeDuplicateEntryIds(bool specifyActiveWindow)
+    {
+        var thrown = new InvalidOperationException("from the window source");
+        IEnumerable<WindowNode> Windows()
+        {
+            yield return Window("main", "shared");
+            yield return Window("second", "shared");
+            throw thrown;
+        }
+
+        Assert.Same(thrown, Assert.Throws<InvalidOperationException>(() => specifyActiveWindow
+            ? new NavigationState(Windows(), "main")
+            : new NavigationState(Windows())));
+    }
+
     [Fact]
     public void TheWindowsAreEnumeratedOnce()
     {
