@@ -1,8 +1,8 @@
 # Navigation models
 
-A navigation model declares how a set of routes is shown: the shape each of them has when it is shown on its own, and how one of them is added to where the app is. A planner that works from models asks one for the state a navigation is to lead to, so an app that declares models does not write a [planner](planning.md#the-planner). This guide describes [the model](#the-model) and [what a model is asked](#what-a-model-is-asked). The types are in the `AdamE.AppNav.Planning` namespace.
+A navigation model declares how a set of routes is shown: the shape each of them has when it is shown on its own, and how one of them is added to where the app is. A planner that works from models asks one for the state a navigation is to lead to, so an app that declares models does not write a [planner](planning.md#the-planner). This guide describes [the model](#the-model), [what a model is asked](#what-a-model-is-asked), and [the stack model](#the-stack-model), which the library supplies. The types are in the `AdamE.AppNav.Planning` namespace.
 
-The models the library supplies, for a stack and for a branch host such as tabs, and the standard planner that works from models, are not built yet. Until they are, this guide describes the contract they will keep, which is also the contract of a model an app writes itself.
+The library is not finished here. The stack model makes canonical states and declines every contextual change for now. The model for a branch host such as tabs, and the standard planner that works from models, are not built yet. The contract this guide describes is the one they keep, and also the contract of a model an app writes itself.
 
 ## The model
 
@@ -165,3 +165,136 @@ A model is never given a `null` state, route or metadata. `metadata` is the [rou
 - **A model that cannot make the change returns `null`, and does not throw.** The current state can be one that another model made, or one with no window. The planner that asked can then ask for the canonical state instead, as the standard planner does. The example declines to put an item in place of its root, to change a window that shows a modal, and to change a root that does not have its shape: one that is not a stack, or a stack that is not home with nothing but items over it.
 - **What a change does to the entries that are there is the model's to decide.** Where home is asked for and home is on top, the example adds nothing: it keeps the entry that is there, with the metadata given. Where home is asked for over an item, it declines.
 - The numbers of the changes, `Push` 0 and `ReplaceTop` 1, are fixed once released; code that stores a change should store its name.
+
+## The stack model
+
+A `StackNavigationModel` is a model for routes that are shown in one stack. An app declares it with a `StackNavigationModelBuilder`: the ids of the window and of the stack the model makes, and a recipe for each route type, which says how the id of the route's entry is made and which route it is shown under.
+
+This model is for an app of games. Home is the root, a game is shown over home, and a mission over its game.
+
+```csharp
+using System.Globalization;
+using AdamE.AppNav;
+using AdamE.AppNav.Planning;
+using AdamE.AppNav.State;
+
+StackNavigationModel model = new StackNavigationModelBuilder(windowId: "main", stackId: "main-stack")
+    .Map<HomeRoute>(_ => "home")
+    .Map<GameRoute>(game => $"game/{Id(game.GameId)}", recipe => recipe.Under(_ => new HomeRoute()))
+    .Map<MissionRoute>(
+        mission => $"mission/{Id(mission.GameId)}/{Id(mission.MissionId)}",
+        recipe => recipe.Under(mission => new GameRoute(mission.GameId)))
+    .Build();
+
+// A value goes into an id after its length, so that it cannot run into the next part, whatever it holds.
+static string Id(string value) => $"{value.Length.ToString(CultureInfo.InvariantCulture)}:{value}";
+
+// A link to a mission opens it over its game, over home, whatever the app showed: here, nothing.
+NavigationState state = model.CreateCanonicalState(
+    NavigationState.Empty, new MissionRoute("7", "3"), RouteMetadata.Empty, windowId: null);
+var stack = (StackNode)state.ActiveWindow!.Root!;
+
+Console.WriteLine(state.ActiveWindowId);                 // main
+Console.WriteLine(stack.Id);                             // main-stack
+foreach (RouteEntry entry in stack.Entries)
+    Console.WriteLine($"{entry.Id} = {entry.Route}");
+// home = HomeRoute { }
+// game/1:7 = GameRoute { GameId = 7 }
+// mission/1:7/1:3 = MissionRoute { GameId = 7, MissionId = 3 }
+
+Console.WriteLine(model.Maps(new HelpRoute()));          // False
+
+public sealed record HomeRoute : AppRoute;
+public sealed record GameRoute(string GameId) : AppRoute;
+public sealed record MissionRoute(string GameId, string MissionId) : AppRoute;
+public sealed record HelpRoute : AppRoute;
+```
+
+### Declaring a model
+
+- **`new StackNavigationModelBuilder(windowId, stackId)` names what the model makes:** the window it adds where the state has no window and the request names none, and the stack it makes as the root of a window. An id that is `null` throws `ArgumentNullException`, and one that is empty or only white space throws `ArgumentException`; the `ParamName` is `windowId` or `stackId`, the window id checked first. The model has both, as `WindowId` and `StackId`.
+- **`Map<TRoute>(entryId)` maps a route type that is a root,** one that is shown under no other route. `entryId` is a function that returns the id of the entry that shows a route.
+- **`Map<TRoute>(entryId, configure)` maps a route type with the rest of its recipe,** which `configure` declares on the `StackRouteRecipeBuilder<TRoute>` it is given. A `null` `configure` declares nothing more, as the shorter call does.
+- **`Under(parent)` declares the route a route is shown under.** `parent` is a function that returns the parent of a route, as the example returns the game of a mission. A `null` function throws `ArgumentNullException` whose `ParamName` is `parent`, and a second `Under` on the same recipe throws `InvalidOperationException`.
+- **A route is mapped by its exact type.** A route of a type derived from a mapped type is not mapped by that, and `Maps` is `false` for it unless its own type is mapped as well. So an abstract type cannot be mapped, since no route is exactly of it, and a type cannot be mapped twice: both throw `ArgumentException` whose `ParamName` is `TRoute`, and whose message names the type. A `null` `entryId` throws `ArgumentNullException` and is checked first; all three are checked before `configure` is called. A `configure` that itself maps the same type on the same builder makes the outer call the second mapping, which throws the same exception once `configure` has returned.
+- **A mapping that fails is not made.** An exception that `configure` throws comes out unchanged, and the call that was given that `configure` maps nothing. A mapping that `configure` itself made on the builder before it threw is another call's, and stays. So the route type can be mapped again, unless `configure` mapped it itself.
+- **`Build` makes an immutable model.** Mappings made on the builder afterwards are not in it; `Build` can be called again for a model that has them. A model with no mappings is valid and maps no route. A builder is for one thread; a model is safe to share across threads and routers as far as the functions of its recipes are.
+
+### The declared shape
+
+The declared shape of a route is one stack. A route with no parent is a root, and its stack is the route alone. The stack of a route with a parent is the stack of the parent with the route on top, so the entries are the route's ancestors, the root first, and the route last.
+
+- **The route's entry carries the metadata the model is given, and its ancestors' entries carry none.** The metadata was meant for the route that was asked for.
+- **Whether a parent is mapped is found when a declared shape is made,** not when the model is built, since the parent is not known until there is a route.
+- **The functions of a recipe are called each time a declared shape is made,** and can be called from several threads at once. An exception one of them throws is not the model's: it comes out unchanged.
+
+A recipe that breaks a rule fails the navigation: making the declared shape throws `InvalidOperationException`.
+
+| Mistake | What the message says |
+| --- | --- |
+| an entry id function returns `null`, an empty id or one of only white space | that the function returned such an id |
+| a parent function returns `null` | that the function returned no route |
+| a parent function returns a route the model does not map | that the route is not mapped |
+| a declared shape has more than 64 entries, as when recipes name each other as parents in a circle | that the shape has more than 64 entries |
+
+The messages contain no id and no part of a route.
+
+### The canonical state of a stack model
+
+`CreateCanonicalState` shows the declared shape of a route in a window, as [every model's canonical state](#the-canonical-state) does.
+
+- **The window is the one the request names, or the active window when it names none.** Where the id names no window of the current state, the model adds a window under that id, after the others. Where none is named and the state has no window, it adds one under its `WindowId`. Window ids are compared ordinally and case-sensitively, as a state compares them.
+- **The root of the window is a stack** with the model's `StackId` and the entries of the declared shape, and the window has no modals. Whatever else the window showed is gone.
+- **The window is the active window of the state returned,** and the other windows are kept, the same windows.
+- **Equal arguments give equal states,** as long as the functions of the recipes return the same for the same arguments. The state depends on nothing of the current state but its windows and which of them is active.
+- A `null` state, route or metadata throws `ArgumentNullException`. A window id that is empty or only white space, and a route the model does not map, throw `ArgumentException` whose `ParamName` is `windowId` or `route`. The arguments are checked in the order they are given, and whether the route is mapped last.
+
+### Entry ids
+
+The id of each entry is what the entry id function of its recipe returns for the route. [An id says which occurrence of a route an entry is](#the-model), so the function returns the same id for equal routes and different ids for routes that are not equal: the example makes a game's id from its `GameId`, and gives home, which has no values, one fixed id. To keep routes that are not equal from being given the same id, the example begins the ids of each route type with a word of its own, and writes each value after its length, as `1:7` for `7`, so that where a value ends does not depend on what it holds. The word keeps two route types that have the same values apart, and the lengths keep the values of one route apart: without them, the mission `1` of the game `7/3` and the mission `3/1` of the game `7` would be given one id. The value itself is written as it is, so two values that differ in any character give different ids, as ids are compared. Ids are compared ordinally and case-sensitively, as a state compares them.
+
+- **An entry that the window showed under the same id, for an equal route, is the same occurrence.** That is no mistake: the navigation goes on, and the entry is put in again with the metadata the declared shape gives it. Showing the same game again in the same window is such a case.
+- **An id that the window uses for a route that is not equal is refused,** wherever in the window that entry is: in its root, whatever kind of node that is, in a modal or in the content of one. Whether the routes are equal is asked of the route of the entry that is there, with its `Equals`, given the route of the declared shape, and an exception it throws comes out unchanged.
+- **An id that two entries of the declared shape share is refused.**
+- **An id that an entry of another window has is refused,** also where that entry shows an equal route, since [an id is used once in the whole state](navigation-state.md#the-state).
+
+Each of the three refusals throws `InvalidOperationException`, whose message contains no id and no part of a route, and fails the navigation.
+
+An app whose windows can show the same route gives `Map` a function that also takes the id of the window, and puts that id in the id it returns. Every route type of a declared shape needs it, the ancestors too: a game in a second window is shown over a home of that window.
+
+```csharp
+using System.Globalization;
+using AdamE.AppNav;
+using AdamE.AppNav.Planning;
+using AdamE.AppNav.State;
+
+StackNavigationModel model = new StackNavigationModelBuilder(windowId: "main", stackId: "main-stack")
+    .Map<HomeRoute>((_, windowId) => $"home/{Id(windowId)}")
+    .Map<GameRoute>(
+        (game, windowId) => $"game/{Id(windowId)}/{Id(game.GameId)}",
+        recipe => recipe.Under(_ => new HomeRoute()))
+    .Build();
+
+NavigationState one = model.CreateCanonicalState(
+    NavigationState.Empty, new GameRoute("7"), RouteMetadata.Empty, windowId: null);
+NavigationState two = model.CreateCanonicalState(one, new GameRoute("7"), RouteMetadata.Empty, windowId: "second");
+
+foreach (WindowNode window in two.Windows)
+    Console.WriteLine(string.Join(", ", ((StackNode)window.Root!).Entries.Select(entry => entry.Id)));
+// home/4:main, game/4:main/1:7
+// home/6:second, game/6:second/1:7
+
+Console.WriteLine(two.ActiveWindowId);                   // second
+
+static string Id(string value) => $"{value.Length.ToString(CultureInfo.InvariantCulture)}:{value}";
+
+public sealed record HomeRoute : AppRoute;
+public sealed record GameRoute(string GameId) : AppRoute;
+```
+
+The function is given the id of the window the route is shown in, which is never `null`, for the route and for each of its ancestors.
+
+### Contextual changes of a stack model
+
+Contextual changes are not built yet. `TryCreateContextualState` returns `null` for every change and every state, so a planner that asks a stack model for a contextual state is always declined, and the standard planner then asks for the canonical state. It checks its arguments all the same: a `null` state, route or metadata throws `ArgumentNullException`, a change that is not a value of `ContextualChange` throws `ArgumentOutOfRangeException` whose `ParamName` is `change`, and a route the model does not map throws `ArgumentException` whose `ParamName` is `route`, in that order.
+
