@@ -163,25 +163,24 @@ await store.EnqueueAsync(RouterNavigationRequest.FromRoute(new ItemRoute(1), Nav
 await store.EnqueueAsync(RouterNavigationRequest.FromRoute(new ItemRoute(2), NavigationRequestSource.Push));
 await store.EnqueueAsync(RouterNavigationRequest.FromRoute(new ItemRoute(1), NavigationRequestSource.AppLink));
 
-Console.WriteLine(await store.HasDeferredRequestsAsync());   // True
+await DeferredNavigationRequestReplayer.ReplayAsync(store, OpenItemAsync); // Displays item 1, then item 2.
+Console.WriteLine(await store.HasDeferredRequestsAsync());                 // False
 
-await using (IDeferredNavigationRequestLease lease = await store.AcquireReplayLeaseAsync())
+// This console app displays each item as a line of text.
+static ValueTask<bool> OpenItemAsync(RouterNavigationRequest request, CancellationToken cancellationToken)
 {
-    Console.WriteLine(lease.Requests.Count);                 // 2: the repeat of the first was not added
-    for (var i = 0; i < lease.Requests.Count; i++)
-    {
-        if (lease.IsInvalidated)
-            break;
+    cancellationToken.ThrowIfCancellationRequested();
+    if (request.Route is not ItemRoute item)
+        return ValueTask.FromResult(false);
 
-        // Navigate to lease.Requests[i] here, and acknowledge it only when that succeeds.
-        await lease.AcknowledgeAsync(i);
-    }
+    Console.WriteLine($"Item {item.Id}");
+    return ValueTask.FromResult(true);
 }
-
-Console.WriteLine(await store.HasDeferredRequestsAsync());   // False
 
 public sealed record ItemRoute(int Id) : AppRoute;
 ```
+
+Call `DeferredNavigationRequestReplayer.ReplayAsync` when the app is ready, for example after sign-in. It takes one lease and passes each admitted request and the caller's cancellation token to the navigation callback. Return `true` when navigation succeeds, including a successful redirect. The replayer acknowledges that entry before attempting the next. Return `false` to leave the entry queued and continue with the next request. If navigation or acknowledgement throws, replay releases the lease and propagates the exception. The next replay can retry any entry still queued, including one whose navigation succeeded before its acknowledgement was cancelled.
 
 Every store keeps these rules:
 
