@@ -151,6 +151,19 @@ public sealed class RouteTemplateFormatTests
         Assert.Equal("/stores/north", template.Format(values));
     }
 
+    [Fact]
+    public void TheDictionaryComparerGetsTheFirstLookup()
+    {
+        var comparer = StringComparer.Create(CultureInfo.GetCultureInfo("tr-TR"), ignoreCase: true);
+        var values = new Dictionary<string, string>(comparer)
+        {
+            ["id"] = "A",
+            ["\u0131d"] = "B", // Dotless i matches the upper-case I under the Turkish comparer.
+        };
+
+        Assert.Equal("/B", RouteTemplate.Parse("/{Id}").Format(values));
+    }
+
     [Theory]
     [InlineData("STOREID", "StoreId")]
     [InlineData("StoreId", "STOREID")]
