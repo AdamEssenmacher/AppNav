@@ -134,7 +134,7 @@ public sealed class WindowNode : IEquatable<WindowNode>
         _modals = copy;
 
         // A read-only wrapper, so that a caller cannot cast Modals back to the array and change the window.
-        Modals = Array.AsReadOnly(copy);
+        Modals = new ReadOnlyListView<ModalNode>(copy);
     }
 
     /// <summary>

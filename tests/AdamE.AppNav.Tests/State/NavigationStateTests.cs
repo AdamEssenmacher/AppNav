@@ -370,11 +370,8 @@ public sealed class NavigationStateTests
         WindowNode[] source = [Window("main", "a"), Window("second", "b")];
         NavigationState state = new(source);
 
-        Assert.IsNotType<WindowNode[]>(state.Windows);
-        IList<WindowNode> list = Assert.IsAssignableFrom<IList<WindowNode>>(state.Windows);
-        Assert.True(list.IsReadOnly);
-        Assert.Throws<NotSupportedException>(() => list[0] = Window("other", "c"));
-        Assert.Throws<NotSupportedException>(() => list.Add(Window("other", "c")));
+        Assert.False(state.Windows is ICollection<WindowNode>);
+        Assert.False(state.Windows is System.Collections.ICollection);
         Assert.Same(state.Windows, state.Windows);
     }
 

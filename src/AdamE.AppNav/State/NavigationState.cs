@@ -135,7 +135,7 @@ public sealed class NavigationState : IEquatable<NavigationState>
         _windows = copy;
 
         // A read-only wrapper, so that a caller cannot cast Windows back to the array and change the state.
-        Windows = Array.AsReadOnly(copy);
+        Windows = new ReadOnlyListView<WindowNode>(copy);
         ActiveWindow = active < 0 ? null : copy[active];
     }
 
