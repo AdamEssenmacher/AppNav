@@ -484,8 +484,8 @@ public sealed class RouteTableQueryTests
         return query.ToString();
     }
 
-    // Matches a new Uri each time, made before measuring so that only the matches are counted, after enough matches
-    // for the code under test to be compiled.
+    // After warm-up, call makeUri once per match before measuring each round. A caller can reuse a Uri or supply
+    // fresh instances so that a query cached by System.Uri in one round cannot hide allocations in the next.
     private static long AllocatedBytesPerMatch(RouteTable table, Func<Uri> makeUri, bool success = true)
     {
         const int Calls = 20;
