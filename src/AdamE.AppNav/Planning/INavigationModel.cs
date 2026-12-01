@@ -48,14 +48,15 @@ namespace AdamE.AppNav.Planning;
 /// <para>
 /// <b>Route entries.</b> The entry a model makes for the route, or goes back to, carries the metadata the model is
 /// given: an entry that was there and that the model goes back to is put in again with the metadata given, under the id
-/// it had. An entry a model makes for another route, as for a screen the declared shape shows under the route, does not
-/// carry it, since that metadata was meant for the route that was asked for; what metadata such an entry has is the
-/// model's to decide. A model chooses the id of each route entry it adds. The id must be one that no other entry of the
-/// state it returns has, the entries of the windows it does not touch included, since the id of an entry is used once
-/// in the whole state: a state that repeats one cannot be made, and the exception fails the navigation. An entry's id
-/// says which occurrence of its route it is. An entry that a model carries over from the current state keeps its id,
-/// and a model gives an entry it makes an id that the current state has only when it means that occurrence, as when a
-/// canonical state shows a screen that the model showed in that window before.
+/// it had. An entry a model makes or keeps for another route, as for a screen the declared shape shows under the route,
+/// does not carry it, since that metadata was meant for the route that was asked for; what metadata such an entry has
+/// is the model's to decide. A model chooses the id of each route entry it adds. The id must be one that no other entry
+/// of the state it returns has, the entries of the windows it does not touch included, since the id of an entry is used
+/// once in the whole state: a state that repeats one cannot be made, and the exception fails the navigation. An entry's
+/// id says which occurrence of its route it is. An entry that a model carries over from the current state keeps its id.
+/// A model gives an entry it makes an id that the current state has only when it means that occurrence, as when a
+/// canonical state shows a screen that the model showed in that window before, and never the id of an entry for another
+/// route.
 /// </para>
 /// <para>
 /// <b>Failing.</b> A model that cannot make the canonical state for a route it maps throws; it does not return a state

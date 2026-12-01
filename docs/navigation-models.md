@@ -54,25 +54,25 @@ public sealed class ShopModel : INavigationModel
         // The window the request names. With none named it is the active one, or a window of its own where the
         // state has no window.
         string id = windowId ?? currentState.ActiveWindowId ?? "main";
+        WindowNode? shown = currentState.FindWindow(id);
 
-        // Ids that hold the id of the window, so that two windows can show the same route.
+        // Where the window shows a stack of this model's shape, its root is carried over, under its id: it is the
+        // same home. Otherwise a home is made, under an id of its own, as every item is.
+        RouteEntry root = shown is { Root: StackNode stack } && IsShopStack(stack)
+            ? stack.Entries[0]
+            : new RouteEntry($"home-{Guid.NewGuid():N}", new HomeRoute());
+
         List<RouteEntry> entries = route switch
         {
-            HomeRoute => [new RouteEntry($"{id}:home", route, metadata)],
-            ItemRoute item =>
-            [
-                new RouteEntry($"{id}:home", new HomeRoute()),
-                new RouteEntry($"{id}:item:{item.Id}", item, metadata),
-            ],
+            HomeRoute => [root.WithMetadata(metadata)],
+            ItemRoute => [root, new RouteEntry($"item-{Guid.NewGuid():N}", route, metadata)],
             _ => throw new NotSupportedException("This model does not map the route."),
         };
 
-        // The window is made anew, so what it showed is gone, its modals included. The other windows are kept,
-        // and the window the route is shown in is the active one.
+        // The window is made anew, so whatever else it showed is gone, its modals included. The other windows are
+        // kept, and the window the route is shown in is the active one.
         WindowNode window = new(id, new StackNode("root", entries));
-        NavigationState state = currentState.FindWindow(id) is null
-            ? currentState.AddWindow(window)
-            : currentState.WithWindow(window);
+        NavigationState state = shown is null ? currentState.AddWindow(window) : currentState.WithWindow(window);
         return state.WithActiveWindow(id);
     }
 
@@ -85,8 +85,9 @@ public sealed class ShopModel : INavigationModel
         if (!Maps(route))
             throw new NotSupportedException("This model does not map the route.");
 
-        // Where the app is, is the active window. This model adds only to a stack with no modal over it.
-        if (currentState.ActiveWindow is not { Root: StackNode stack, Modals.Count: 0 } window)
+        // Where the app is, is the active window. This model changes only a stack of its own shape, with no modal
+        // over it. A stack of another shape is not its to change.
+        if (currentState.ActiveWindow is not { Root: StackNode stack, Modals.Count: 0 } window || !IsShopStack(stack))
             return null;
 
         // Home is not pushed. Asked for where it is on top, its entry stays, under its id, and is given the
@@ -111,6 +112,10 @@ public sealed class ShopModel : INavigationModel
 
         return changed is null ? null : currentState.WithWindow(window.WithRoot(changed));
     }
+
+    // The shape this model declares: home as the root, and nothing but items over it.
+    private static bool IsShopStack(StackNode stack) =>
+        stack.Entries[0].Route is HomeRoute && stack.Entries.Skip(1).All(entry => entry.Route is ItemRoute);
 }
 
 public sealed record HomeRoute : AppRoute;
@@ -121,9 +126,9 @@ public sealed record HelpRoute : AppRoute;
 - **A model decides; it changes nothing.** It reads what it is given and returns a state. Whether that state is ever shown is not its concern: the planner can choose another, and the navigation can fail or be cancelled. So a model must not keep a record of what it returned as if it had happened, and must not change the app's state as a side effect.
 - **A model returns without waiting for anything.** Its methods are given no token and are not asynchronous.
 - **`Maps` says whether the model shows a route.** Its answer depends on the route alone: equal routes get the same answer, every time. A planner asks a model for a state only for a route the model maps, and a model that is asked for another throws.
-- **A model chooses the id of each route entry it adds.** The id must be one that no other entry of the state it returns has, since [the id of an entry is used once in the whole state](navigation-state.md#the-state): a state that repeats one cannot be made, and the exception fails the navigation. That counts the entries of the windows the model does not touch. The example puts the id of the window in the ids of its canonical entries, so that two windows it made can show the same route. That does not help against an entry that something else made under the same id in another window: the state cannot then be made, and the navigation fails.
-- **An entry's id says which occurrence of its route it is.** An entry that a model carries over from the current state keeps its id. A model gives an entry it makes an id that the current state has only when it means that occurrence: the example's canonical state shows home under the same id each time it makes a window, so in a window this model made it is the same home, and gives each pushed item an id of its own, so the same item pushed twice is two occurrences.
-- **The entry a model makes for the route, or goes back to, carries the metadata the model is given.** An entry that was there and that the model goes back to is put in again with the metadata given, under the id it had, as the example does for home. An entry a model makes for another route, as the example makes one for home under an item, does not carry it, since that metadata was meant for the route that was asked for. What metadata such an entry has is the model's to decide: the example gives it none.
+- **A model chooses the id of each route entry it adds.** The id must be one that no other entry of the state it returns has, since [the id of an entry is used once in the whole state](navigation-state.md#the-state): a state that repeats one cannot be made, and the exception fails the navigation. That counts the entries of the windows the model does not touch. The example makes each id from a new `Guid`, so that none it makes is used anywhere else.
+- **An entry's id says which occurrence of its route it is.** An entry that a model carries over from the current state keeps its id. A model gives an entry it makes an id that the current state has only when it means that occurrence, and never the id of an entry for another route. The example gives a new entry a new id: for a canonical state it carries over the home that is the root of the window's stack, where that stack has the model's shape, so it is the same home, and makes every other entry under a new id, so the same item shown twice is two occurrences. The home it carries over or goes back to keeps its id, also where it is put in again with other metadata.
+- **The entry a model makes for the route, or goes back to, carries the metadata the model is given.** An entry that was there and that the model goes back to is put in again with the metadata given, under the id it had, as the example does for home. An entry a model makes or keeps for another route, as the example has home under an item, does not carry it, since that metadata was meant for the route that was asked for. What metadata such an entry has is the model's to decide: the example leaves a home it carries over the metadata it had, and gives a home it makes none.
 - **A model that cannot make the canonical state for a route it maps throws.** It does not return a state that does not show the route. An exception a model throws fails the navigation, and the state the app is in does not change.
 - **The calls can come from any thread,** and a model that several routers share can be called by them at once. A model that holds nothing that changes, as the example holds nothing at all, is safe to share.
 
@@ -157,6 +162,6 @@ A model is never given a `null` state, route or metadata. `metadata` is the [rou
 | `ReplaceTop` | the route is put in place of what is on top | `ReplaceCurrent` |
 
 - **A model is given the change, not the disposition.** What `Auto` means is decided by the planner that asks the model.
-- **A model that cannot make the change returns `null`, and does not throw.** The current state can be one that another model made, or one with no window. The planner that asked can then ask for the canonical state instead, as the standard planner does. The example declines to put an item in place of its root, to change a window that shows a modal, and to change a root that is not a stack.
+- **A model that cannot make the change returns `null`, and does not throw.** The current state can be one that another model made, or one with no window. The planner that asked can then ask for the canonical state instead, as the standard planner does. The example declines to put an item in place of its root, to change a window that shows a modal, and to change a root that does not have its shape: one that is not a stack, or a stack that is not home with nothing but items over it.
 - **What a change does to the entries that are there is the model's to decide.** Where home is asked for and home is on top, the example adds nothing: it keeps the entry that is there, with the metadata given. Where home is asked for over an item, it declines.
 - The numbers of the changes, `Push` 0 and `ReplaceTop` 1, are fixed once released; code that stores a change should store its name.

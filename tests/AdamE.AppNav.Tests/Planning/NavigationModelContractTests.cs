@@ -79,7 +79,8 @@ public sealed class NavigationModelContractTests
     }
 
     // The state is the whole state: the window the request names is the one that changes, and becomes the active
-    // one, and the others are kept. Both windows show the settings screen, each under an id of its own.
+    // one, and the others are kept. The settings screen that window showed as its root is carried over, the same
+    // entry, and each window has its own.
     [Fact]
     public void AModelCanShowTheRouteInTheWindowNamedAndKeepTheOthers()
     {
@@ -94,8 +95,25 @@ public sealed class NavigationModelContractTests
         Assert.Equal("second", state.ActiveWindowId);
         var stack = Assert.IsType<StackNode>(state.ActiveWindow!.Root);
         Assert.Equal(new ProductRoute("42"), stack.Top.Route);
-        Assert.Equal(new SettingsRoute(), stack.Entries[0].Route);
+        Assert.Same(((StackNode)current.Windows[1].Root!).Entries[0], stack.Entries[0]);
         Assert.NotEqual(((StackNode)state.Windows[0].Root!).Entries[0].Id, stack.Entries[0].Id);
+    }
+
+    // An entry's id says which occurrence of its route it is. Where the window shows something that is not this
+    // model's, nothing of it is carried over, and no entry is made under an id that was there, whatever the id was.
+    [Fact]
+    public void AModelCanMakeEveryEntryUnderANewIdWhereTheWindowShowsWhatIsNotItsOwn()
+    {
+        INavigationModel model = new ShopModel();
+        NavigationState current = SearchStack();
+
+        NavigationState state = model.CreateCanonicalState(
+            current, new ProductRoute("42"), RouteMetadata.Empty, windowId: null);
+
+        var stack = (StackNode)Assert.Single(state.Windows).Root!;
+        Assert.Equal(new SettingsRoute(), stack.Entries[0].Route);
+        Assert.Equal(new ProductRoute("42"), stack.Entries[1].Route);
+        Assert.DoesNotContain(stack.Entries, entry => entry.Id is "main:settings" or "detail");
     }
 
     // With no window named, the route is shown in the active window, which need not be the first.
@@ -195,7 +213,8 @@ public sealed class NavigationModelContractTests
 
     // A model that cannot make the change from the current state returns null and does not throw: this one never
     // puts a product in place of its root, has nothing to add to in a state with no window, changes no window that
-    // shows a modal, does not know a shape another model made, and does not show its root over a product.
+    // shows a modal, does not know a shape another model made, be it a branch host, a stack whose root is not its
+    // own or a stack with something else than products over its root, and does not show its root over a product.
     [Fact]
     public void AModelCanDeclineAChangeItCannotMake()
     {
@@ -218,6 +237,18 @@ public sealed class NavigationModelContractTests
             model.TryCreateContextualState(NavigationState.Empty, route, RouteMetadata.Empty, ContextualChange.Push));
         Assert.Null(model.TryCreateContextualState(underAModal, route, RouteMetadata.Empty, ContextualChange.Push));
         Assert.Null(model.TryCreateContextualState(tabs, route, RouteMetadata.Empty, ContextualChange.Push));
+        Assert.Null(
+            model.TryCreateContextualState(SearchStack(), route, RouteMetadata.Empty, ContextualChange.Push));
+        Assert.Null(
+            model.TryCreateContextualState(SearchStack(), route, RouteMetadata.Empty, ContextualChange.ReplaceTop));
+        NavigationState searchOverSettings = Home().WithWindow(
+            Home().ActiveWindow!.WithRoot(
+                ((StackNode)Home().ActiveWindow!.Root!).Push(new RouteEntry("search", new SearchRoute()))));
+        Assert.Null(
+            model.TryCreateContextualState(searchOverSettings, route, RouteMetadata.Empty, ContextualChange.Push));
+        Assert.Null(
+            model.TryCreateContextualState(
+                searchOverSettings, route, RouteMetadata.Empty, ContextualChange.ReplaceTop));
         Assert.Null(
             model.TryCreateContextualState(
                 underAModal, new SettingsRoute(), RouteMetadata.Empty, ContextualChange.Push));
@@ -279,6 +310,23 @@ public sealed class NavigationModelContractTests
             [new WindowNode("main", new StackNode("root", [new RouteEntry("main:settings", new SettingsRoute())]))]);
     }
 
+    // A state that something else made: a stack whose root is not the settings screen, although its id reads as if
+    // it were.
+    private static NavigationState SearchStack()
+    {
+        return new NavigationState(
+        [
+            new WindowNode(
+                "main",
+                new StackNode(
+                    "root",
+                    [
+                        new RouteEntry("main:settings", new SearchRoute()),
+                        new RouteEntry("detail", new SearchRoute()),
+                    ])),
+        ]);
+    }
+
     private static NavigationState TwoWindows()
     {
         return Home().AddWindow(
@@ -303,28 +351,28 @@ public sealed class NavigationModelContractTests
             RouteMetadata metadata,
             string? windowId)
         {
-            // The window the request names. With none named it is the active one, or a window of its own where
-            // the state has no window.
+            // The window the request names. With none named it is the active one, or a window of its own where the
+            // state has no window.
             string id = windowId ?? currentState.ActiveWindowId ?? "main";
+            WindowNode? shown = currentState.FindWindow(id);
 
-            // Ids that hold the id of the window, so that two windows can show the same route.
+            // Where the window shows a stack of this model's shape, its root is carried over, under its id: it is
+            // the same settings screen. Otherwise one is made, under an id of its own, as every product is.
+            RouteEntry root = shown is { Root: StackNode stack } && IsShopStack(stack)
+                ? stack.Entries[0]
+                : new RouteEntry($"settings-{Guid.NewGuid():N}", new SettingsRoute());
+
             List<RouteEntry> entries = route switch
             {
-                SettingsRoute => [new RouteEntry($"{id}:settings", route, metadata)],
-                ProductRoute product =>
-                [
-                    new RouteEntry($"{id}:settings", new SettingsRoute()),
-                    new RouteEntry($"{id}:product:{product.Id}", product, metadata),
-                ],
+                SettingsRoute => [root.WithMetadata(metadata)],
+                ProductRoute => [root, new RouteEntry($"product-{Guid.NewGuid():N}", route, metadata)],
                 _ => throw new NotSupportedException("This model does not map the route."),
             };
 
-            // The window is made anew, so what it showed is gone, its modals included. The other windows are kept,
-            // and the window the route is shown in is the active one.
+            // The window is made anew, so whatever else it showed is gone, its modals included. The other windows are
+            // kept, and the window the route is shown in is the active one.
             WindowNode window = new(id, new StackNode("root", entries));
-            NavigationState state = currentState.FindWindow(id) is null
-                ? currentState.AddWindow(window)
-                : currentState.WithWindow(window);
+            NavigationState state = shown is null ? currentState.AddWindow(window) : currentState.WithWindow(window);
             return state.WithActiveWindow(id);
         }
 
@@ -337,9 +385,13 @@ public sealed class NavigationModelContractTests
             if (!Maps(route))
                 throw new NotSupportedException("This model does not map the route.");
 
-            // Where the app is, is the active window. This model adds only to a stack with no modal over it.
-            if (currentState.ActiveWindow is not { Root: StackNode stack, Modals.Count: 0 } window)
+            // Where the app is, is the active window. This model changes only a stack of its own shape, with no
+            // modal over it. A stack of another shape is not its to change.
+            if (currentState.ActiveWindow is not { Root: StackNode stack, Modals.Count: 0 } window ||
+                !IsShopStack(stack))
+            {
                 return null;
+            }
 
             // The settings screen is not pushed. Asked for where it is on top, its entry stays, under its id, and
             // is given the metadata that came with the route. Asked for over a product, the model declines.
@@ -363,6 +415,13 @@ public sealed class NavigationModelContractTests
             };
 
             return changed is null ? null : currentState.WithWindow(window.WithRoot(changed));
+        }
+
+        // The shape this model declares: the settings screen as the root, and nothing but products over it.
+        private static bool IsShopStack(StackNode stack)
+        {
+            return stack.Entries[0].Route is SettingsRoute &&
+                stack.Entries.Skip(1).All(entry => entry.Route is ProductRoute);
         }
     }
 }
