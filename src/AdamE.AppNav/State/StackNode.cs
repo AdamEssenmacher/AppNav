@@ -97,7 +97,7 @@ public sealed class StackNode : NavigationNode, IEquatable<StackNode>
         _entries = copy;
 
         // A read-only wrapper, so that a caller cannot cast Entries back to the array and change the stack.
-        Entries = Array.AsReadOnly(copy);
+        Entries = new ReadOnlyListView<RouteEntry>(copy);
     }
 
     /// <summary>

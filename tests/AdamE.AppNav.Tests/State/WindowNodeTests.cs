@@ -248,11 +248,8 @@ public sealed class WindowNodeTests
         ModalNode[] source = [Modal("a"), Modal("b")];
         WindowNode window = new("main", null, source);
 
-        Assert.IsNotType<ModalNode[]>(window.Modals);
-        IList<ModalNode> list = Assert.IsAssignableFrom<IList<ModalNode>>(window.Modals);
-        Assert.True(list.IsReadOnly);
-        Assert.Throws<NotSupportedException>(() => list[0] = Modal("c"));
-        Assert.Throws<NotSupportedException>(() => list.Add(Modal("c")));
+        Assert.False(window.Modals is ICollection<ModalNode>);
+        Assert.False(window.Modals is System.Collections.ICollection);
         Assert.Same(window.Modals, window.Modals);
     }
 

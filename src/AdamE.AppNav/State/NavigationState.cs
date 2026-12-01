@@ -35,6 +35,7 @@ public sealed class NavigationState : IEquatable<NavigationState>
         "branch, selected or not, and in both columns of a split, a modal's own entry included.";
 
     private readonly WindowNode[] _windows;
+    private readonly Dictionary<string, int> _windowPositions;
 
     /// <summary>
     /// Initializes a state with the given windows, of which the first is the active one.
@@ -125,28 +126,17 @@ public sealed class NavigationState : IEquatable<NavigationState>
 
         ThrowIfAnEntryIdIsUsedTwice(copy);
 
+        _windowPositions = positions;
         var active = -1;
         if (activeRequired)
-        {
-            ArgumentNullException.ThrowIfNull(activeWindowId);
-            if (!positions.TryGetValue(activeWindowId, out active))
-            {
-                throw new ArgumentException(
-                    "The active window id is not the id of a window of the state. Ids are compared ordinally and " +
-                    "case-sensitively, and nothing is trimmed. A state with no windows has no active window: use " +
-                    "NavigationState.Empty.",
-                    nameof(activeWindowId));
-            }
-        }
+            active = RequireActiveWindowPosition(activeWindowId);
         else if (copy.Length > 0)
-        {
             active = 0;
-        }
 
         _windows = copy;
 
         // A read-only wrapper, so that a caller cannot cast Windows back to the array and change the state.
-        Windows = Array.AsReadOnly(copy);
+        Windows = new ReadOnlyListView<WindowNode>(copy);
         ActiveWindow = active < 0 ? null : copy[active];
     }
 
@@ -180,20 +170,16 @@ public sealed class NavigationState : IEquatable<NavigationState>
     public WindowNode? FindWindow(string id)
     {
         ArgumentNullException.ThrowIfNull(id);
-        foreach (WindowNode window in _windows)
-        {
-            if (string.Equals(window.Id, id, StringComparison.Ordinal))
-                return window;
-        }
-
-        return null;
+        return _windowPositions.TryGetValue(id, out int position) ? _windows[position] : null;
     }
 
     /// <summary>
     /// Returns a state like this one with another window active.
     /// </summary>
     /// <param name="activeWindowId">The id of the window to make active, which must be one of the windows.</param>
-    /// <returns>The new state, with the windows of this one. This state is unchanged.</returns>
+    /// <returns>
+    /// A state sharing these windows, or this instance if the requested window is already active.
+    /// </returns>
     /// <exception cref="ArgumentNullException">
     /// <paramref name="activeWindowId"/> is <see langword="null"/>.
     /// </exception>
@@ -202,7 +188,30 @@ public sealed class NavigationState : IEquatable<NavigationState>
     /// </exception>
     public NavigationState WithActiveWindow(string activeWindowId)
     {
-        return new NavigationState(_windows, activeWindowId);
+        WindowNode activeWindow = _windows[RequireActiveWindowPosition(activeWindowId)];
+        return ReferenceEquals(activeWindow, ActiveWindow) ? this : new NavigationState(this, activeWindow);
+    }
+
+    // Both states own the same validated window set. Changing the selection needs no further tree walk.
+    private NavigationState(NavigationState source, WindowNode activeWindow)
+    {
+        _windows = source._windows;
+        _windowPositions = source._windowPositions;
+        Windows = source.Windows;
+        ActiveWindow = activeWindow;
+    }
+
+    private int RequireActiveWindowPosition(string? activeWindowId)
+    {
+        ArgumentNullException.ThrowIfNull(activeWindowId);
+        if (_windowPositions.TryGetValue(activeWindowId, out int position))
+            return position;
+
+        throw new ArgumentException(
+            "The active window id is not the id of a window of the state. Ids are compared ordinally and " +
+            "case-sensitively, and nothing is trimmed. A state with no windows has no active window: use " +
+            "NavigationState.Empty.",
+            nameof(activeWindowId));
     }
 
     /// <summary>

@@ -306,6 +306,8 @@ public sealed record HomeRoute : AppRoute;
 public sealed record ItemRoute(int Id) : AppRoute;
 ```
 
+Switching the active window reuses the validated windows and their contents. If the named window is already active, `WithActiveWindow` returns the same state instance.
+
 A state is valid from the moment it exists. Three rules hold for every state, and a state that would break one cannot be made:
 
 - **The ids of its windows are distinct**, so that an id names one window.
@@ -384,7 +386,7 @@ public sealed record ItemsRoute : AppRoute;
 public sealed record ItemRoute(int Id) : AppRoute;
 ```
 
-- A copy is made by the type's constructor, so every rule of the type holds for it, and a copy that would break one is refused. The exception is the one the constructor throws, except where a method can name the mistake in its own terms, as the next points say. Nothing can make a part of the state that its constructor would refuse.
+- `WithActiveWindow` returns the same state if the requested window is already active. When the selection changes, it shares the validated windows with the original state. Other copy methods use the type's constructor to enforce its rules. The exception is the one the constructor throws, except where a method can name the mistake in its own terms, as the next points say. Nothing can make a part of the state that its constructor would refuse.
 - A copy keeps the id of the original. An id names a place in the structure, so a part with another id is a new part: make it with the constructor.
 - `Push` throws `ArgumentException` whose `ParamName` is `entry` for an entry whose id an entry of the stack already has, and `ArgumentNullException` with the same `ParamName` for a `null` one. `Pop` throws `InvalidOperationException` for a stack of one entry, since a stack always has at least one: check `Entries.Count` first, and where the last entry goes, remove the stack from what holds it. `PushModal` and `PopModal` are their counterparts for the modals of a window: `PushModal` throws `ArgumentException` whose `ParamName` is `modal` for a modal whose id the window already has, and `ArgumentNullException` with the same `ParamName` for a `null` one, and `PopModal` throws `InvalidOperationException` for a window with no modals.
 - `WithBranch` replaces the branch with the given id. It throws `ArgumentException` with `ParamName` set to `branch` if the host has no branch with that id or if the replacement would make the host deeper than 64 nodes. `WithBranches` keeps the selected and default branch ids. If the supplied branches omit either id, it throws `ArgumentException` with `ParamName` set to `branches`. To change the branches and the selection together, make a new host.
