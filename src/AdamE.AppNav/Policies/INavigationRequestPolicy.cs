@@ -11,6 +11,8 @@ namespace AdamE.AppNav.Policies;
 /// An app supplies any number of policies, or none. A policy is where the app says whether a request is allowed as
 /// it is: a policy that sends a request for a screen that needs a signed-in user to the sign-in screen is one. A
 /// request transformer, which runs before the route is known, is for putting a request into the form the app uses.
+/// The library supplies one policy, the <see cref="AccessGateNavigationPolicy"/>, for screens that need a signed-in
+/// user.
 /// </para>
 /// <para>
 /// <b>When policies run.</b> They run for a navigation, once its request has been resolved to a route, in the order
@@ -40,8 +42,8 @@ namespace AdamE.AppNav.Policies;
 /// asked for, and puts in what it wants kept, with <see cref="RouterNavigationRequest.WithMetadata(RouteMetadata)"/>.
 /// The disposition and the window the request named stay as well, unless the policy changes them with
 /// <see cref="RouterNavigationRequest.WithDisposition(RouterNavigationDisposition)"/> or
-/// <see cref="RouterNavigationRequest.WithWindowId(string)"/>: a request that asked to replace what is on top still asks
-/// for that at the sign-in screen.
+/// <see cref="RouterNavigationRequest.WithWindowId(string)"/>: a request that asked to replace what is on top still
+/// asks for that at the sign-in screen.
 /// </para>
 /// <para>
 /// <b>How the request arrived stays.</b> The source, the time and the provenance of a request say how it arrived,

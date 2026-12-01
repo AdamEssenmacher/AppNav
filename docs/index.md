@@ -2,6 +2,7 @@
 
 AppNav is under construction, and nothing is published yet. Guides and API documentation arrive with the code they describe.
 
+- [The access gate](access-gate.md): the request policy the library supplies for screens that need a signed-in user, which sends a navigation that is not allowed to another route and keeps the request for later where the app says so, with the evaluator the app writes for it and the decision the evaluator returns.
 - [Architecture](architecture.md): the design, the path of one navigation, the layers of the core library, package boundaries and invariants.
 - [Navigation state](navigation-state.md): route entries, the leaves of the state, each one occurrence of a route with its metadata and an id, stacks of them, branch hosts, such as tabs, split layouts of two columns, modals and windows, the state that holds them, with the rules that make a state valid, and how to make a changed copy of each.
 - [Planning](planning.md): the navigation plan, which holds the state an operation is to lead to, and the planner that makes one, with what it is given.
