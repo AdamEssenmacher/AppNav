@@ -25,15 +25,22 @@ namespace AdamE.AppNav.Policies;
 /// the navigation: the gate throws <see cref="InvalidOperationException"/>.
 /// </para>
 /// <para>
-/// <b>The route it sends to is allowed.</b> A redirect runs the transformers and the policies again, so the evaluator
-/// is asked about the request the gate is then given, and must allow it. Where nothing before the gate changes the
-/// copy, that is the request for the route the evaluator sent the navigation to. Where a transformer or a policy before
-/// the gate sends the copy on to another route, the evaluator is asked about that route, and must allow it too: an
-/// evaluator that allows only the sign-in screen, behind a policy that sends the sign-in screen on to an onboarding
-/// screen, sends the navigation back to the sign-in screen, which is a loop. A decision that redirects to a route that
-/// equals the one the request already resolved to is a mistake of the evaluator, and fails the navigation: the gate
-/// throws <see cref="InvalidOperationException"/>, and that call of the gate keeps no request. A request the gate kept
-/// when it sent the navigation there stays in the store.
+/// <b>Being asked about where it sent a request.</b> A redirect runs the transformers and the policies again, so when
+/// the navigation gets as far as the gate again, the evaluator is asked about the request the gate is then given. The
+/// simple pattern is to allow it: where nothing before the gate changes the copy, that is the request for the route the
+/// evaluator sent the navigation to, such as the sign-in screen. An evaluator can also send that request on, as from
+/// the sign-in screen to a screen that chooses how to sign in, and allow the request for that one. It sends it on with
+/// <see cref="NavigationAccessDecision.Redirect"/>: with <see cref="NavigationAccessDecision.DeferAndRedirect"/> the
+/// gate would hand the store the request for the sign-in screen, to be replayed later. Its redirects are held by the
+/// rules for every policy: each counts toward the bound on redirects, a redirect beyond the bound fails the navigation,
+/// and so does a redirect to a target the navigation has had before, which is a loop. The gate has a rule of its own: a
+/// decision that redirects to a route that equals the one the request already resolved to is a mistake of the
+/// evaluator, and fails the navigation: the gate throws <see cref="InvalidOperationException"/>, and that call of the
+/// gate keeps no request. A request the gate kept when it sent the navigation there stays in the store. Where a
+/// transformer or a policy before the gate sends the copy on to another route, and the navigation gets as far as the
+/// gate, the evaluator is asked about that route: an evaluator that allows only the sign-in screen, behind a policy
+/// that sends the sign-in screen on to an onboarding screen, sends the navigation back to the sign-in screen, which is
+/// a loop.
 /// </para>
 /// <para>
 /// <b>Refusing.</b> An evaluator refuses a request by throwing. The gate does not catch the exception, so it fails the

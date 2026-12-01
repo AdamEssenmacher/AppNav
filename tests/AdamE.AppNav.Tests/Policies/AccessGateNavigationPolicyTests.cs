@@ -14,8 +14,8 @@ public sealed class AccessGateNavigationPolicyTests
         "request by throwing.";
 
     private const string SameRouteMessage =
-        "The access evaluator redirected a request to the route it already resolved to. An evaluator must allow a " +
-        "request for the route it sends to.";
+        "The access evaluator redirected a request to the route it already resolved to. An evaluator allows a " +
+        "request, sends it to another route than the one it resolved to, or refuses it by throwing.";
 
     private static readonly RouteMetadataKey<string> Campaign = new("campaign");
     private static readonly RouteMetadataKey<string> ReturnTo = new("return-to");
@@ -391,8 +391,8 @@ public sealed class AccessGateNavigationPolicyTests
         Assert.Equal(0, store.Calls);
     }
 
-    // An evaluator must allow a request for the route it sends to. One that redirects a request to the route it
-    // already resolved to has made a mistake, whichever way the request was made, and nothing is kept.
+    // An evaluator that redirects a request to the route it already resolved to has made a mistake, whichever way
+    // the request was made, and nothing is kept.
     [Theory]
     [InlineData(false, false)]
     [InlineData(false, true)]
@@ -698,6 +698,35 @@ public sealed class AccessGateNavigationPolicyTests
         Assert.Same(link, lease.Requests[0]);
         Assert.Same(sent, lease.Requests[1]);
         Assert.Same(back, lease.Requests[2]);
+    }
+
+    // An evaluator need not allow the route it sends to: it can send that request on to a third route and allow
+    // that one. Each target is another, so the gate takes every decision.
+    [Fact]
+    public async Task AnEvaluatorCanSendTheRouteItSentToOnToAThird()
+    {
+        var store = new RecordingStore();
+        var gate = new AccessGateNavigationPolicy(
+            new Evaluator(context => context.Route switch
+            {
+                AccountRoute => NavigationAccessDecision.Redirect(new SignInRoute()),
+                SignInRoute => NavigationAccessDecision.Redirect(new HintedRoute("choose")),
+                _ => NavigationAccessDecision.Allow(),
+            }),
+            store);
+        RouterNavigationRequest link = Link("/account");
+
+        RouterNavigationRequest first = await gate.ApplyAsync(
+            Context(link, new AccountRoute()), TestContext.Current.CancellationToken);
+        RouterNavigationRequest second = await gate.ApplyAsync(
+            Context(first, new SignInRoute()), TestContext.Current.CancellationToken);
+        RouterNavigationRequest third = await gate.ApplyAsync(
+            Context(second, new HintedRoute("choose")), TestContext.Current.CancellationToken);
+
+        Assert.Equal(new SignInRoute(), first.Route);
+        Assert.Equal(new HintedRoute("choose"), second.Route);
+        Assert.Same(second, third);
+        Assert.Equal(0, store.Calls);
     }
 
     // A null context fails through the task, like every failure of the gate: the call itself does not throw.

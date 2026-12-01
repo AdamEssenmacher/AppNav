@@ -8,6 +8,8 @@ An `AccessGateNavigationPolicy` is made from an `INavigationAccessEvaluator`, wh
 
 This evaluator sends every request to the sign-in screen while no user is signed in. A request from outside the app, such as a link, is kept, so that it can be replayed once the user has signed in, and a request from inside the app is dropped. The sources are grouped [as the requests guide groups them](requests.md#sources).
 
+The example exercises the policy only: it calls the gate itself, as a router does in an app, and carries out no navigation. In an app the replay gives each request of the lease to the router, which runs the gate, and [acknowledges the request only when that navigation succeeds](requests.md#keeping-requests-for-later). A request that is not acknowledged stays in the store and is replayed again. The example acknowledges the link where an app would, after the navigation.
+
 ```csharp
 using AdamE.AppNav;
 using AdamE.AppNav.Policies;
@@ -43,7 +45,12 @@ await using (IDeferredNavigationRequestLease lease = await store.AcquireReplayLe
     Console.WriteLine(lease.Requests.Count);                // 1
     Console.WriteLine(ReferenceEquals(kept, link));         // True
     Console.WriteLine(ReferenceEquals(allowed, link));      // True
+
+    // An app navigates to the request here, with its router, and acknowledges it only when that succeeds.
+    await lease.AcknowledgeAsync(0);
 }
+
+Console.WriteLine(await store.HasDeferredRequestsAsync());  // False
 
 public sealed class SignedInOnly(Func<bool> signedIn) : INavigationAccessEvaluator
 {
@@ -93,7 +100,9 @@ An `INavigationAccessEvaluator` is the app's part of the gate. Its one method, `
 - **The gate calls the evaluator once each time the gate is given a request:** once the request has been resolved to a route, and again for the request a redirect led to, the gate's own redirect included, when the navigation gets as far as the gate again. The context is never `null`.
 - **The destination is the context's.** An evaluator reads where the request goes from the `Route` and `Metadata` of the context, not from the request, whose route is `null` when it was made for a URI.
 - **An evaluator returns a decision,** which is not `null`. One that returns `null` fails the navigation.
-- **An evaluator allows the route it sends to.** A redirect runs the transformers and the policies again, so the evaluator is asked about the request the gate is then given, and must allow it. Where nothing before the gate changes the copy, that is the request for the route the evaluator sent the navigation to, as the example allows a request for the sign-in screen. Where a transformer or a policy before the gate sends the copy on to another route, the evaluator is asked about that route, and must allow it too: an evaluator that allows only the sign-in screen, behind a policy that sends the sign-in screen on to an onboarding screen, sends the navigation back to the sign-in screen, which is a loop. A decision that redirects to a route that equals the one the request already resolved to fails the navigation, and that call of the gate keeps no request. A request the gate kept when it sent the navigation there stays in the store.
+- **An evaluator is asked about where it sent a request.** A redirect runs the transformers and the policies again, so when the navigation gets as far as the gate again, the evaluator is asked about the request the gate is then given. The simple pattern is to allow it: where nothing before the gate changes the copy, that is the request for the route the evaluator sent the navigation to, as the example allows a request for the sign-in screen. An evaluator can also send that request on, as from the sign-in screen to a screen that chooses how to sign in, and allow the request for that one. It sends it on with `Redirect`: with `DeferAndRedirect` the gate would hand the store the request for the sign-in screen, to be replayed later.
+- **An evaluator's redirects are held by the rules for every policy,** and by one of the gate. Each redirect counts toward [the bound on redirects](policies.md#the-policy). A redirect beyond the bound fails the navigation, and so does a redirect to a target the navigation has had before, which is a loop. The gate's own rule is that a decision that redirects to a route that equals the one the request already resolved to fails the navigation, and that call of the gate keeps no request. A request the gate kept when it sent the navigation there stays in the store.
+- **What comes before the gate counts.** Where a transformer or a policy before the gate sends the copy on to another route, and the navigation gets as far as the gate, the evaluator is asked about that route: an evaluator that allows only the sign-in screen, behind a policy that sends the sign-in screen on to an onboarding screen, sends the navigation back to the sign-in screen, which is a loop.
 - **An evaluator refuses a request by throwing,** which fails the navigation, and that call of the gate keeps no request. A request that an earlier call of the gate kept in the same navigation stays in the store: an evaluator that defers a link and then throws when it is asked about the route it sent to leaves the link kept. It makes no difference whether the exception is thrown by the call or carried by the task it returns, which is awaited once. There is no decision that refuses.
 - **What an evaluator does besides deciding** is done whether or not the navigation then succeeds, and can be done more than once in one navigation, as [for any policy](policies.md#the-policy).
 - **The token is cancelled when the navigation is.** An evaluator that waits for anything passes it on. One that stops because of the token throws `OperationCanceledException`, or returns a task that is cancelled, which ends the navigation as any exception from a policy does. An evaluator need not look at the token.

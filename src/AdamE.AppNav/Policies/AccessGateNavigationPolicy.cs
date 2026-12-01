@@ -76,13 +76,13 @@ namespace AdamE.AppNav.Policies;
 /// <b>Mistakes of the evaluator.</b> The gate throws <see cref="InvalidOperationException"/>, which fails the
 /// navigation, when the evaluator returns <see langword="null"/>, and when it redirects to a route that equals the
 /// route the request already resolved to, the <see cref="NavigationRequestPolicyContext.Route"/> of the context: an
-/// evaluator must allow a request for the route it sends to. The messages of these two exceptions contain no part of
-/// the request, of a route or of metadata. The route of the context is asked whether it equals the one of the decision,
-/// with its <see cref="object.Equals(object)"/>, and an exception that throws is not the gate's: it propagates
-/// unchanged, with whatever its message says. In each of these three cases that call of the gate keeps no request. A
-/// request that an earlier call kept stays in the store: an evaluator that defers a link, and then redirects the
-/// request for the route it sent to to that same route, fails the navigation on the second call, with the link kept by
-/// the first.
+/// evaluator allows a request, sends it to another route than the one it resolved to, or refuses it by throwing. The
+/// messages of these two exceptions contain no part of the request, of a route or of metadata. The route of the context
+/// is asked whether it equals the one of the decision, with its <see cref="object.Equals(object)"/>, and an exception
+/// that throws is not the gate's: it propagates unchanged, with whatever its message says. In each of these three cases
+/// that call of the gate keeps no request. A request that an earlier call kept stays in the store: an evaluator that
+/// defers a link, and then redirects the request for the route it sent to to that same route, fails the navigation on
+/// the second call, with the link kept by the first.
 /// </para>
 /// <para>
 /// <b>Failing and cancelling.</b> The gate catches nothing. An exception from the evaluator, which is how an
@@ -183,8 +183,8 @@ public sealed class AccessGateNavigationPolicy : INavigationRequestPolicy
         if (context.Route.Equals(decision.RedirectRoute))
         {
             throw new InvalidOperationException(
-                "The access evaluator redirected a request to the route it already resolved to. An evaluator must " +
-                "allow a request for the route it sends to.");
+                "The access evaluator redirected a request to the route it already resolved to. An evaluator " +
+                "allows a request, sends it to another route than the one it resolved to, or refuses it by throwing.");
         }
 
         // The copy is made before the request is kept, so that nothing can fail between the two.
