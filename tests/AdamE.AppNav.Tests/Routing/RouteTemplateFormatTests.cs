@@ -152,6 +152,32 @@ public sealed class RouteTemplateFormatTests
     }
 
     [Fact]
+    public void FormattingMatchedValuesWithMissingOptionalsAllocatesLikeADirectLookup()
+    {
+        string optionals = string.Concat(Enumerable.Range(0, 32).Select(i => $"/{{part{i}?}}"));
+        RouteTemplate template = RouteTemplate.Parse("/orders/{id}" + optionals);
+        const string Path = "/orders/42";
+        IReadOnlyDictionary<string, string> captures = template.Match(Path)!;
+        var dictionary = new Dictionary<string, string>(captures, StringComparer.OrdinalIgnoreCase);
+
+        Assert.Equal(Path, template.Format(captures));
+        Assert.Equal(Path, template.Format(dictionary));
+
+        // A scan after each miss boxes an enumerator. Compare the same path and template so the output and
+        // StringBuilder cost the same, taking the smallest sample to exclude one-off runtime allocations.
+        long AllocatedBytes(IReadOnlyDictionary<string, string> values)
+        {
+            long before = GC.GetAllocatedBytesForCurrentThread();
+            template.Format(values);
+            return GC.GetAllocatedBytesForCurrentThread() - before;
+        }
+
+        long directBytes = Enumerable.Range(0, 10).Min(_ => AllocatedBytes(dictionary));
+        long captureBytes = Enumerable.Range(0, 10).Min(_ => AllocatedBytes(captures));
+        Assert.InRange(captureBytes - directBytes, long.MinValue, 64);
+    }
+
+    [Fact]
     public void TheDictionaryComparerGetsTheFirstLookup()
     {
         var comparer = StringComparer.Create(CultureInfo.GetCultureInfo("tr-TR"), ignoreCase: true);

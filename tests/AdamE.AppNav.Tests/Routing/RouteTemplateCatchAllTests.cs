@@ -1,4 +1,4 @@
-using System.Collections.ObjectModel;
+using System.Collections.Frozen;
 using System.Globalization;
 using System.Text;
 using AdamE.AppNav.Routing;
@@ -344,7 +344,7 @@ public sealed class RouteTemplateCatchAllTests
 
         IReadOnlyDictionary<string, string>? values = template.Match(path);
 
-        Assert.Same(ReadOnlyDictionary<string, string>.Empty, values);
+        Assert.Same(FrozenDictionary<string, string>.Empty, values);
     }
 
     [Fact]
@@ -577,7 +577,7 @@ public sealed class RouteTemplateCatchAllTests
 
         IReadOnlyDictionary<string, string>? matched = template.Match(path);
 
-        Assert.Same(ReadOnlyDictionary<string, string>.Empty, matched);
+        Assert.Same(FrozenDictionary<string, string>.Empty, matched);
     }
 
     [Fact]

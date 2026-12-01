@@ -123,10 +123,8 @@ public sealed class RouteTableTests
     {
         RouteTable table = new RouteTableBuilder().Map("/settings", _ => new SettingsRoute()).Build();
 
-        Assert.IsNotType<RouteDefinition[]>(table.Definitions);
-        var list = Assert.IsAssignableFrom<IList<RouteDefinition>>(table.Definitions);
-        Assert.True(list.IsReadOnly);
-        Assert.Throws<NotSupportedException>(() => list[0] = list[0]);
+        Assert.False(table.Definitions is ICollection<RouteDefinition>);
+        Assert.False(table.Definitions is System.Collections.ICollection);
     }
 
     [Fact]
@@ -336,11 +334,10 @@ public sealed class RouteTableTests
 
         RouteDiagnostic diagnostic = Assert.Single(table.Match(new Uri("/missing", UriKind.Relative)).Diagnostics);
 
-        Assert.IsNotType<Dictionary<string, object?>>(diagnostic.Data);
-        var dictionary = Assert.IsAssignableFrom<IDictionary<string, object?>>(diagnostic.Data);
-        Assert.True(dictionary.IsReadOnly);
-        Assert.Throws<NotSupportedException>(() => dictionary["path"] = "/other");
-        Assert.Throws<NotSupportedException>(() => dictionary.Add("extra", 1));
+        Assert.False(diagnostic.Data is IDictionary<string, object?>);
+        Assert.False(diagnostic.Data is System.Collections.ICollection);
+        Assert.False(diagnostic.Data.Keys is System.Collections.ICollection);
+        Assert.False(diagnostic.Data.Values is System.Collections.ICollection);
         Assert.Equal("/missing", diagnostic.Data["path"]);
     }
 

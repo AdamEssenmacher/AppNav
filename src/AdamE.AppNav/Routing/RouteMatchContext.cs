@@ -1,5 +1,4 @@
 using System.Collections.Frozen;
-using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using static AdamE.AppNav.Routing.RouteValueTypes;
@@ -50,7 +49,7 @@ public sealed class RouteMatchContext
     /// Gets the values the template's parameters captured from the path, as returned by
     /// <see cref="RouteTemplate.Match(string)"/>: keyed by parameter name as written in the template and looked up
     /// without regard to case, each the decoded path text. An optional parameter that the path leaves out has no
-    /// entry, and neither has a catch-all parameter when nothing is left of the path. Treat it as read-only.
+    /// entry, and neither has a catch-all parameter when nothing is left of the path. The dictionary is read-only.
     /// </summary>
     public IReadOnlyDictionary<string, string> PathValues { get; }
 
@@ -269,17 +268,9 @@ public sealed class RouteMatchContext
         ArgumentNullException.ThrowIfNull(name);
 
         if (!QueryValues.TryGetValue(name, out IReadOnlyList<string>? values))
-            return ReadOnlyCollection<string>.Empty;
+            return ReadOnlyListView<string>.Empty;
 
-        // The parsed lists are arrays or lists that later calls share, so each call wraps its list rather than letting
-        // a cast change what the next call returns. Any other list would be a change to QueryString.Parse that this
-        // must not hand out unwrapped.
-        return values switch
-        {
-            string[] array => Array.AsReadOnly(array),
-            List<string> list => list.AsReadOnly(),
-            _ => throw new UnreachableException("QueryString.Parse returned a list of an unexpected type."),
-        };
+        return new ReadOnlyListView<string>(values);
     }
 
     /// <summary>
@@ -452,7 +443,7 @@ public sealed class RouteMatchContext
         ArgumentNullException.ThrowIfNull(name);
 
         if (!QueryValues.TryGetValue(name, out IReadOnlyList<string>? values))
-            return ReadOnlyCollection<T>.Empty;
+            return ReadOnlyListView<T>.Empty;
 
         // A new array that only the wrapper sees, so the caller cannot change it through a cast.
         var converted = new T[values.Count];
@@ -462,7 +453,7 @@ public sealed class RouteMatchContext
                 throw NotValid(name, "The query value of", typeName);
         }
 
-        return Array.AsReadOnly(converted);
+        return new ReadOnlyListView<T>(converted);
     }
 
     // What ends the message for an unsupported type, after the advice to register a codec; a list has no nullable

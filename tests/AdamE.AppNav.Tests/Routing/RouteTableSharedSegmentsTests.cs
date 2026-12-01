@@ -1,4 +1,4 @@
-using System.Collections.ObjectModel;
+using System.Collections.Frozen;
 using System.Globalization;
 using System.Text;
 using AdamE.AppNav.Routing;
@@ -80,7 +80,7 @@ public sealed class RouteTableSharedSegmentsTests
         (int winner, IReadOnlyDictionary<string, string>? values) = MatchTable(["/z/{a:int}", "/z/{*rest}"], "/z/%2F");
 
         Assert.Equal(1, winner);
-        Assert.Same(ReadOnlyDictionary<string, string>.Empty, values);
+        Assert.Same(FrozenDictionary<string, string>.Empty, values);
     }
 
     [Fact]

@@ -109,10 +109,8 @@ public sealed class InMemoryDeferredNavigationRequestStoreTests
         InMemoryDeferredNavigationRequestStore store = await StoreWith("a");
         await using IDeferredNavigationRequestLease lease = await Lease(store);
 
-        Assert.IsNotType<RouterNavigationRequest[]>(lease.Requests);
-        IList<RouterNavigationRequest> list = Assert.IsAssignableFrom<IList<RouterNavigationRequest>>(lease.Requests);
-        Assert.True(list.IsReadOnly);
-        Assert.Throws<NotSupportedException>(() => list[0] = Request("b"));
+        Assert.False(lease.Requests is ICollection<RouterNavigationRequest>);
+        Assert.False(lease.Requests is System.Collections.ICollection);
     }
 
     // One of each: a request the store already holds is not added again, whenever it was made, and the one enqueued

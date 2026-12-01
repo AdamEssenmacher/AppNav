@@ -73,11 +73,10 @@ public sealed class RouteValueRejectionTests
         RouteDiagnostic diagnostic = Assert.Single(
             OrdersTable().Match(new Uri($"/orders/{BadId}", UriKind.Relative)).Diagnostics);
 
-        Assert.IsNotType<Dictionary<string, object?>>(diagnostic.Data);
-        var dictionary = Assert.IsAssignableFrom<IDictionary<string, object?>>(diagnostic.Data);
-        Assert.True(dictionary.IsReadOnly);
-        Assert.Throws<NotSupportedException>(() => dictionary["name"] = "other");
-        Assert.Throws<NotSupportedException>(() => dictionary.Add("extra", 1));
+        Assert.False(diagnostic.Data is IDictionary<string, object?>);
+        Assert.False(diagnostic.Data is System.Collections.ICollection);
+        Assert.False(diagnostic.Data.Keys is System.Collections.ICollection);
+        Assert.False(diagnostic.Data.Values is System.Collections.ICollection);
         Assert.Equal("id", diagnostic.Data["name"]);
     }
 

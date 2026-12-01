@@ -1,4 +1,4 @@
-using System.Collections.ObjectModel;
+using System.Collections.Frozen;
 
 namespace AdamE.AppNav.Routing;
 
@@ -9,7 +9,7 @@ namespace AdamE.AppNav.Routing;
 internal static class QueryString
 {
     private static readonly IReadOnlyDictionary<string, IReadOnlyList<string>> NoPairs =
-        ReadOnlyDictionary<string, IReadOnlyList<string>>.Empty;
+        FrozenDictionary<string, IReadOnlyList<string>>.Empty;
 
     // Splits the query into pairs and groups their values by name:
     // - One leading '?' is removed, so both Uri.Query and a bare query are accepted; a second '?' belongs to the name.
@@ -24,7 +24,7 @@ internal static class QueryString
     //   including repeated and empty values. The order of the names themselves is not defined.
     // The query is a span, so that the query of a relative URI is parsed in place rather than copied first. Returns
     // one shared empty dictionary when there are no pairs, and otherwise a new one. Treat the dictionary and its value
-    // lists as read-only, as with the values RouteTemplate.Match returns.
+    // lists as read-only.
     internal static IReadOnlyDictionary<string, IReadOnlyList<string>> Parse(ReadOnlySpan<char> query)
     {
         ReadOnlySpan<char> pairs = query.StartsWith('?') ? query[1..] : query;
