@@ -253,12 +253,12 @@ The messages contain no id and no part of a route.
 
 The id of each entry is what the entry id function of its recipe returns for the route. [An id says which occurrence of a route an entry is](#the-model), so the function returns the same id for equal routes and different ids for routes that are not equal: the example makes a game's id from its `GameId`, and gives home, which has no values, one fixed id. To keep routes that are not equal from being given the same id, the example begins the ids of each route type with a word of its own, and writes each value after its length, as `1:7` for `7`, so that where a value ends does not depend on what it holds. The word keeps two route types that have the same values apart, and the lengths keep the values of one route apart: without them, the mission `1` of the game `7/3` and the mission `3/1` of the game `7` would be given one id. The value itself is written as it is, so two values that differ in any character give different ids, as ids are compared. Ids are compared ordinally and case-sensitively, as a state compares them.
 
-- **An entry that the window showed under the same id, for an equal route, is the same occurrence.** It is put in again, with the metadata the declared shape gives it.
+- **An entry that the window showed under the same id, for an equal route, is the same occurrence.** That is no mistake: the navigation goes on, and the entry is put in again with the metadata the declared shape gives it. Showing the same game again in the same window is such a case.
 - **An id that the window uses for a route that is not equal is refused,** wherever in the window that entry is: in its root, whatever kind of node that is, in a modal or in the content of one. Whether the routes are equal is asked of the route of the entry that is there, with its `Equals`, given the route of the declared shape, and an exception it throws comes out unchanged.
 - **An id that two entries of the declared shape share is refused.**
 - **An id that an entry of another window has is refused,** also where that entry shows an equal route, since [an id is used once in the whole state](navigation-state.md#the-state).
 
-Each of these throws `InvalidOperationException`, whose message contains no id and no part of a route, and fails the navigation.
+Each of the three refusals throws `InvalidOperationException`, whose message contains no id and no part of a route, and fails the navigation.
 
 An app whose windows can show the same route gives `Map` a function that also takes the id of the window, and puts that id in the id it returns. Every route type of a declared shape needs it, the ancestors too: a game in a second window is shown over a home of that window.
 
