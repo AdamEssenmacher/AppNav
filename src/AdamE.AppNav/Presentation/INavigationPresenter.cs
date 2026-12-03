@@ -93,7 +93,9 @@ public interface INavigationPresenter
     /// reconciliation gives it back to the presenter as a plan of the kind
     /// <see cref="Planning.NavigationPlanKind.Reconcile"/>, whose target state is the one that was reported, with a
     /// context that has the reconciliation itself, the same one. A presenter is not told of a reconciliation that a
-    /// router does not take.
+    /// router does not take. A router gives the reconciliations of its presenter back in the order in which they
+    /// were raised, and gives none back that was raised before one it has already given back: once the plan of a
+    /// report has come, the plan of an earlier report does not come any more.
     /// </para>
     /// <para>
     /// A later report makes an earlier one out of date. Where the user changes the surface again before the plan of
