@@ -13,6 +13,9 @@
         <Description>Route-first application navigation for .NET, resolving typed routes into durable logical navigation state.</Description>
     </PropertyGroup>
 
+    <!-- Diagnostics use Microsoft.Extensions.Logging.LogLevel. From net11.0 its assembly,
+         Microsoft.Extensions.Logging.Abstractions, comes with the framework, so no package is referenced: the SDK
+         refuses one as unnecessary (NU1510). A target framework below net11.0 would need the package. -->
     <ItemGroup>
         <PackageReference Include="Microsoft.CodeAnalysis.PublicApiAnalyzers" PrivateAssets="all" />
     </ItemGroup>
