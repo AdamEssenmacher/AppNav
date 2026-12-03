@@ -268,6 +268,13 @@ AdamE.AppNav.Presentation.NavigationTopology.WithOwnedModal(string! modalId, Sys
 AdamE.AppNav.Presentation.NavigationTopologySupport
 AdamE.AppNav.Presentation.NavigationTopologySupport.MaxStackEntries.get -> int
 AdamE.AppNav.Presentation.NavigationTopologySupport.NavigationTopologySupport(int maxStackEntries) -> void
+AdamE.AppNav.Presentation.NavigationTopology.Match(AdamE.AppNav.State.NavigationState! state, AdamE.AppNav.Presentation.NavigationTopologySupport! support) -> AdamE.AppNav.Presentation.NavigationTopologyMatch?
+AdamE.AppNav.Presentation.NavigationTopology.OwnerEntryIdOf(AdamE.AppNav.State.ModalNode! modal) -> string?
+AdamE.AppNav.Presentation.NavigationTopologyMatch
+AdamE.AppNav.Presentation.NavigationTopologyMatch.Modal.get -> AdamE.AppNav.State.ModalNode?
+AdamE.AppNav.Presentation.NavigationTopologyMatch.ModalOwnerEntryId.get -> string?
+AdamE.AppNav.Presentation.NavigationTopologyMatch.Stack.get -> AdamE.AppNav.State.StackNode!
+AdamE.AppNav.Presentation.NavigationTopologyMatch.Window.get -> AdamE.AppNav.State.WindowNode!
 AdamE.AppNav.Requests.NavigationRequestSource
 AdamE.AppNav.Requests.NavigationRequestSource.AppLink = 2 -> AdamE.AppNav.Requests.NavigationRequestSource
 AdamE.AppNav.Requests.NavigationRequestSource.HostBack = 7 -> AdamE.AppNav.Requests.NavigationRequestSource

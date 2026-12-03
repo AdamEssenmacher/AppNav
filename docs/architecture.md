@@ -116,7 +116,7 @@ A presenter **must not**:
 - treat its own view of the navigation surface as committed state, or show a target state it kept from an earlier plan in place of the one it is given, for a refresh as for any other plan;
 - share its navigation surface with another router.
 
-`NavigationTopology` is for presenters with a fixed shape: one window with one root stack and at most one of its declared modals over it at a time. Such a presenter checks every plan against the declared shape, and against its own limits, before it changes anything.
+`NavigationTopology` is for presenters with a fixed shape: one window with one root stack and at most one of its declared modals over it at a time. Such a presenter checks the target state of every plan against the declared shape, and against its own limits, before it changes anything; the [topology guide](topology.md) describes the declaration and the check.
 
 ## Invariants
 
