@@ -12,4 +12,10 @@ internal sealed class BranchHostRouteRecipe
 
     // The route the route is shown under, when it has one.
     public Func<AppRoute, AppRoute>? Parent { get; init; }
+
+    // The slot of the route, when the recipe declares one.
+    public Func<AppRoute, string?>? Slot { get; init; }
+
+    // Whether the parent of the route comes along when the route is added to the stack of its branch.
+    public bool PushesWithParent { get; init; }
 }

@@ -109,7 +109,8 @@ public sealed class StackRouteRecipeBuilder<TRoute>
     /// <param name="slot">
     /// A function that returns the slot of a route, or <see langword="null"/> for a route that has none. It is
     /// called when the model needs the slot of a route of this type to make a contextual change, which is not for
-    /// every change, and can be called from several threads at once.
+    /// every change, and for one change at most once for each entry that is added and once for each entry of the
+    /// stack. It can be called from several threads at once.
     /// </param>
     /// <returns>This builder.</returns>
     /// <remarks>

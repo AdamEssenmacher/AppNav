@@ -27,6 +27,10 @@ internal static class ModelEntries
     public const string NotMapped =
         "This model does not map the route. A model is asked for a state only for a route it maps.";
 
+    public const string OtherRoute =
+        "An entry made for a route was given an id that the window uses for another route. The entry id function " +
+        "of a recipe returns different ids for routes that are not equal.";
+
     // Two of the entries a model makes for one route cannot be the same occurrence.
     public static void ThrowIfTwoShareAnId(List<RouteEntry> entries)
     {
@@ -73,10 +77,7 @@ internal static class ModelEntries
 
                     if (!existing.Route.Equals(entry.Route))
                     {
-                        throw new InvalidOperationException(
-                            "An entry made for a route was given an id that the window uses for another route. " +
-                            "The entry id function of a recipe returns different ids for routes that are not " +
-                            "equal.");
+                        throw new InvalidOperationException(OtherRoute);
                     }
                 }
             }

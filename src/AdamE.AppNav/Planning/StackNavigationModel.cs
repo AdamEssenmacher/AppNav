@@ -78,10 +78,13 @@ namespace AdamE.AppNav.Planning;
 /// under that the parent's own parent where its recipe says the same, and so on. For
 /// <see cref="ContextualChange.Push"/> these entries are put into the stack together, in that order: in place of the
 /// lowest entry of the stack that has the id or the slot of one of them, with every entry above that one gone, or on
-/// top where no entry has either. So a route that is in the stack already is not added a second time: the stack goes
-/// back to it, unless a lower entry has the id or the slot of one of the entries that are added, whose place they then
-/// take. For <see cref="ContextualChange.ReplaceTop"/> the top entry is taken off first, also where it is the only one,
-/// and the entries are then put in the same way. A recipe can declare the slot of a route; a route whose
+/// top where no entry has either. An entry is found by its id or its slot, never by its route. So a route that is in
+/// the stack already under the id its recipe gives it is not added a second time: the stack goes back to it, unless a
+/// lower entry has the id or the slot of one of the entries that are added, whose place they then take. An entry that
+/// shows an equal route under another id is another occurrence, and is treated as any other entry is: it is gone where
+/// it has the slot of an entry that is added and where it is above the entry whose place they take, and stays
+/// otherwise. For <see cref="ContextualChange.ReplaceTop"/> the top entry is taken off first, also where it is the
+/// only one, and the entries are then put in the same way. A recipe can declare the slot of a route; a route whose
 /// recipe declares none, or whose slot function returns <see langword="null"/>, has none, and takes no entry's place by
 /// a slot. Slots are compared ordinally and case-sensitively, and an empty slot is a slot.
 /// </para>
@@ -277,6 +280,8 @@ public sealed class StackNavigationModel : INavigationModel
     private void PutIn(List<RouteEntry> entries, List<RouteEntry> added)
     {
         int place = entries.Count;
+        string?[]? slots = null;
+        bool[]? asked = null;
         foreach (RouteEntry entry in added)
         {
             if (place == 0)
@@ -294,9 +299,17 @@ public sealed class StackNavigationModel : INavigationModel
                     if (slot is null)
                         continue;
 
-                    AppRoute shown = existing.Route;
-                    string? slotOfTheEntry = _recipes[shown.GetType()].Slot?.Invoke(shown);
-                    if (!string.Equals(slotOfTheEntry, slot, StringComparison.Ordinal))
+                    // The slot of an entry of the stack is asked for once, however many entries are added.
+                    slots ??= new string?[entries.Count];
+                    asked ??= new bool[entries.Count];
+                    if (!asked[i])
+                    {
+                        AppRoute shown = existing.Route;
+                        slots[i] = _recipes[shown.GetType()].Slot?.Invoke(shown);
+                        asked[i] = true;
+                    }
+
+                    if (!string.Equals(slots[i], slot, StringComparison.Ordinal))
                         continue;
                 }
 

@@ -885,23 +885,6 @@ public sealed class BranchHostNavigationModelTests
         Assert.Equal("route", derived.ParamName);
     }
 
-    // Contextual changes are not built yet: the model declines every one, for a state it made as for any other, once
-    // it has checked its arguments.
-    [Theory]
-    [InlineData(ContextualChange.Push)]
-    [InlineData(ContextualChange.ReplaceTop)]
-    public void TheModelDeclinesEveryContextualChange(ContextualChange change)
-    {
-        BranchHostNavigationModel model = Shop();
-        NavigationState shown = model.CreateCanonicalState(
-            NavigationState.Empty, new CatalogRoute("a"), RouteMetadata.Empty, windowId: null);
-
-        Assert.Null(model.TryCreateContextualState(shown, new ProductRoute("a", "1"), RouteMetadata.Empty, change));
-        Assert.Null(
-            model.TryCreateContextualState(
-                NavigationState.Empty, new ProductRoute("a", "1"), RouteMetadata.Empty, change));
-    }
-
     [Fact]
     public void TheArgumentsOfAContextualChangeAreCheckedInOrder()
     {

@@ -95,6 +95,74 @@ public sealed class StackNavigationModelContextualTests
         Assert.Same(Spring, Stack(root!).Top.Metadata);
     }
 
+    // An entry for an equal route under another id is treated as any other entry is: where it is above the entry
+    // whose place is taken, it is gone with the others above that entry.
+    [Fact]
+    public void AnEntryForAnEqualRouteUnderAnotherIdIsGoneWhereItIsAboveThePlaceThatIsTaken()
+    {
+        StackNavigationModel model = Games();
+        var current = new NavigationState(
+        [
+            new WindowNode(
+                "main",
+                new StackNode(
+                    "main-stack",
+                    [
+                        new RouteEntry("home", new HomeRoute()),
+                        new RouteEntry("game:7", new GameRoute("7")),
+                        new RouteEntry("restored/game:7", new GameRoute("7")),
+                    ])),
+        ]);
+
+        NavigationState? state = model.TryCreateContextualState(
+            current, new GameRoute("7"), RouteMetadata.Empty, ContextualChange.Push);
+
+        Assert.NotNull(state);
+        Assert.Equal(["home", "game:7"], Ids(Stack(state)));
+    }
+
+    // An entry is found by its id or its slot, never by its route. An entry that shows an equal route under another
+    // id, as in a state the model did not make, is another occurrence. With nothing under it that the route takes
+    // the place of, it stays, and the route is added as well, and so is a parent that comes along. Where it has the
+    // slot of the route, the route takes its place.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AnEntryForAnEqualRouteUnderAnotherIdIsAnotherOccurrence(bool withASlot)
+    {
+        StackNavigationModel model = new StackNavigationModelBuilder("main", "main-stack")
+            .Map<HomeRoute>(_ => "home")
+            .Map<GameRoute>(
+                game => $"game:{game.GameId}",
+                recipe => recipe.Under(_ => new HomeRoute()).Slot(_ => withASlot ? "game" : null))
+            .Map<MissionRoute>(
+                mission => $"game:{mission.GameId}:mission:{mission.MissionId}",
+                recipe => recipe.Under(mission => new GameRoute(mission.GameId)).PushesWithParent())
+            .Build();
+        var current = new NavigationState(
+        [
+            new WindowNode(
+                "main",
+                new StackNode(
+                    "main-stack",
+                    [new RouteEntry("home", new HomeRoute()), new RouteEntry("restored/game:7", new GameRoute("7"))])),
+        ]);
+
+        NavigationState? game = model.TryCreateContextualState(
+            current, new GameRoute("7"), RouteMetadata.Empty, ContextualChange.Push);
+        NavigationState? mission = model.TryCreateContextualState(
+            current, new MissionRoute("7", "3"), RouteMetadata.Empty, ContextualChange.Push);
+
+        Assert.NotNull(game);
+        Assert.NotNull(mission);
+        Assert.Equal(withASlot ? ["home", "game:7"] : ["home", "restored/game:7", "game:7"], Ids(Stack(game)));
+        Assert.Equal(
+            withASlot
+                ? ["home", "game:7", "game:7:mission:3"]
+                : ["home", "restored/game:7", "game:7", "game:7:mission:3"],
+            Ids(Stack(mission)));
+    }
+
     // A route whose entry is in the stack already is not added a second time: its entry is put in again with the
     // metadata given, under the id it had. Where no lower entry matches, the stack goes back to that entry, and what
     // was above it is gone.
@@ -921,6 +989,53 @@ public sealed class StackNavigationModelContextualTests
         Assert.Equal("home", Stack(state!).Entries[1].Id);
         Assert.Equal("level:63", Stack(state!).Top.Id);
         Assert.Equal(TooDeepMessage, exception.Message);
+    }
+
+    // The slot of an entry of the stack is asked for at most once in one change, however many entries are added,
+    // and the slot of an entry that is added once.
+    [Fact]
+    public void TheSlotOfAnEntryIsAskedForAtMostOnceInOneChange()
+    {
+        var calls = new List<string>();
+        var counting = false;
+        StackNavigationModel model = new StackNavigationModelBuilder("main", "main-stack")
+            .Map<HomeRoute>(_ => "home", recipe => recipe.Slot(_ => Slot("home")))
+            .Map<GameRoute>(
+                game => $"game:{game.GameId}",
+                recipe => recipe.Under(_ => new HomeRoute()).Slot(game => Slot($"game:{game.GameId}")))
+            .Map<ProductRoute>(
+                product => $"product:{product.ProductId}",
+                recipe => recipe.Under(_ => new GameRoute("a")).Slot(_ => Slot("product")).PushesWithParent())
+            .Map<ReviewsRoute>(
+                reviews => $"reviews:{reviews.ProductId}",
+                recipe => recipe
+                    .Under(reviews => new ProductRoute(reviews.ProductId))
+                    .Slot(_ => Slot("reviews"))
+                    .PushesWithParent())
+            .Build();
+        NavigationState current = Shown(model, new HomeRoute());
+        foreach (string id in new[] { "x", "y" })
+        {
+            current = model.TryCreateContextualState(
+                current, new GameRoute(id), RouteMetadata.Empty, ContextualChange.Push)!;
+        }
+
+        counting = true;
+        NavigationState? state = model.TryCreateContextualState(
+            current, new ReviewsRoute("1"), RouteMetadata.Empty, ContextualChange.Push);
+
+        Assert.NotNull(state);
+        Assert.Equal(["home", "game:x", "game:y", "game:a", "product:1", "reviews:1"], Ids(Stack(state)));
+        Assert.Equal(
+            ["game:a", "game:x", "game:y", "home", "product", "reviews"], calls.Order(StringComparer.Ordinal));
+
+        string Slot(string slot)
+        {
+            if (counting)
+                calls.Add(slot);
+
+            return slot;
+        }
     }
 
     // An exception from a scope or a slot function is not the model's: it comes out unchanged.

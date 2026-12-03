@@ -54,8 +54,9 @@ public sealed class BranchHostNavigationModelBuilder
     /// A function that returns the root of the branch: the route at the bottom of its stack. It is given the route
     /// the model is asked to show, which can be a route of any branch, so that the root can take what it needs from
     /// that route, as the store of a product. It returns a route that is mapped to this branch with no parent, and
-    /// not <see langword="null"/>. It is called each time the model makes a state, and can be called from several
-    /// threads at once.
+    /// not <see langword="null"/>. It is called each time the model makes a canonical state, and for a contextual
+    /// change for a route that is mapped to this branch, unless the model declines the change for what the active
+    /// window shows. It can be called from several threads at once.
     /// </param>
     /// <returns>This builder.</returns>
     /// <exception cref="ArgumentNullException">
@@ -140,6 +141,11 @@ public sealed class BranchHostNavigationModelBuilder
     /// All are made before <paramref name="configure"/> is called. A <paramref name="configure"/> that maps
     /// <typeparamref name="TRoute"/> itself, on this builder, makes this call the second mapping: it throws the
     /// same exception once the function has returned.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    /// <paramref name="configure"/> returned after declaring
+    /// <see cref="BranchHostRouteRecipeBuilder{TRoute}.PushesWithParent"/> without declaring a parent with
+    /// <see cref="BranchHostRouteRecipeBuilder{TRoute}.Under"/>. This call then maps nothing.
     /// </exception>
     /// <exception cref="Exception">
     /// Any exception that <paramref name="configure"/> throws, unchanged. This call then maps nothing. What
@@ -231,6 +237,11 @@ public sealed class BranchHostNavigationModelBuilder
     /// <typeparamref name="TRoute"/> is abstract or already mapped on this builder. The
     /// <see cref="ArgumentException.ParamName"/> is <c>branchId</c> or <c>TRoute</c>, and the checks are made in the
     /// order of the other overload, before <paramref name="configure"/> is called.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    /// <paramref name="configure"/> returned after declaring
+    /// <see cref="BranchHostRouteRecipeBuilder{TRoute}.PushesWithParent"/> without declaring a parent with
+    /// <see cref="BranchHostRouteRecipeBuilder{TRoute}.Under"/>. This call then maps nothing.
     /// </exception>
     /// <exception cref="Exception">
     /// Any exception that <paramref name="configure"/> throws, unchanged. This call then maps nothing. What
@@ -336,6 +347,13 @@ public sealed class BranchHostNavigationModelBuilder
         // The function can have mapped the type itself, on this builder.
         ThrowIfMapped<TRoute>();
         Func<TRoute, AppRoute>? parent = recipe.Parent;
+        if (recipe.IsPushedWithParent && parent is null)
+        {
+            throw new InvalidOperationException(
+                "A recipe that declares PushesWithParent must declare the parent, with Under.");
+        }
+
+        Func<TRoute, string?>? slot = recipe.SlotFunction;
         _recipes.Add(
             typeof(TRoute),
             new BranchHostRouteRecipe
@@ -343,6 +361,8 @@ public sealed class BranchHostNavigationModelBuilder
                 Branch = branch,
                 EntryId = entryId,
                 Parent = parent is null ? null : route => parent((TRoute)route),
+                Slot = slot is null ? null : route => slot((TRoute)route),
+                PushesWithParent = recipe.IsPushedWithParent,
             });
         return this;
     }

@@ -359,10 +359,66 @@ public sealed class BranchHostNavigationModelBuilderTests
     }
 
     [Fact]
-    public void UnderReturnsItsRecipeBuilder()
+    public void ASlotFunctionThatIsNullIsRejected()
+    {
+        BranchHostNavigationModelBuilder builder = Builder();
+
+        ArgumentNullException exception = Assert.Throws<ArgumentNullException>(
+            () => builder.Map<HomeRoute>("home", _ => "home", recipe => recipe.Slot(null!)));
+
+        Assert.Equal("slot", exception.ParamName);
+        Assert.False(builder.Build().Maps(new HomeRoute()));
+    }
+
+    [Fact]
+    public void ASlotDeclaredTwiceIsRejected()
+    {
+        BranchHostNavigationModelBuilder builder = Builder();
+
+        InvalidOperationException exception = Assert.Throws<InvalidOperationException>(
+            () => builder.Map<HomeRoute>("home", _ => "home", recipe => recipe.Slot(_ => "a").Slot(_ => "a")));
+
+        Assert.Equal("A slot was already declared for this route type.", exception.Message);
+        Assert.False(builder.Build().Maps(new HomeRoute()));
+    }
+
+    // A recipe that says its parent comes along declares the parent, before or after. One that does not is rejected
+    // once its function has returned, and its route type is not mapped. Declaring it twice is the same as once.
+    [Fact]
+    public void ARecipeThatPushesWithAParentItDoesNotDeclareIsRejected()
+    {
+        BranchHostNavigationModelBuilder builder = Builder().Map<HomeRoute>("home", _ => "home");
+        var returned = false;
+
+        InvalidOperationException exception = Assert.Throws<InvalidOperationException>(
+            () => builder.Map<ItemRoute>(
+                "home",
+                item => item.ItemId,
+                recipe =>
+                {
+                    recipe.PushesWithParent();
+                    returned = true;
+                }));
+        builder.Map<HelpRoute>(
+            "home", _ => "help", recipe => recipe.PushesWithParent().Under(_ => new HomeRoute()).PushesWithParent());
+        builder.Map<SearchRoute>(
+            "home", (_, id) => id, recipe => recipe.Under(_ => new HomeRoute()).PushesWithParent());
+
+        Assert.Equal(
+            "A recipe that declares PushesWithParent must declare the parent, with Under.", exception.Message);
+        Assert.True(returned);
+        Assert.False(builder.Build().Maps(new ItemRoute("1")));
+        Assert.True(builder.Build().Maps(new HelpRoute()));
+        Assert.True(builder.Build().Maps(new SearchRoute()));
+        Assert.Throws<InvalidOperationException>(
+            () => builder.Map<ItemRoute>("home", (_, id) => id, recipe => recipe.PushesWithParent()));
+    }
+
+    [Fact]
+    public void TheMethodsOfARecipeBuilderReturnIt()
     {
         BranchHostRouteRecipeBuilder<ItemRoute>? given = null;
-        BranchHostRouteRecipeBuilder<ItemRoute>? returned = null;
+        var returned = new List<BranchHostRouteRecipeBuilder<ItemRoute>>();
 
         Builder().Map<ItemRoute>(
             "home",
@@ -370,11 +426,14 @@ public sealed class BranchHostNavigationModelBuilderTests
             recipe =>
             {
                 given = recipe;
-                returned = recipe.Under(_ => new HomeRoute());
+                returned.Add(recipe.Under(_ => new HomeRoute()));
+                returned.Add(recipe.Slot(_ => "slot"));
+                returned.Add(recipe.PushesWithParent());
             });
 
         Assert.NotNull(given);
-        Assert.Same(given, returned);
+        Assert.Equal(3, returned.Count);
+        Assert.All(returned, builder => Assert.Same(given, builder));
     }
 
     // A model has what was declared when it was built: a branch, a mapping and a default branch that are declared
