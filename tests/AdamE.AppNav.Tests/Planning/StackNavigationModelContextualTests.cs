@@ -95,9 +95,36 @@ public sealed class StackNavigationModelContextualTests
         Assert.Same(Spring, Stack(root!).Top.Metadata);
     }
 
+    // An entry for an equal route under another id is treated as any other entry is: where it is above the entry
+    // whose place is taken, it is gone with the others above that entry.
+    [Fact]
+    public void AnEntryForAnEqualRouteUnderAnotherIdIsGoneWhereItIsAboveThePlaceThatIsTaken()
+    {
+        StackNavigationModel model = Games();
+        var current = new NavigationState(
+        [
+            new WindowNode(
+                "main",
+                new StackNode(
+                    "main-stack",
+                    [
+                        new RouteEntry("home", new HomeRoute()),
+                        new RouteEntry("game:7", new GameRoute("7")),
+                        new RouteEntry("restored/game:7", new GameRoute("7")),
+                    ])),
+        ]);
+
+        NavigationState? state = model.TryCreateContextualState(
+            current, new GameRoute("7"), RouteMetadata.Empty, ContextualChange.Push);
+
+        Assert.NotNull(state);
+        Assert.Equal(["home", "game:7"], Ids(Stack(state)));
+    }
+
     // An entry is found by its id or its slot, never by its route. An entry that shows an equal route under another
-    // id, as in a state the model did not make, is another occurrence: it stays, and the route is added as well, and
-    // so is a parent that comes along. Where that entry has the slot of the route, the route takes its place.
+    // id, as in a state the model did not make, is another occurrence. With nothing under it that the route takes
+    // the place of, it stays, and the route is added as well, and so is a parent that comes along. Where it has the
+    // slot of the route, the route takes its place.
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

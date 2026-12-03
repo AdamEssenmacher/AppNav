@@ -108,7 +108,8 @@ namespace AdamE.AppNav.Planning;
 /// entry over the root that has the id or the slot of one of them, with every entry above that one gone, or on top
 /// where there is no such entry. An entry is found by its id or its slot, never by its route: a route that is in the
 /// stack already under the id its recipe gives it is not added a second time, and an entry that shows an equal route
-/// under another id is another occurrence, which stays unless it has the slot of an entry that is added. For
+/// under another id is another occurrence, treated as any other entry is: it is gone where it has the slot of an entry
+/// that is added and where it is above the entry whose place they take, and stays otherwise. For
 /// <see cref="ContextualChange.ReplaceTop"/> in the selected branch the top entry is taken off first, unless it is
 /// the root, which stays, and the entries are then put in the same way. Slots are compared ordinally and
 /// case-sensitively, and an empty slot is a slot. The root of a branch has no slot: the slot function of its

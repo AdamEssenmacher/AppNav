@@ -81,8 +81,9 @@ namespace AdamE.AppNav.Planning;
 /// top where no entry has either. An entry is found by its id or its slot, never by its route. So a route that is in
 /// the stack already under the id its recipe gives it is not added a second time: the stack goes back to it, unless a
 /// lower entry has the id or the slot of one of the entries that are added, whose place they then take. An entry that
-/// shows an equal route under another id is another occurrence, which stays unless it has the slot of an entry that
-/// is added. For <see cref="ContextualChange.ReplaceTop"/> the top entry is taken off first, also where it is the
+/// shows an equal route under another id is another occurrence, and is treated as any other entry is: it is gone where
+/// it has the slot of an entry that is added and where it is above the entry whose place they take, and stays
+/// otherwise. For <see cref="ContextualChange.ReplaceTop"/> the top entry is taken off first, also where it is the
 /// only one, and the entries are then put in the same way. A recipe can declare the slot of a route; a route whose
 /// recipe declares none, or whose slot function returns <see langword="null"/>, has none, and takes no entry's place by
 /// a slot. Slots are compared ordinally and case-sensitively, and an empty slot is a slot.

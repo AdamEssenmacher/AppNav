@@ -908,9 +908,39 @@ public sealed class BranchHostNavigationModelContextualTests
         Assert.Equal(["catalog:a", "product:a:1", "review:a:1:9"], Ids(Host(state), "catalog"));
     }
 
+    // An entry for an equal route under another id is treated as any other entry is: where it is above the entry
+    // whose place is taken, it is gone with the others above that entry.
+    [Fact]
+    public void AnEntryForAnEqualRouteUnderAnotherIdIsGoneWhereItIsAboveThePlaceThatIsTaken()
+    {
+        BranchHostNavigationModel model = new BranchHostNavigationModelBuilder("main", "tabs")
+            .Branch("home", _ => new HomeRoute())
+            .Map<HomeRoute>("home", _ => "home")
+            .Map<PlainRoute>("home", plain => $"plain:{plain.Name}", recipe => recipe.Under(_ => new HomeRoute()))
+            .Build();
+        NavigationState current = State(
+            new BranchHostNode(
+                "tabs",
+                [
+                    Branch(
+                        "home",
+                        "home",
+                        new RouteEntry("home", new HomeRoute()),
+                        new RouteEntry("plain:a", new PlainRoute("a")),
+                        new RouteEntry("restored/plain:a", new PlainRoute("a"))),
+                ],
+                "home"));
+
+        NavigationState? state = Push(model, current, new PlainRoute("a"));
+
+        Assert.NotNull(state);
+        Assert.Equal(["home", "plain:a"], Ids(Host(state), "home"));
+    }
+
     // An entry is found by its id or its slot, never by its route. An entry that shows an equal route under another
-    // id, as in a state the model did not make, is another occurrence: it stays, and the route is added as well.
-    // Where that entry has the slot of the route, the route takes its place.
+    // id, as in a state the model did not make, is another occurrence. With nothing under it that the route takes
+    // the place of, it stays, and the route is added as well. Where it has the slot of the route, the route takes
+    // its place.
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
