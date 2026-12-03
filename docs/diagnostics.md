@@ -36,7 +36,7 @@ Console.WriteLine(planned);          // AdamE.AppNav.Diagnostics.NavigationDiagn
 | --- | --- |
 | `Kind` | what the event reports |
 | `Phase` | the part of the work of navigation the event belongs to, which follows from its kind |
-| `OperationId` | the id of the operation the event belongs to. The code that writes events gives the events of one operation the same id |
+| `OperationId` | the id of the operation the event belongs to. The code that writes events gives the events of one operation the same id, which is to be an id that says nothing, such as a generated GUID |
 | `Message` | a text for a person to read that says what happened, in fixed words |
 | `Timestamp` | when it happened |
 | `Severity` | how much the event matters, as a `LogLevel` |
@@ -44,6 +44,7 @@ Console.WriteLine(planned);          // AdamE.AppNav.Diagnostics.NavigationDiagn
 
 - **An event only reports.** The result or the exception of an operation is what counts, and nothing that is done with an event changes it.
 - **The message is fixed words, and what varies is in the data.** A message must not contain a value of a route, of metadata or of a link: those belong in the data, each under a name, so that what is written of an event can leave a value out without changing its words. The example's message is the same for every plan, and the type of the route is in its data.
+- **The operation id is an id that says nothing.** It is written with the event whatever is left out of the data, so it is to be an opaque id, such as a generated GUID, and not one made from a value of a route, of metadata or of a link, as the number of an order is. This is a rule for the code that writes events, and nothing checks it.
 - **The phase is not given with an event.** It is read from the kind, so an event cannot have a phase that its kind does not belong to.
 - **The severity is any value of `LogLevel` but `None`,** which is not a severity but the word for writing nothing.
 - **The data is copied when the event is made,** so a later change to the dictionary that was given does not change the event. Its names are looked up ordinally and case-sensitively, whatever the dictionary that was given compared them by, and the order in which its entries are enumerated is not defined. A value can be `null`. An event with no data has data that is empty, and never `null`.
@@ -166,7 +167,7 @@ Console.WriteLine(failed.Data.Count);                                         //
 - **Nothing of a URI is kept, not its scheme either.** Every part of a URI is text that the link or the app's user chose: the host of a link with a custom scheme can be a word of its path, as `settings` in `myapp://settings/profile`, and what comes before the first colon of a text someone typed, as `jane.doe:profile`, reads as a scheme.
 - **The parts of the event are kept.** The event that is returned has the same kind, operation id, message, timestamp and severity, and the data that is left. An entry that is kept is kept as it is. The event that was given is not changed.
 - **Where nothing is left out, the event that was given is returned itself.** So an event the redactor returned is returned itself when it is given again.
-- **The redactor cannot check a text.** It keeps the message of an event and a reason, which are to be fixed words, and the names of types, a template and a code as the texts they are. So what it leaves holds no value of a route only as far as the code that made the event kept the rules for these texts.
+- **The redactor cannot check a text.** It keeps the operation id of an event, which is to be an id that says nothing, such as a generated GUID, and its message and a reason, which are to be fixed words; and it keeps the names of types, a template and a code as the texts they are. So what it leaves holds no value of a route only as far as the code that made the event kept the rules for these texts: an operation id that was made from the number of an order is written with that number.
 - The redactor holds nothing that changes, and is safe to call from several threads at once. An event that is `null` throws `ArgumentNullException`.
 
 ### A redactor of an app's own

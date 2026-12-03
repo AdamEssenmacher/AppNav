@@ -46,11 +46,12 @@ public static class NavigationDiagnosticRedactors
     /// URI is kept, not its scheme either: every part of a URI is text that the link or the app's user chose.
     /// </para>
     /// <para>
-    /// <b>What the redactor cannot check.</b> It keeps the message of an event and a
-    /// <see cref="NavigationDiagnosticDataKeys.Reason"/>, which are to be fixed words, and it keeps the names of
-    /// types, a template and a code as the texts they are: it cannot tell whether a text is what its name says. So
+    /// <b>What the redactor cannot check.</b> It keeps the operation id of an event, which is to be an id that
+    /// says nothing, such as a generated <see cref="Guid"/>, and its message and a
+    /// <see cref="NavigationDiagnosticDataKeys.Reason"/>, which are to be fixed words; and it keeps the names of
+    /// types, a template and a code as the texts they are. It cannot tell whether a text is what its name says. So
     /// what it leaves holds no value of a route only as far as the code that made the event kept the rules for
-    /// these texts.
+    /// these texts: an operation id that was made from the number of an order is written with that number.
     /// </para>
     /// <para>
     /// The redactor holds nothing that changes, and is safe to call from several threads at once. Its
