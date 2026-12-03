@@ -233,6 +233,22 @@ AdamE.AppNav.Presentation.NavigationPresentationContext
 AdamE.AppNav.Presentation.NavigationPresentationContext.CurrentState.get -> AdamE.AppNav.State.NavigationState!
 AdamE.AppNav.Presentation.NavigationPresentationContext.NavigationPresentationContext(AdamE.AppNav.State.NavigationState! currentState, string! operationId) -> void
 AdamE.AppNav.Presentation.NavigationPresentationContext.OperationId.get -> string!
+AdamE.AppNav.Presentation.INavigationPresenter.ReconciliationRequested -> System.EventHandler<AdamE.AppNav.Presentation.NavigationReconciliationRequestedEventArgs!>?
+AdamE.AppNav.Presentation.NavigationReconciliation
+AdamE.AppNav.Presentation.NavigationReconciliation.BaseState.get -> AdamE.AppNav.State.NavigationState!
+AdamE.AppNav.Presentation.NavigationReconciliation.NavigationReconciliation(AdamE.AppNav.State.NavigationState! baseState, AdamE.AppNav.State.NavigationState! targetState, AdamE.AppNav.Presentation.NavigationReconciliationSource source) -> void
+AdamE.AppNav.Presentation.NavigationReconciliation.NavigationReconciliation(AdamE.AppNav.State.NavigationState! baseState, AdamE.AppNav.State.NavigationState! targetState, AdamE.AppNav.Presentation.NavigationReconciliationSource source, string? reason) -> void
+AdamE.AppNav.Presentation.NavigationReconciliation.Reason.get -> string?
+AdamE.AppNav.Presentation.NavigationReconciliation.Source.get -> AdamE.AppNav.Presentation.NavigationReconciliationSource
+AdamE.AppNav.Presentation.NavigationReconciliation.TargetState.get -> AdamE.AppNav.State.NavigationState!
+AdamE.AppNav.Presentation.NavigationReconciliationRequestedEventArgs
+AdamE.AppNav.Presentation.NavigationReconciliationRequestedEventArgs.NavigationReconciliationRequestedEventArgs(AdamE.AppNav.Presentation.NavigationReconciliation! reconciliation) -> void
+AdamE.AppNav.Presentation.NavigationReconciliationRequestedEventArgs.Reconciliation.get -> AdamE.AppNav.Presentation.NavigationReconciliation!
+AdamE.AppNav.Presentation.NavigationReconciliationSource
+AdamE.AppNav.Presentation.NavigationReconciliationSource.BranchChanged = 3 -> AdamE.AppNav.Presentation.NavigationReconciliationSource
+AdamE.AppNav.Presentation.NavigationReconciliationSource.HostBack = 1 -> AdamE.AppNav.Presentation.NavigationReconciliationSource
+AdamE.AppNav.Presentation.NavigationReconciliationSource.ModalDismissed = 2 -> AdamE.AppNav.Presentation.NavigationReconciliationSource
+AdamE.AppNav.Presentation.NavigationReconciliationSource.Unknown = 0 -> AdamE.AppNav.Presentation.NavigationReconciliationSource
 AdamE.AppNav.Requests.NavigationRequestSource
 AdamE.AppNav.Requests.NavigationRequestSource.AppLink = 2 -> AdamE.AppNav.Requests.NavigationRequestSource
 AdamE.AppNav.Requests.NavigationRequestSource.HostBack = 7 -> AdamE.AppNav.Requests.NavigationRequestSource

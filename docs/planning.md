@@ -52,7 +52,7 @@ public sealed record ItemRoute(int Id) : AppRoute;
 | --- | --- |
 | `Navigate` | carries out a navigation request. A planner makes it. It is the default value |
 | `Back` | carries out one Back from the current state. A back navigator makes it |
-| `Reconcile` | takes in a change the user made directly on the navigation surface. The router makes it, and its target state is the state the host already shows |
+| `Reconcile` | takes in a change the user made directly on the navigation surface. The router makes it, and its target state is the state the presenter reported, which the host already shows unless the user has changed the surface again since |
 | `Refresh` | reapplies the current state, as after the host has recreated what it shows. The router makes it, and its target state is the current state, unchanged |
 
 Every operation that changes or reapplies the state is carried out from a plan, so that the code that shows a state is told in one way what it is to show and why. No planner runs for a reconciliation or a refresh: the router makes their plans itself, from a state it already has.

@@ -15,9 +15,10 @@ namespace AdamE.AppNav.Presentation;
 /// can have changed the surface since, and the host can have recreated what it shows, as a host that makes its
 /// native artifacts anew does before it asks for a refresh. So a presenter works out a change from what its surface
 /// shows, and does not take the current state for it. For a plan of the kind
-/// <see cref="Planning.NavigationPlanKind.Reconcile"/> it is the state the user's change started from, which the
-/// surface no longer shows. For one of the kind <see cref="Planning.NavigationPlanKind.Refresh"/> it equals the
-/// target state of the plan, and the surface can show less than it, or nothing.
+/// <see cref="Planning.NavigationPlanKind.Reconcile"/> it is the state the user's change was reported from, and the
+/// surface shows the target state of the plan in its place. For one of the kind
+/// <see cref="Planning.NavigationPlanKind.Refresh"/> it equals the target state of the plan, and the surface can
+/// show less than it, or nothing.
 /// </para>
 /// <para>
 /// A context is a class, not a record, so there is no <see langword="with"/> expression to copy it. It is immutable,

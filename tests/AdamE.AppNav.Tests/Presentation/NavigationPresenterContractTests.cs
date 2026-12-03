@@ -335,6 +335,152 @@ public sealed class NavigationPresenterContractTests
         Assert.Equal(["home", "item-2"], presenter.Lines);
     }
 
+    // When the user changes the surface directly, the presenter reports it: it raises the event once the surface
+    // shows the change, with the state the change started from, the same state the last plan gave it, and the state
+    // the surface now shows, made from that one so that the entries that are still shown keep their ids. Carrying out
+    // the reconciliation that comes back changes nothing on the surface.
+    [Fact]
+    public async Task APresenterReportsWhatTheUserChanged()
+    {
+        var presenter = new LinesPresenter();
+        NavigationState shown = Stack("home", "item-1");
+        await Apply(presenter, new NavigationPlan(shown), NavigationState.Empty);
+        presenter.Changes.Clear();
+        var raised = new List<(object? Sender, NavigationReconciliation Reconciliation, string[] Lines)>();
+        presenter.ReconciliationRequested +=
+            (sender, arguments) => raised.Add((sender, arguments.Reconciliation, [.. presenter.Lines]));
+
+        presenter.UserSwipesBack();
+
+        (object? sender, NavigationReconciliation reconciliation, string[] lines) = Assert.Single(raised);
+        Assert.Same(presenter, sender);
+        Assert.Equal(["home"], lines);
+        Assert.Same(shown, reconciliation.BaseState);
+        Assert.Equal(Stack("home"), reconciliation.TargetState);
+        Assert.Same(
+            ((StackNode)shown.ActiveWindow!.Root!).Entries[0],
+            ((StackNode)reconciliation.TargetState.ActiveWindow!.Root!).Entries[0]);
+        Assert.Equal(NavigationReconciliationSource.HostBack, reconciliation.Source);
+
+        await Apply(
+            presenter,
+            new NavigationPlan(reconciliation.TargetState, NavigationPlanKind.Reconcile, false, reconciliation.Reason),
+            reconciliation.BaseState);
+
+        Assert.Empty(presenter.Changes);
+        Assert.Equal(["home"], presenter.Lines);
+    }
+
+    // After a reconciliation has been carried out, its target state is the state the next change of the user is
+    // reported from.
+    [Fact]
+    public async Task TheStateOfAReconciliationThatWasCarriedOutIsTheBaseOfTheNext()
+    {
+        var presenter = new LinesPresenter();
+        await Apply(presenter, new NavigationPlan(Stack("home", "item-1", "item-2")), NavigationState.Empty);
+        var raised = new List<NavigationReconciliation>();
+        presenter.ReconciliationRequested += (_, arguments) => raised.Add(arguments.Reconciliation);
+
+        presenter.UserSwipesBack();
+        await Apply(
+            presenter,
+            new NavigationPlan(raised[0].TargetState, NavigationPlanKind.Reconcile, false, null),
+            raised[0].BaseState);
+        presenter.UserSwipesBack();
+
+        Assert.Equal(2, raised.Count);
+        Assert.Same(raised[0].TargetState, raised[1].BaseState);
+        Assert.Equal(Stack("home"), raised[1].TargetState);
+    }
+
+    // A later report makes an earlier one out of date. Where the user changes the surface again before the plan of
+    // the first report has come, the presenter reports again from the same state, with the whole state the surface
+    // now shows. The plan of the first report is then one the surface does not show, and is refused; the plan of
+    // the second is carried out.
+    [Fact]
+    public async Task ALaterReportMakesAnEarlierOneOutOfDate()
+    {
+        var presenter = new LinesPresenter();
+        NavigationState shown = Stack("home", "item-1", "item-2");
+        await Apply(presenter, new NavigationPlan(shown), NavigationState.Empty);
+        presenter.Changes.Clear();
+        var raised = new List<NavigationReconciliation>();
+        presenter.ReconciliationRequested += (_, arguments) => raised.Add(arguments.Reconciliation);
+
+        presenter.UserSwipesBack();
+        presenter.UserSwipesBack();
+
+        Assert.Equal(2, raised.Count);
+        Assert.Same(shown, raised[0].BaseState);
+        Assert.Same(shown, raised[1].BaseState);
+        Assert.Equal(Stack("home", "item-1"), raised[0].TargetState);
+        Assert.Equal(Stack("home"), raised[1].TargetState);
+        await Assert.ThrowsAsync<InvalidOperationException>(
+            async () => await Apply(
+                presenter,
+                new NavigationPlan(raised[0].TargetState, NavigationPlanKind.Reconcile, false, null),
+                raised[0].BaseState));
+        await Apply(
+            presenter,
+            new NavigationPlan(raised[1].TargetState, NavigationPlanKind.Reconcile, false, null),
+            raised[1].BaseState);
+        Assert.Empty(presenter.Changes);
+        Assert.Equal(["home"], presenter.Lines);
+    }
+
+    // With nobody listening, a change of the user is not reported, and the surface goes on showing it. The next
+    // report gives the whole state the surface shows then, with the change that was not reported.
+    [Fact]
+    public async Task AChangeThatNobodyHeardOfIsInTheNextReport()
+    {
+        var presenter = new LinesPresenter();
+        NavigationState shown = Stack("home", "item-1", "item-2");
+        await Apply(presenter, new NavigationPlan(shown), NavigationState.Empty);
+
+        presenter.UserSwipesBack();
+        IReadOnlyList<string> unheard = [.. presenter.Lines];
+        NavigationReconciliation? reported = null;
+        presenter.ReconciliationRequested += (_, arguments) => reported = arguments.Reconciliation;
+        presenter.UserSwipesBack();
+
+        Assert.Equal(["home", "item-1"], unheard);
+        Assert.NotNull(reported);
+        Assert.Same(shown, reported.BaseState);
+        Assert.Equal(Stack("home"), reported.TargetState);
+    }
+
+    // A presenter that has not carried out a plan has no state to report from, and reports nothing.
+    [Fact]
+    public void APresenterThatHasCarriedOutNoPlanReportsNothing()
+    {
+        var presenter = new LinesPresenter();
+        presenter.HostPutsALineOnTheSurface("stray");
+        var raised = 0;
+        presenter.ReconciliationRequested += (_, _) => raised++;
+
+        presenter.UserSwipesBack();
+
+        Assert.Equal(0, raised);
+    }
+
+    // A presenter raises the event for a change of the user only: carrying out a plan raises nothing, whatever its
+    // kind.
+    [Fact]
+    public async Task APresenterReportsOnlyWhatTheUserChanged()
+    {
+        var presenter = new LinesPresenter();
+        var raised = 0;
+        presenter.ReconciliationRequested += (_, _) => raised++;
+        NavigationState item = Stack("home", "item-1");
+
+        await Apply(presenter, new NavigationPlan(item), NavigationState.Empty);
+        await Apply(presenter, new NavigationPlan(item, NavigationPlanKind.Refresh, false, null), item);
+        await Apply(presenter, Plan(NavigationPlanKind.Back, "home"), item);
+
+        Assert.Equal(0, raised);
+        Assert.Equal(["home"], presenter.Lines);
+    }
+
     private static async Task<LinesPresenter> Showing(params string[] ids)
     {
         var presenter = new LinesPresenter();
@@ -370,6 +516,12 @@ public sealed class NavigationPresenterContractTests
     {
         private readonly List<string> _lines = [];
 
+        // The state a change of the user is reported from: the target state of the last plan this presenter carried
+        // out. It is kept to report such a change, and never shown again in place of the state of a plan.
+        private NavigationState? _carriedOut;
+
+        public event EventHandler<NavigationReconciliationRequestedEventArgs>? ReconciliationRequested;
+
         public IReadOnlyList<string> Lines => _lines;
 
         public List<string> Changes { get; } = [];
@@ -384,10 +536,28 @@ public sealed class NavigationPresenterContractTests
 
         public bool LooksAtTheToken { get; set; } = true;
 
-        // What the user does on the surface directly, which is not the presenter's change.
+        // What the user does on the surface directly, which is not the presenter's change. The presenter reports
+        // it once the surface shows it, where somebody listens and it has a state to report from. What it reports
+        // is the whole state the surface now shows: the entries of the state it reports from that still have a line.
         public void UserSwipesBack()
         {
             _lines.RemoveAt(_lines.Count - 1);
+            if (ReconciliationRequested is not { } handler || _carriedOut is not { ActiveWindow: { } window } before)
+                return;
+
+            var stack = (StackNode)window.Root!;
+            NavigationState after = before.WithWindow(
+                window.WithRoot(stack.WithEntries(stack.Entries.Take(_lines.Count))));
+            handler(
+                this,
+                new NavigationReconciliationRequestedEventArgs(
+                    new NavigationReconciliation(before, after, NavigationReconciliationSource.HostBack)));
+        }
+
+        // A line that is on the surface before the presenter has carried out any plan.
+        public void HostPutsALineOnTheSurface(string id)
+        {
+            _lines.Add(id);
         }
 
         // What a host does when it makes its native artifacts anew: the surface is there again, with nothing in it.
@@ -414,6 +584,7 @@ public sealed class NavigationPresenterContractTests
                 if (!_lines.SequenceEqual(target))
                     throw new InvalidOperationException("The surface does not show the state to reconcile.");
 
+                _carriedOut = plan.TargetState;
                 return;
             }
 
@@ -441,6 +612,8 @@ public sealed class NavigationPresenterContractTests
                     await transition;
                     cancellationToken.ThrowIfCancellationRequested();
                 }
+
+                _carriedOut = plan.TargetState;
             }
             catch
             {
@@ -497,6 +670,12 @@ public sealed class NavigationPresenterContractTests
     // A presenter whose method is not asynchronous, and throws from the call.
     private sealed class ThrowingPresenter(Exception exception) : INavigationPresenter
     {
+        public event EventHandler<NavigationReconciliationRequestedEventArgs>? ReconciliationRequested
+        {
+            add { }
+            remove { }
+        }
+
         public ValueTask ApplyAsync(
             NavigationPlan plan,
             NavigationPresentationContext context,

@@ -30,7 +30,8 @@ public enum NavigationPlanKind
 
     /// <summary>
     /// The plan takes in a change the user made directly on the navigation surface. The router makes it, and its
-    /// target state is the state the host already shows.
+    /// target state is the state the presenter reported, which the host already shows unless the user has changed
+    /// the surface again since.
     /// </summary>
     Reconcile = 2,
 
