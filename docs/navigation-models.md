@@ -719,13 +719,13 @@ A contextual state is made where the app is, which is the active window. When it
 
 A request that asked for the canonical state, by `Canonical` or by an `Auto` that was taken so, is not a fallback. An `Auto` that was taken as `Contextual` and could not be carried out so is one.
 
-- **The first navigation of an app can be a fallback.** From a state with no window there is nothing to add to, so a request from inside the app, which asks for a contextual state, is planned as a fallback there.
+- **The first navigation of an app can be a fallback.** From a state with no window there is nothing to add to, so the models of the library decline every contextual change there. A request that asks for a contextual state is then planned as a fallback: one with `Contextual` or `ReplaceCurrent`, or one with `Auto` from inside the app. A request that asks for the canonical state, as one with `Canonical` does from any source, opens the first window with a plan that is not a fallback.
 - **A fallback is planned by the rules of the canonical state, and can fail by them.** The model is asked for the canonical state in the window the request names, and an exception it throws fails the navigation. With the models of the library, a route that another window already shows under the same id is refused, as [Entry ids](#entry-ids) describes: an app with more than one window makes its ids from the window id as well.
 
 ### The plan of the standard planner
 
 - **The plan is of the kind `Navigate`, and its target state is the state the model returned.** The planner does not look into that state.
-- **The reason is one of five fixed texts,** which say which state the model was asked for and, for a fallback, why. They do not say what a contextual change did: a push for a route that is in the stack already goes back to it, and its reason is still that of a push.
+- **The reason is one of five fixed texts,** which say which state the model was asked for and, for a fallback, why. They do not say what a contextual change did, which is the model's to decide. With the models of the library, a push for a route that is in the stack already, under the id its recipe gives it, goes back to it; with a model that gives every entry a new id, as the example of [The model](#the-model) does, the same push adds a second entry. The reason is that of a push in both cases.
 
 | The plan | Its reason |
 | --- | --- |

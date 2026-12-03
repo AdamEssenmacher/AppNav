@@ -504,6 +504,40 @@ public sealed class NavigationModelPlannerTests
         Assert.Equal(["feed", "post:8"], Ids(replaced.SelectedBranch.Content));
     }
 
+    // From a state with no window the models of the library decline every contextual change, so the first
+    // navigation of an app is a fallback where its request asks for a contextual state, and is not one where it asks
+    // for the canonical state, from inside the app as from outside.
+    [Theory]
+    [InlineData(RouterNavigationDisposition.Auto, NavigationRequestSource.InAppCommand, true)]
+    [InlineData(RouterNavigationDisposition.Contextual, NavigationRequestSource.AppLink, true)]
+    [InlineData(RouterNavigationDisposition.ReplaceCurrent, NavigationRequestSource.InAppCommand, true)]
+    [InlineData(RouterNavigationDisposition.Canonical, NavigationRequestSource.InAppCommand, false)]
+    [InlineData(RouterNavigationDisposition.Auto, NavigationRequestSource.AppLink, false)]
+    public async Task TheFirstNavigationIsAFallbackOnlyWhereItAsksForAContextualState(
+        RouterNavigationDisposition disposition, NavigationRequestSource source, bool fallback)
+    {
+        StackNavigationModel stack = new StackNavigationModelBuilder("main", "main-stack")
+            .Map<HomeRoute>(_ => "home")
+            .Build();
+        BranchHostNavigationModel tabs = new BranchHostNavigationModelBuilder("main", "tabs")
+            .Branch("feed", _ => new FeedRoute())
+            .Map<FeedRoute>("feed", _ => "feed")
+            .Build();
+        var planner = new NavigationModelPlanner(stack, tabs);
+
+        NavigationPlan home = await planner.CreatePlanAsync(
+            Context(new HomeRoute(), disposition, NavigationState.Empty, source: source),
+            TestContext.Current.CancellationToken);
+        NavigationPlan feed = await planner.CreatePlanAsync(
+            Context(new FeedRoute(), disposition, NavigationState.Empty, source: source),
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(fallback, home.ContextualFallback);
+        Assert.Equal(fallback, feed.ContextualFallback);
+        Assert.Equal("main", home.TargetState.ActiveWindowId);
+        Assert.Equal("main", feed.TargetState.ActiveWindowId);
+    }
+
     private static IEnumerable<string> Ids(NavigationNode stack)
     {
         return ((StackNode)stack).Entries.Select(entry => entry.Id);
