@@ -908,6 +908,41 @@ public sealed class BranchHostNavigationModelContextualTests
         Assert.Equal(["catalog:a", "product:a:1", "review:a:1:9"], Ids(Host(state), "catalog"));
     }
 
+    // An entry is found by its id or its slot, never by its route. An entry that shows an equal route under another
+    // id, as in a state the model did not make, is another occurrence: it stays, and the route is added as well.
+    // Where that entry has the slot of the route, the route takes its place.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AnEntryForAnEqualRouteUnderAnotherIdIsAnotherOccurrence(bool withASlot)
+    {
+        BranchHostNavigationModel model = new BranchHostNavigationModelBuilder("main", "tabs")
+            .Branch("home", _ => new HomeRoute())
+            .Map<HomeRoute>("home", _ => "home")
+            .Map<PlainRoute>(
+                "home",
+                plain => $"plain:{plain.Name}",
+                recipe => recipe.Under(_ => new HomeRoute()).Slot(_ => withASlot ? "plain" : null))
+            .Build();
+        NavigationState current = State(
+            new BranchHostNode(
+                "tabs",
+                [
+                    Branch(
+                        "home",
+                        "home",
+                        new RouteEntry("home", new HomeRoute()),
+                        new RouteEntry("restored/plain:a", new PlainRoute("a"))),
+                ],
+                "home"));
+
+        NavigationState? state = Push(model, current, new PlainRoute("a"));
+
+        Assert.NotNull(state);
+        Assert.Equal(
+            withASlot ? ["home", "plain:a"] : ["home", "restored/plain:a", "plain:a"], Ids(Host(state), "home"));
+    }
+
     // Ids are compared ordinally and case-sensitively: a route whose id differs only in case from one in the stack
     // is another occurrence, and is added.
     [Fact]
