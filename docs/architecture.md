@@ -106,7 +106,7 @@ A presenter **must**:
 
 - map route entries to its own native artifacts;
 - supply what a branch host shows for each of its branches, such as the label and icon of a tab, found from the id of the host and the id of the branch: the state holds no titles, icons or badges, because they can change while the app stays where it is;
-- complete the task of `ApplyAsync` only once the target state is fully shown, and throw otherwise, finishing its rollback before it throws; it can stop early because of the token, in the same way, but need not look at the token;
+- complete the task of `ApplyAsync` successfully only once the target state is fully shown, and throw otherwise, finishing its rollback before it throws; it can stop early because of the token, in the same way, but need not look at the token;
 - report the user's own changes to the navigation surface as reconciliations naming the state they started from;
 - handle native events and the thread affinity of its native artifacts.
 
