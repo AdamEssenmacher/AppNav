@@ -3,7 +3,8 @@ using AdamE.AppNav.State;
 namespace AdamE.AppNav.Presentation;
 
 /// <summary>
-/// What a presenter is given with a plan: the committed state and the id of the operation.
+/// What a presenter is given with a plan: the committed state, the id of the operation and, for a plan that carries
+/// out a reconciliation, that reconciliation.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -15,9 +16,17 @@ namespace AdamE.AppNav.Presentation;
 /// can have changed the surface since, and the host can have recreated what it shows, as a host that makes its
 /// native artifacts anew does before it asks for a refresh. So a presenter works out a change from what its surface
 /// shows, and does not take the current state for it. For a plan of the kind
-/// <see cref="Planning.NavigationPlanKind.Reconcile"/> it is the state the user's change started from, which the
-/// surface no longer shows. For one of the kind <see cref="Planning.NavigationPlanKind.Refresh"/> it equals the
-/// target state of the plan, and the surface can show less than it, or nothing.
+/// <see cref="Planning.NavigationPlanKind.Reconcile"/> it is the state the user's change was reported from, and the
+/// surface shows the target state of the plan in its place. For one of the kind
+/// <see cref="Planning.NavigationPlanKind.Refresh"/> it equals the target state of the plan, and the surface can
+/// show less than it, or nothing.
+/// </para>
+/// <para>
+/// <see cref="Reconciliation"/> is the reconciliation the plan carries out, the same one a presenter reported, for a
+/// plan of the kind <see cref="Planning.NavigationPlanKind.Reconcile"/> that was made from one. It says which
+/// report the plan is for, which the target state of the plan cannot always say: two reports can have the same
+/// target state. For a plan of another kind it is <see langword="null"/>. A context does not hold the plan, and so
+/// cannot check the two against each other: the code that makes a context keeps this rule.
 /// </para>
 /// <para>
 /// A context is a class, not a record, so there is no <see langword="with"/> expression to copy it. It is immutable,
@@ -42,12 +51,38 @@ public sealed class NavigationPresentationContext
     /// <paramref name="operationId"/> is empty or only white space. The state is checked first.
     /// </exception>
     public NavigationPresentationContext(NavigationState currentState, string operationId)
+        : this(currentState, operationId, null)
+    {
+    }
+
+    /// <summary>
+    /// Initializes a context with the committed state, the id of the operation and the reconciliation the plan
+    /// carries out.
+    /// </summary>
+    /// <param name="currentState">The committed state, which can be <see cref="NavigationState.Empty"/>.</param>
+    /// <param name="operationId">
+    /// The id of the operation: any text that is not empty and not only white space, kept exactly as given.
+    /// </param>
+    /// <param name="reconciliation">
+    /// The reconciliation the plan carries out, or <see langword="null"/> for a plan that carries out none.
+    /// </param>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="currentState"/> or <paramref name="operationId"/> is <see langword="null"/>.
+    /// </exception>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="operationId"/> is empty or only white space. The state is checked first.
+    /// </exception>
+    public NavigationPresentationContext(
+        NavigationState currentState,
+        string operationId,
+        NavigationReconciliation? reconciliation)
     {
         ArgumentNullException.ThrowIfNull(currentState);
         ArgumentException.ThrowIfNullOrWhiteSpace(operationId);
 
         CurrentState = currentState;
         OperationId = operationId;
+        Reconciliation = reconciliation;
     }
 
     /// <summary>
@@ -62,4 +97,10 @@ public sealed class NavigationPresentationContext
     /// diagnostics, and is no part of what is shown.
     /// </summary>
     public string OperationId { get; }
+
+    /// <summary>
+    /// Gets the reconciliation the plan carries out, the same one that was given, or <see langword="null"/> for a
+    /// plan that carries out none.
+    /// </summary>
+    public NavigationReconciliation? Reconciliation { get; }
 }
