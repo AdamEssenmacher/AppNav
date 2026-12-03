@@ -13,3 +13,4 @@ AppNav is under construction, and nothing is published yet. Guides and API docum
 - [Requests](requests.md): the navigation request, with its target and metadata, and what it says about how it arrived and how it is to be carried out: its source, its time and its provenance, and its disposition and its window; and the store that keeps requests for later. The [replayer](requests.md#keeping-requests-for-later) passes those requests to the app's navigation callback.
 - [Roadmap](roadmap.md): the order in which the library is being built, and what is done.
 - [Routing](routing.md): route templates, how paths are matched against them, which templates are rejected, route metadata, route requests, and how a request is written as a link with its metadata as query values and read back.
+- [Topology](topology.md): the topology an app with a fixed shape declares, of one window with one stack and the modals that may be shown over it, and what a presenter says it supports of it.

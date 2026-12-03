@@ -251,6 +251,23 @@ AdamE.AppNav.Presentation.NavigationReconciliationSource.BranchChanged = 3 -> Ad
 AdamE.AppNav.Presentation.NavigationReconciliationSource.HostBack = 1 -> AdamE.AppNav.Presentation.NavigationReconciliationSource
 AdamE.AppNav.Presentation.NavigationReconciliationSource.ModalDismissed = 2 -> AdamE.AppNav.Presentation.NavigationReconciliationSource
 AdamE.AppNav.Presentation.NavigationReconciliationSource.Unknown = 0 -> AdamE.AppNav.Presentation.NavigationReconciliationSource
+AdamE.AppNav.Presentation.NavigationModalDeclaration
+AdamE.AppNav.Presentation.NavigationModalDeclaration.OwnerEntryId.get -> System.Func<AdamE.AppNav.State.RouteEntry!, string?>?
+AdamE.AppNav.Presentation.NavigationModalDeclaration.Placement.get -> AdamE.AppNav.Presentation.NavigationModalPlacement
+AdamE.AppNav.Presentation.NavigationModalPlacement
+AdamE.AppNav.Presentation.NavigationModalPlacement.OverAnyEntry = 1 -> AdamE.AppNav.Presentation.NavigationModalPlacement
+AdamE.AppNav.Presentation.NavigationModalPlacement.OverOwnerEntry = 2 -> AdamE.AppNav.Presentation.NavigationModalPlacement
+AdamE.AppNav.Presentation.NavigationModalPlacement.OverRoot = 0 -> AdamE.AppNav.Presentation.NavigationModalPlacement
+AdamE.AppNav.Presentation.NavigationTopology
+AdamE.AppNav.Presentation.NavigationTopology.Modals.get -> System.Collections.Generic.IReadOnlyDictionary<string!, AdamE.AppNav.Presentation.NavigationModalDeclaration!>!
+AdamE.AppNav.Presentation.NavigationTopology.NavigationTopology(string! windowId, string! stackId) -> void
+AdamE.AppNav.Presentation.NavigationTopology.StackId.get -> string!
+AdamE.AppNav.Presentation.NavigationTopology.WindowId.get -> string!
+AdamE.AppNav.Presentation.NavigationTopology.WithModal(string! modalId, AdamE.AppNav.Presentation.NavigationModalPlacement placement) -> AdamE.AppNav.Presentation.NavigationTopology!
+AdamE.AppNav.Presentation.NavigationTopology.WithOwnedModal(string! modalId, System.Func<AdamE.AppNav.State.RouteEntry!, string?>! ownerEntryId) -> AdamE.AppNav.Presentation.NavigationTopology!
+AdamE.AppNav.Presentation.NavigationTopologySupport
+AdamE.AppNav.Presentation.NavigationTopologySupport.MaxStackEntries.get -> int
+AdamE.AppNav.Presentation.NavigationTopologySupport.NavigationTopologySupport(int maxStackEntries) -> void
 AdamE.AppNav.Requests.NavigationRequestSource
 AdamE.AppNav.Requests.NavigationRequestSource.AppLink = 2 -> AdamE.AppNav.Requests.NavigationRequestSource
 AdamE.AppNav.Requests.NavigationRequestSource.HostBack = 7 -> AdamE.AppNav.Requests.NavigationRequestSource
