@@ -850,6 +850,83 @@ public sealed class BranchHostNavigationModelContextualTests
         Assert.Equal(BlankIdMessage, fromTheId.Message);
     }
 
+    // A route with no parent is the root of its branch, so the model has one at the bottom of a stack only. A stack
+    // that has one over its bottom entry is not the model's: the model declines, and the slot function of that
+    // route is not called.
+    [Fact]
+    public void AStackWithARouteThatHasNoParentOverItsBottomEntryIsNotTheModels()
+    {
+        BranchHostNavigationModel model = new BranchHostNavigationModelBuilder("main", "tabs")
+            .Branch("home", _ => new HomeRoute())
+            .Map<HomeRoute>("home", _ => "home")
+            .Map<HelpRoute>("home", _ => "help", recipe => recipe.Slot(_ => throw new InvalidTimeZoneException("slot")))
+            .Map<PlainRoute>(
+                "home", plain => $"plain:{plain.Name}", recipe => recipe.Under(_ => new HomeRoute()).Slot(_ => "slot"))
+            .Build();
+        NavigationState current = State(
+            new BranchHostNode(
+                "tabs",
+                [
+                    Branch(
+                        "home",
+                        "home",
+                        new RouteEntry("home", new HomeRoute()),
+                        new RouteEntry("help", new HelpRoute())),
+                ],
+                "home"));
+
+        Assert.Null(Push(model, current, new PlainRoute("a")));
+        Assert.Null(Replace(model, current, new HomeRoute()));
+    }
+
+    // The slot of an entry of the stack is asked for at most once in one change, however many entries are added,
+    // and the slot of an entry that is added once.
+    [Fact]
+    public void TheSlotOfAnEntryIsAskedForAtMostOnceInOneChange()
+    {
+        var calls = new List<string>();
+        var counting = false;
+        BranchHostNavigationModel model = new BranchHostNavigationModelBuilder("main", "tabs")
+            .Branch("home", _ => new HomeRoute())
+            .Map<HomeRoute>("home", _ => "home")
+            .Map<PlainRoute>(
+                "home",
+                plain => $"plain:{plain.Name}",
+                recipe => recipe.Under(_ => new HomeRoute()).Slot(plain => Slot($"plain:{plain.Name}")))
+            .Map<ItemRoute>(
+                "home",
+                item => $"item:{item.ItemId}",
+                recipe => recipe.Under(_ => new PlainRoute("a")).Slot(_ => Slot("item")).PushesWithParent())
+            .Map<DetailRoute>(
+                "home",
+                detail => $"detail:{detail.ItemId}",
+                recipe => recipe
+                    .Under(detail => new ItemRoute(detail.ItemId))
+                    .Slot(_ => Slot("detail"))
+                    .PushesWithParent())
+            .Build();
+        NavigationState current = Shown(model, new HomeRoute());
+        foreach (string name in new[] { "x", "y", "z" })
+            current = Push(model, current, new PlainRoute(name))!;
+
+        counting = true;
+        NavigationState? state = Push(model, current, new DetailRoute("1"));
+
+        Assert.NotNull(state);
+        Assert.Equal(
+            ["home", "plain:x", "plain:y", "plain:z", "plain:a", "item:1", "detail:1"], Ids(Host(state), "home"));
+        Assert.Equal(
+            ["detail", "item", "plain:a", "plain:x", "plain:y", "plain:z"], calls.Order(StringComparer.Ordinal));
+
+        string Slot(string slot)
+        {
+            if (counting)
+                calls.Add(slot);
+
+            return slot;
+        }
+    }
+
     // A slot function is called only where its answer can change where the entries are put. Once the entry just
     // over the root is the one whose place is taken, no entry can lower the place, and the slot function of an entry
     // that is added after it is not called. With only the root in the stack none is called at all.

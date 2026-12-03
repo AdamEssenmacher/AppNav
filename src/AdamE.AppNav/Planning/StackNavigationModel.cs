@@ -280,6 +280,8 @@ public sealed class StackNavigationModel : INavigationModel
     private void PutIn(List<RouteEntry> entries, List<RouteEntry> added)
     {
         int place = entries.Count;
+        string?[]? slots = null;
+        bool[]? asked = null;
         foreach (RouteEntry entry in added)
         {
             if (place == 0)
@@ -297,9 +299,17 @@ public sealed class StackNavigationModel : INavigationModel
                     if (slot is null)
                         continue;
 
-                    AppRoute shown = existing.Route;
-                    string? slotOfTheEntry = _recipes[shown.GetType()].Slot?.Invoke(shown);
-                    if (!string.Equals(slotOfTheEntry, slot, StringComparison.Ordinal))
+                    // The slot of an entry of the stack is asked for once, however many entries are added.
+                    slots ??= new string?[entries.Count];
+                    asked ??= new bool[entries.Count];
+                    if (!asked[i])
+                    {
+                        AppRoute shown = existing.Route;
+                        slots[i] = _recipes[shown.GetType()].Slot?.Invoke(shown);
+                        asked[i] = true;
+                    }
+
+                    if (!string.Equals(slots[i], slot, StringComparison.Ordinal))
                         continue;
                 }
 

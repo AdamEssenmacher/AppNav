@@ -70,8 +70,9 @@ namespace AdamE.AppNav.Planning;
 /// that is a host of this model with no modal over it: the root of the window is a branch host whose id is
 /// <see cref="HostId"/>, it has the branches the model declares, under their ids and in their order, each of which
 /// holds a stack that has the id of the branch and whose every entry shows a route the model maps to that branch,
-/// and the window has no modals. Anywhere else, and where the current state has no window, it declines by returning
-/// <see langword="null"/>. What the other windows show does not make it decline. The change is made in the branch
+/// with no route that has no parent over the bottom entry, and the window has no modals. Anywhere else, and where
+/// the current state has no window, it declines by returning <see langword="null"/>. What the other windows show
+/// does not make it decline. The change is made in the branch
 /// the route is mapped to, whichever branch is selected, and that branch is the selected one of the state returned.
 /// The host keeps its id and its default branch, the window is still the active one, every other window is kept as
 /// it is, and so is every branch but the one the route is mapped to and, for a replacement from another branch, the
@@ -392,7 +393,8 @@ public sealed class BranchHostNavigationModel : INavigationModel
     }
 
     // Whether a host has the shape this model makes: its branches, under their ids and in their order, each with a
-    // stack that has the id of the branch and holds only routes the model maps to that branch.
+    // stack that has the id of the branch and holds only routes the model maps to that branch, of which only the one
+    // at the bottom can be a route with no parent.
     private bool IsOfThisModel(BranchHostNode host)
     {
         if (host.Branches.Count != _branches.Length)
@@ -409,10 +411,12 @@ public sealed class BranchHostNavigationModel : INavigationModel
                 return false;
             }
 
-            foreach (RouteEntry shown in stack.Entries)
+            // A route with no parent is the root of its branch, so the model has it at the bottom of a stack only.
+            for (var j = 0; j < stack.Entries.Count; j++)
             {
-                if (!_recipes.TryGetValue(shown.Route.GetType(), out BranchHostRouteRecipe? recipe) ||
-                    recipe.Branch != i)
+                if (!_recipes.TryGetValue(stack.Entries[j].Route.GetType(), out BranchHostRouteRecipe? recipe) ||
+                    recipe.Branch != i ||
+                    (j > 0 && recipe.Parent is null))
                 {
                     return false;
                 }
@@ -469,6 +473,8 @@ public sealed class BranchHostNavigationModel : INavigationModel
     private void PutIn(List<RouteEntry> entries, List<RouteEntry> added)
     {
         int place = entries.Count;
+        string?[]? slots = null;
+        bool[]? asked = null;
         foreach (RouteEntry entry in added)
         {
             // Nothing over the root is below the place found, so no entry can lower it, and no slot is asked for.
@@ -487,9 +493,17 @@ public sealed class BranchHostNavigationModel : INavigationModel
                     if (slot is null)
                         continue;
 
-                    AppRoute shown = existing.Route;
-                    string? slotOfTheEntry = _recipes[shown.GetType()].Slot?.Invoke(shown);
-                    if (!string.Equals(slotOfTheEntry, slot, StringComparison.Ordinal))
+                    // The slot of an entry of the stack is asked for once, however many entries are added.
+                    slots ??= new string?[entries.Count];
+                    asked ??= new bool[entries.Count];
+                    if (!asked[i])
+                    {
+                        AppRoute shown = existing.Route;
+                        slots[i] = _recipes[shown.GetType()].Slot?.Invoke(shown);
+                        asked[i] = true;
+                    }
+
+                    if (!string.Equals(slots[i], slot, StringComparison.Ordinal))
                         continue;
                 }
 

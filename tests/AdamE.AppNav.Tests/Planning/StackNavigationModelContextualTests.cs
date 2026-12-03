@@ -991,6 +991,53 @@ public sealed class StackNavigationModelContextualTests
         Assert.Equal(TooDeepMessage, exception.Message);
     }
 
+    // The slot of an entry of the stack is asked for at most once in one change, however many entries are added,
+    // and the slot of an entry that is added once.
+    [Fact]
+    public void TheSlotOfAnEntryIsAskedForAtMostOnceInOneChange()
+    {
+        var calls = new List<string>();
+        var counting = false;
+        StackNavigationModel model = new StackNavigationModelBuilder("main", "main-stack")
+            .Map<HomeRoute>(_ => "home", recipe => recipe.Slot(_ => Slot("home")))
+            .Map<GameRoute>(
+                game => $"game:{game.GameId}",
+                recipe => recipe.Under(_ => new HomeRoute()).Slot(game => Slot($"game:{game.GameId}")))
+            .Map<ProductRoute>(
+                product => $"product:{product.ProductId}",
+                recipe => recipe.Under(_ => new GameRoute("a")).Slot(_ => Slot("product")).PushesWithParent())
+            .Map<ReviewsRoute>(
+                reviews => $"reviews:{reviews.ProductId}",
+                recipe => recipe
+                    .Under(reviews => new ProductRoute(reviews.ProductId))
+                    .Slot(_ => Slot("reviews"))
+                    .PushesWithParent())
+            .Build();
+        NavigationState current = Shown(model, new HomeRoute());
+        foreach (string id in new[] { "x", "y" })
+        {
+            current = model.TryCreateContextualState(
+                current, new GameRoute(id), RouteMetadata.Empty, ContextualChange.Push)!;
+        }
+
+        counting = true;
+        NavigationState? state = model.TryCreateContextualState(
+            current, new ReviewsRoute("1"), RouteMetadata.Empty, ContextualChange.Push);
+
+        Assert.NotNull(state);
+        Assert.Equal(["home", "game:x", "game:y", "game:a", "product:1", "reviews:1"], Ids(Stack(state)));
+        Assert.Equal(
+            ["game:a", "game:x", "game:y", "home", "product", "reviews"], calls.Order(StringComparer.Ordinal));
+
+        string Slot(string slot)
+        {
+            if (counting)
+                calls.Add(slot);
+
+            return slot;
+        }
+    }
+
     // An exception from a scope or a slot function is not the model's: it comes out unchanged.
     [Theory]
     [InlineData("scope of the route")]
