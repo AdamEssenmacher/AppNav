@@ -396,6 +396,13 @@ AdamE.AppNav.Diagnostics.NavigationDiagnosticPhase.Presentation = 5 -> AdamE.App
 AdamE.AppNav.Diagnostics.NavigationDiagnosticPhase.RequestPolicy = 3 -> AdamE.AppNav.Diagnostics.NavigationDiagnosticPhase
 AdamE.AppNav.Diagnostics.NavigationDiagnosticPhase.RequestTransformation = 1 -> AdamE.AppNav.Diagnostics.NavigationDiagnosticPhase
 AdamE.AppNav.Diagnostics.NavigationDiagnosticPhase.RouteMatching = 2 -> AdamE.AppNav.Diagnostics.NavigationDiagnosticPhase
+AdamE.AppNav.Diagnostics.INavigationDiagnosticRedactor
+AdamE.AppNav.Diagnostics.INavigationDiagnosticRedactor.Redact(AdamE.AppNav.Diagnostics.NavigationDiagnosticEvent! diagnosticEvent) -> AdamE.AppNav.Diagnostics.NavigationDiagnosticEvent!
+AdamE.AppNav.Diagnostics.NavigationDiagnosticDataMode
+AdamE.AppNav.Diagnostics.NavigationDiagnosticDataMode.Safe = 0 -> AdamE.AppNav.Diagnostics.NavigationDiagnosticDataMode
+AdamE.AppNav.Diagnostics.NavigationDiagnosticDataMode.Full = 1 -> AdamE.AppNav.Diagnostics.NavigationDiagnosticDataMode
+AdamE.AppNav.Diagnostics.NavigationDiagnosticRedactors
+static AdamE.AppNav.Diagnostics.NavigationDiagnosticRedactors.Safe.get -> AdamE.AppNav.Diagnostics.INavigationDiagnosticRedactor!
 AdamE.AppNav.Planning.BranchHostNavigationModel
 AdamE.AppNav.Planning.BranchHostNavigationModel.CreateCanonicalState(AdamE.AppNav.State.NavigationState! currentState, AdamE.AppNav.AppRoute! route, AdamE.AppNav.RouteMetadata! metadata, string? windowId) -> AdamE.AppNav.State.NavigationState!
 AdamE.AppNav.Planning.BranchHostNavigationModel.HostId.get -> string!

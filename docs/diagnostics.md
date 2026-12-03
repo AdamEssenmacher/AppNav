@@ -1,8 +1,8 @@
 # Diagnostics
 
-Diagnostics report what happens while an operation is carried out, as a series of events that tests, logs and tracing can read. [The path of one navigation](architecture.md#the-path-of-one-navigation) says where they come from. This page describes [the event](#the-event), its [kinds and phases](#kinds-and-phases), and the names of its [data](#data). The types are in the `AdamE.AppNav.Diagnostics` namespace.
+Diagnostics report what happens while an operation is carried out, as a series of events that tests, logs and tracing can read. [The path of one navigation](architecture.md#the-path-of-one-navigation) says where they come from. This page describes [the event](#the-event), its [kinds and phases](#kinds-and-phases), the names of its [data](#data), and [what is written of an event](#what-is-written-of-an-event). The types are in the `AdamE.AppNav.Diagnostics` namespace.
 
-The library is not finished here. Nothing in the library writes events yet: the router, which does, is not built. Leaving values out of an event before it is written anywhere, the object events are written to with its observers, and writing events to a log and to a trace are not built yet either.
+The library is not finished here. Nothing in the library writes events yet: the router, which does, is not built. The object events are written to, with its observers, and writing events to a log and to a trace are not built yet either. So nothing calls a redactor yet, and nothing takes a data mode: the code on this page calls its redactors itself.
 
 ## The event
 
@@ -110,3 +110,113 @@ The data of an event is a dictionary from a name to a value. `NavigationDiagnost
 - **Some values are texts the app chose:** a reason and the id of a window. A reason is to be fixed words, which is a rule for the code that writes it, and nothing checks it.
 - **The others hold no value of a route:** the names of types, a template, a code, a duration, a flag and the values of the library's own enums.
 - The names are compared ordinally and case-sensitively, and are fixed once released.
+
+## What is written of an event
+
+The data of an event can hold what the app's user entered and what a link carried, which does not belong in a log that leaves the device. So an event is not always written as it was made: a `NavigationDiagnosticDataMode` says how much of its data is written, and an `INavigationDiagnosticRedactor` is a rule for what is written of an event that an app can write for itself.
+
+| Mode | Number | What is written |
+| --- | --- | --- |
+| `Safe` | 0 | only the data the library has listed as holding no value of a route: what `NavigationDiagnosticRedactors.Safe` leaves of an event. It is the mode where none is chosen |
+| `Full` | 1 | everything: an event as it was made, with all its data. It is for finding a fault on a developer's own machine |
+
+`NavigationDiagnosticRedactors.Safe` is the redactor the library has itself. It keeps an entry of the data only where its name is listed below and its value is what is listed with that name.
+
+```csharp
+using AdamE.AppNav.Diagnostics;
+using Microsoft.Extensions.Logging;
+
+var failed = new NavigationDiagnosticEvent(
+    NavigationDiagnosticEventKind.RouteMatchingFailed,
+    operationId: "operation-2",
+    message: "A value of the link is not valid.",
+    timestamp: new DateTimeOffset(2026, 1, 2, 12, 0, 0, TimeSpan.Zero),
+    severity: LogLevel.Error,
+    data: new Dictionary<string, object?>
+    {
+        [NavigationDiagnosticDataKeys.Uri] = "https://example.com/orders/jane@example.com",
+        [NavigationDiagnosticDataKeys.ExceptionType] = "System.FormatException",
+        [NavigationDiagnosticDataKeys.ExceptionMessage] = "'jane@example.com' is not a number.",
+        ["customer"] = "jane@example.com",
+    });
+
+NavigationDiagnosticEvent safe = NavigationDiagnosticRedactors.Safe.Redact(failed);
+
+Console.WriteLine(safe.Message);                                              // A value of the link is not valid.
+Console.WriteLine(safe.Data.Count);                                           // 1
+Console.WriteLine(safe.Data.ContainsKey(NavigationDiagnosticDataKeys.Uri));   // False
+Console.WriteLine(safe.Data[NavigationDiagnosticDataKeys.ExceptionType]);     // System.FormatException
+Console.WriteLine(failed.Data.Count);                                         // 4
+```
+
+| Key | What the safe redactor does with it |
+| --- | --- |
+| `DurationMs` | keeps it with a `double`, whatever number it is |
+| `ExceptionType`, `Reason`, `RouteType`, `RouteTemplate`, `RouteDiagnosticCode`, `PolicyType`, `RequestTransformerType` | keeps it with a `string`, whatever text it is |
+| `RequestSource` | keeps it with a value of `NavigationRequestSource` |
+| `RequestDisposition` | keeps it with a value of `RouterNavigationDisposition` |
+| `PlanKind` | keeps it with a value of `NavigationPlanKind` |
+| `ContextualFallback` | keeps it with a `bool` |
+| `OriginalKind` | keeps it with a value of `NavigationDiagnosticEventKind` |
+| `Uri`, `ExceptionMessage`, `WindowId` | leaves it out, whatever its value |
+| any other name | leaves it out, whatever its value |
+
+- **The redactor keeps what is listed, and leaves out everything else.** The list says what is kept, and a name needs no listing to be left out: the names that code which writes events of its own uses are left out. The names are compared ordinally and case-sensitively, so `RouteType` is not the name `routeType`.
+- **A value that is not what is listed with its name is left out,** a value that is `null` included. A duration that is an `int` and a plan kind that is a `string` are left out. A value of an enum is one of the values the enum defines: a number of the type of the enum that is none of them, as `(NavigationPlanKind)999`, is left out.
+- **Nothing of a URI is kept, not its scheme either.** Every part of a URI is text that the link or the app's user chose: the host of a link with a custom scheme can be a word of its path, as `settings` in `myapp://settings/profile`, and what comes before the first colon of a text someone typed, as `jane.doe:profile`, reads as a scheme.
+- **The parts of the event are kept.** The event that is returned has the same kind, operation id, message, timestamp and severity, and the data that is left. An entry that is kept is kept as it is. The event that was given is not changed.
+- **Where nothing is left out, the event that was given is returned itself.** So an event the redactor returned is returned itself when it is given again.
+- **The redactor cannot check a text.** It keeps the message of an event and a reason, which are to be fixed words, and the names of types, a template and a code as the texts they are. So what it leaves holds no value of a route only as far as the code that made the event kept the rules for these texts.
+- The redactor holds nothing that changes, and is safe to call from several threads at once. An event that is `null` throws `ArgumentNullException`.
+
+### A redactor of an app's own
+
+An app with a rule of its own for what is written of an event writes an `INavigationDiagnosticRedactor`. Its `Redact` is given an event and returns the event to write in its place.
+
+```csharp
+using AdamE.AppNav.Diagnostics;
+using Microsoft.Extensions.Logging;
+
+var planned = new NavigationDiagnosticEvent(
+    NavigationDiagnosticEventKind.PlanningCompleted,
+    operationId: "operation-3",
+    message: "The planner returned a plan.",
+    timestamp: new DateTimeOffset(2026, 1, 2, 12, 0, 0, TimeSpan.Zero),
+    severity: LogLevel.Debug,
+    data: new Dictionary<string, object?>
+    {
+        [NavigationDiagnosticDataKeys.RouteType] = "MyApp.Routes.ItemRoute",
+        [NavigationDiagnosticDataKeys.Reason] = "Canonical state",
+    });
+
+NavigationDiagnosticEvent written = new WithoutReasons().Redact(planned);
+
+Console.WriteLine(written.Data.Count);                                        // 1
+Console.WriteLine(written.Data.ContainsKey(NavigationDiagnosticDataKeys.Reason));   // False
+Console.WriteLine(written.Kind);                                              // PlanningCompleted
+
+sealed class WithoutReasons : INavigationDiagnosticRedactor
+{
+    public NavigationDiagnosticEvent Redact(NavigationDiagnosticEvent diagnosticEvent)
+    {
+        if (!diagnosticEvent.Data.ContainsKey(NavigationDiagnosticDataKeys.Reason))
+            return diagnosticEvent;
+
+        var data = new Dictionary<string, object?>(diagnosticEvent.Data);
+        data.Remove(NavigationDiagnosticDataKeys.Reason);
+        return new NavigationDiagnosticEvent(
+            diagnosticEvent.Kind,
+            diagnosticEvent.OperationId,
+            diagnosticEvent.Message,
+            diagnosticEvent.Timestamp,
+            diagnosticEvent.Severity,
+            data);
+    }
+}
+```
+
+- **A redactor returns the event to write:** the one it was given, where it has nothing to change, or a new one made from it. An event cannot be changed, so a redactor never changes the one it is given.
+- **A redactor changes the data, and nothing else.** The event it returns has the kind, the operation id, the message, the timestamp and the severity of the event it was given. It can leave an entry out, put another value in its place, or add one.
+- **A redactor does not return `null`, and does not throw to leave an event out.** It cannot keep an event from being written, only choose what is written of it.
+- **A redactor does not wait, and does not navigate.** It is called while an operation is carried out, on whatever thread that is, and from several threads at once: it holds nothing that changes, or guards what it holds.
+- These are rules for the code of a redactor. What the object that events are written to does with a redactor that breaks them comes with that object, which is not built yet. So does how a mode and a redactor go together: whether a redactor is given an event before or after the safe redactor, and so what becomes of an entry it adds.
