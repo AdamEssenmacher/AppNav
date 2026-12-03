@@ -6,7 +6,7 @@ namespace AdamE.AppNav.Planning;
 /// <summary>
 /// A navigation model for routes that are shown in a branch host, such as tabs: the model declares the branches of
 /// the host, and each route type has a recipe, which says which branch a route is shown in, how the id of its entry
-/// is made, and which route it is shown under.
+/// is made, which route it is shown under, and how it is added to the stack of its branch.
 /// </summary>
 /// <remarks>
 /// <para>
