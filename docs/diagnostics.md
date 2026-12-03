@@ -20,14 +20,14 @@ var planned = new NavigationDiagnosticEvent(
     severity: LogLevel.Debug,
     data: new Dictionary<string, object?>
     {
-        [NavigationDiagnosticDataKeys.RouteType] = "ItemRoute",
+        [NavigationDiagnosticDataKeys.RouteType] = "MyApp.Routes.ItemRoute",
         [NavigationDiagnosticDataKeys.ContextualFallback] = false,
     });
 
 Console.WriteLine(planned.Kind);                                              // PlanningCompleted
 Console.WriteLine(planned.Phase);                                             // Planning
 Console.WriteLine(planned.Severity);                                          // Debug
-Console.WriteLine(planned.Data[NavigationDiagnosticDataKeys.RouteType]);      // ItemRoute
+Console.WriteLine(planned.Data[NavigationDiagnosticDataKeys.RouteType]);      // MyApp.Routes.ItemRoute
 Console.WriteLine(planned.Data.ContainsKey(NavigationDiagnosticDataKeys.Uri));   // False
 Console.WriteLine(planned);          // AdamE.AppNav.Diagnostics.NavigationDiagnosticEvent
 ```
