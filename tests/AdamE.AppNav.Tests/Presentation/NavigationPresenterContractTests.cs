@@ -84,7 +84,7 @@ public sealed class NavigationPresenterContractTests
 
     // For a reconciliation the surface already shows the target state, since the user changed it directly. The
     // presenter makes sure that it does, and takes it as what it shows, without changing the surface. The current
-    // state of the context is the state the change started from, which the surface no longer shows.
+    // state of the context is the state the change was reported from, which the surface no longer shows.
     [Fact]
     public async Task AReconciliationIsAdoptedWithoutChangingTheSurface()
     {
@@ -336,7 +336,7 @@ public sealed class NavigationPresenterContractTests
     }
 
     // When the user changes the surface directly, the presenter reports it: it raises the event once the surface
-    // shows the change, with the state the change started from, the same state the last plan gave it, and the state
+    // shows the change, with the state the change is reported from, the same state the last plan gave it, and the state
     // the surface now shows, made from that one so that the entries that are still shown keep their ids. Carrying out
     // the reconciliation that comes back changes nothing on the surface.
     [Fact]

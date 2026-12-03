@@ -39,7 +39,9 @@ public sealed class NavigationReconciliation
     /// <summary>
     /// Initializes a reconciliation with no reason.
     /// </summary>
-    /// <param name="baseState">The state the user's change started from.</param>
+    /// <param name="baseState">
+    /// The state the change is reported from: the target state of the last plan the presenter carried out.
+    /// </param>
     /// <param name="targetState">The state the navigation surface now shows.</param>
     /// <param name="source">What the user did.</param>
     /// <exception cref="ArgumentNullException">
@@ -60,7 +62,9 @@ public sealed class NavigationReconciliation
     /// <summary>
     /// Initializes a reconciliation with every part.
     /// </summary>
-    /// <param name="baseState">The state the user's change started from.</param>
+    /// <param name="baseState">
+    /// The state the change is reported from: the target state of the last plan the presenter carried out.
+    /// </param>
     /// <param name="targetState">
     /// The state the navigation surface now shows. It can equal <paramref name="baseState"/>, and can be
     /// <see cref="NavigationState.Empty"/>.
@@ -111,7 +115,8 @@ public sealed class NavigationReconciliation
     }
 
     /// <summary>
-    /// Gets the state the user's change started from, the same state that was given.
+    /// Gets the state the change is reported from, which is the target state of the last plan the presenter carried
+    /// out, the same state that was given.
     /// </summary>
     public NavigationState BaseState { get; }
 
