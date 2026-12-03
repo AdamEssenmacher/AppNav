@@ -127,6 +127,40 @@ public sealed class NavigationPresenterContractTests
         Assert.Equal(["home", "item-1"], presenter.Lines);
     }
 
+    // A host can recreate what it shows, with nothing in it, and ask for a refresh. The current state of the context
+    // is still the committed one, which the surface no longer shows, and the presenter fills the surface from the
+    // target state.
+    [Fact]
+    public async Task ARefreshFillsASurfaceThatTheHostHasRecreated()
+    {
+        LinesPresenter presenter = await Showing("home", "item-1");
+        NavigationState current = Stack("home", "item-1");
+        presenter.HostRecreatesTheSurface();
+
+        await Apply(presenter, new NavigationPlan(current, NavigationPlanKind.Refresh, false, null), current);
+
+        Assert.Equal(["add home", "add item-1"], presenter.Changes);
+        Assert.Equal(["home", "item-1"], presenter.Lines);
+    }
+
+    // A presenter need not look at the token. One that does not shows the target state although the token is
+    // cancelled, and its task completes: the surface then shows the target state, which is what a router goes by.
+    [Fact]
+    public async Task APresenterThatDoesNotLookAtTheTokenShowsTheTargetState()
+    {
+        LinesPresenter presenter = await Showing("home");
+        presenter.LooksAtTheToken = false;
+
+        ValueTask task = presenter.ApplyAsync(
+            new NavigationPlan(Stack("home", "item-1")),
+            new NavigationPresentationContext(Stack("home"), "operation-2"),
+            new CancellationToken(canceled: true));
+        await task;
+
+        Assert.True(task.IsCompletedSuccessfully);
+        Assert.Equal(["home", "item-1"], presenter.Lines);
+    }
+
     // A presenter that can show only some shapes of state refuses a plan of another shape before it changes
     // anything.
     [Fact]
@@ -263,10 +297,18 @@ public sealed class NavigationPresenterContractTests
 
         public Action<string>? AfterEachChange { get; set; }
 
+        public bool LooksAtTheToken { get; set; } = true;
+
         // What the user does on the surface directly, which is not the presenter's change.
         public void UserSwipesBack()
         {
             _lines.RemoveAt(_lines.Count - 1);
+        }
+
+        // What a host does when it makes its native artifacts anew: the surface is there again, with nothing in it.
+        public void HostRecreatesTheSurface()
+        {
+            _lines.Clear();
         }
 
         public async ValueTask ApplyAsync(
@@ -276,6 +318,9 @@ public sealed class NavigationPresenterContractTests
         {
             // A plan of a shape this presenter cannot show is refused before anything changes.
             string[] target = IdsOf(plan.TargetState);
+            if (!LooksAtTheToken)
+                cancellationToken = CancellationToken.None;
+
             cancellationToken.ThrowIfCancellationRequested();
 
             if (plan.Kind is NavigationPlanKind.Reconcile)

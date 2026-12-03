@@ -41,7 +41,9 @@ namespace AdamE.AppNav.Presentation;
 /// the surface back as for any failure, and then throws <see cref="OperationCanceledException"/> or returns a task
 /// that is cancelled. A presenter need not look at the token. Whether it does or not, the same holds: where its
 /// task completes, the surface shows the target state, and where it throws, the surface shows what it showed when
-/// the presenter was called.
+/// the presenter was called. A router goes by the task and not by the token: where the task completes, it commits
+/// the target state, also where the token was cancelled in the meantime, so that the committed state is the one
+/// the surface shows.
 /// </para>
 /// <para>
 /// <b>What a presenter must not do.</b> A presenter changes the navigation surface only while it carries out a
