@@ -470,6 +470,10 @@ public sealed class BranchHostNavigationModel : INavigationModel
         int place = entries.Count;
         foreach (RouteEntry entry in added)
         {
+            // Nothing over the root is below the place found, so no entry can lower it, and no slot is asked for.
+            if (place == 1)
+                break;
+
             AppRoute route = entry.Route;
             string? slot = _recipes[route.GetType()].Slot?.Invoke(route);
 

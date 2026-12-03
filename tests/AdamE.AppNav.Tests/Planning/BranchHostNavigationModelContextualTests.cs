@@ -755,7 +755,9 @@ public sealed class BranchHostNavigationModelContextualTests
                 item => armed && from == "entry id" ? throw thrown : $"item:{item.ItemId}",
                 recipe => recipe
                     .Under(_ => new HomeRoute())
-                    .Slot(item => armed && from == "slot of an entry" && item.ItemId == "1" ? throw thrown : "slot"))
+                    .Slot(item => armed && from == "slot of an entry" && item.ItemId == "1"
+                        ? throw thrown
+                        : item.ItemId))
             .Map<DetailRoute>(
                 "home",
                 detail => $"detail:{detail.ItemId}",
@@ -815,6 +817,36 @@ public sealed class BranchHostNavigationModelContextualTests
         Assert.Equal(["home", "plain:1"], Ids(Host(alone), "home"));
         Assert.Equal(["home", "item:2", "detail:2"], Ids(Host(along), "home"));
         Assert.Equal(["home"], Ids(Host(root), "home"));
+    }
+
+    // A slot function is called only where its answer can change where the entries are put. Once the entry just
+    // over the root is the one whose place is taken, no entry can lower the place, and the slot function of an entry
+    // that is added after it is not called. With only the root in the stack none is called at all.
+    [Fact]
+    public void ASlotFunctionIsNotCalledOnceThePlaceJustOverTheRootIsTaken()
+    {
+        BranchHostNavigationModel model = new BranchHostNavigationModelBuilder("main", "tabs")
+            .Branch("home", _ => new HomeRoute())
+            .Map<HomeRoute>("home", _ => "home")
+            .Map<ItemRoute>("home", item => $"item:{item.ItemId}", recipe => recipe.Under(_ => new HomeRoute()))
+            .Map<DetailRoute>(
+                "home",
+                detail => $"detail:{detail.ItemId}",
+                recipe => recipe
+                    .Under(detail => new ItemRoute(detail.ItemId))
+                    .Slot(_ => throw new InvalidTimeZoneException("slot"))
+                    .PushesWithParent())
+            .Build();
+        NavigationState root = Shown(model, new HomeRoute());
+        NavigationState item = Push(model, root, new ItemRoute("1"))!;
+
+        NavigationState? overTheRoot = Push(model, root, new DetailRoute("1"));
+        NavigationState? overItsParent = Push(model, item, new DetailRoute("1"));
+
+        Assert.NotNull(overTheRoot);
+        Assert.NotNull(overItsParent);
+        Assert.Equal(["home", "item:1", "detail:1"], Ids(Host(overTheRoot), "home"));
+        Assert.Equal(["home", "item:1", "detail:1"], Ids(Host(overItsParent), "home"));
     }
 
     // An entry of another branch shows a route of that branch, so an entry that is made is never the same
