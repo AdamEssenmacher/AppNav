@@ -51,10 +51,10 @@ flowchart TD
    When a request that asks for a contextual state cannot be satisfied, including when it targets a window that is not active, the standard planner asks the model for the canonical state instead and marks the plan as a fallback. That holds for `Contextual`, for `ReplaceCurrent`, and for an `Auto` that the planner took as `Contextual`; [The fallback](navigation-models.md#the-fallback) gives the rules.
 
    A plan always holds a valid state, because a state that breaks a rule of the tree cannot be built: the constructor that would build it throws. A planner that tries gets that exception, which fails the navigation as any exception from a planner does, so the router has no separate validation of the state. It checks only that the planner returned a plan, and one for a navigation: no plan, or a plan of another kind, fails the navigation.
-6. **Present.** The router passes the plan to the presenter's `ApplyAsync`, which changes the navigation surface to match.
+6. **Present.** The router passes the plan to the presenter's `ApplyAsync`, which changes the navigation surface to match; the [presenters guide](presenters.md) describes the presenter and what it is given.
 7. **Commit.** Only after `ApplyAsync` succeeds does the router make the target its current state and add an entry to its **history**, a bounded record of committed operations.
 
-A successful navigation returns a `NavigationResult` with the final route, the applied plan and the committed state. Every navigation failure throws instead: an unmatched URI, a URI that matches a template but carries an invalid value, an exception from matching a URI, the application's create functions, constraints and codecs included, a redirect beyond the limit, a redirect loop, an exception from a transformer, policy, planner or presenter, or from a route's own `Equals` or `GetHashCode` where the router compares targets, or from the `Equals` of a route or of a metadata value where the context of a policy or of the planner is made, a transformer or a policy that returns no request or a request whose source, time or provenance is not equal to the given request's, a planner that returns no plan or a plan that is not for a navigation, or cancellation. A cancellation is such a failure, and throws `OperationCanceledException`, whichever step observed it. A policy that sends a request somewhere else does not fail the navigation, which goes on to the other target and succeeds if nothing else stops it; a policy that refuses a request throws, which is one of the failures above. A navigation that fails at any step leaves state and history unchanged.
+A successful navigation returns a `NavigationResult` with the final route, the applied plan and the committed state. Every navigation failure throws instead: an unmatched URI, a URI that matches a template but carries an invalid value, an exception from matching a URI, the application's create functions, constraints and codecs included, a redirect beyond the limit, a redirect loop, an exception from a transformer, policy, planner or presenter, or from a route's own `Equals` or `GetHashCode` where the router compares targets, or from the `Equals` of a route or of a metadata value where the context of a policy or of the planner is made, a transformer or a policy that returns no request or a request whose source, time or provenance is not equal to the given request's, a planner that returns no plan or a plan that is not for a navigation, or cancellation. A cancellation is such a failure, and throws `OperationCanceledException`, whichever step observed it. One that is asked for too late is not: once the presenter's task has completed successfully, the router commits the target state and the operation succeeds, although its token is cancelled. A policy that sends a request somewhere else does not fail the navigation, which goes on to the other target and succeeds if nothing else stops it; a policy that refuses a request throws, which is one of the failures above. A navigation that fails at any step leaves state and history unchanged.
 
 The pipeline emits structured diagnostic events, correlated by an operation ID, to observers, `ILogger` and an `ActivitySource`.
 
@@ -106,14 +106,14 @@ A presenter **must**:
 
 - map route entries to its own native artifacts;
 - supply what a branch host shows for each of its branches, such as the label and icon of a tab, found from the id of the host and the id of the branch: the state holds no titles, icons or badges, because they can change while the app stays where it is;
-- return from `ApplyAsync` only once the target state is fully shown, and throw or observe cancellation otherwise, finishing its rollback before it throws;
+- complete the task of `ApplyAsync` successfully only once the target state is fully shown, and throw otherwise, finishing its rollback before it throws; it can stop early because of the token, in the same way, but need not look at the token;
 - report the user's own changes to the navigation surface as reconciliations naming the state they started from;
 - handle native events and the thread affinity of its native artifacts.
 
 A presenter **must not**:
 
 - change the navigation surface outside `ApplyAsync`, except as the user's changes it reports;
-- treat its own view of the navigation surface as committed state, or reapply a cached target outside a refresh;
+- treat its own view of the navigation surface as committed state, or show a target state it kept from an earlier plan in place of the one it is given, for a refresh as for any other plan;
 - share its navigation surface with another router.
 
 `NavigationTopology` is for presenters with a fixed shape: one window with one root stack and at most one of its declared modals over it at a time. Such a presenter checks every plan against the declared shape, and against its own limits, before it changes anything.
@@ -121,7 +121,7 @@ A presenter **must not**:
 ## Invariants
 
 - **Operations are serialized.** The router runs navigation, Back, reconciliation and refresh one at a time. So code that an operation runs, such as a transformer, a policy or a planner, must not start another operation on the same router and wait for it: the two would wait for each other.
-- **Presentation precedes commit.** A failed or cancelled operation leaves state and history unchanged.
+- **Presentation precedes commit.** A failed or cancelled operation leaves state and history unchanged. An operation is cancelled only up to the moment the presenter's task completes successfully: after that it is committed, whatever its token says. Every state a router commits after the one it starts with has first gone through the presenter's `ApplyAsync`, but not every one was drawn by the presenter: a reconciliation commits the state the user made on the surface, which the presenter confirms and adopts without changing the surface. The state a router starts with does not go through a presenter at all: it is committed without having been shown, and it is first shown by the plan of an operation, such as a refresh.
 - **State is immutable and valid.** Navigation state is made of immutable values that compare by content. A state that breaks a rule of the tree cannot be built, because its constructors refuse it, so the router's initial state and every state a plan or a reconciliation carries is a valid one.
 - **Stale reconciliations are rejected.** A reconciliation commits only against the exact state it was observed from.
 - **Back does not traverse history.** History records what was committed; Back plans from the current state.

@@ -227,6 +227,12 @@ override AdamE.AppNav.State.NavigationState.GetHashCode() -> int
 static AdamE.AppNav.State.NavigationState.Empty.get -> AdamE.AppNav.State.NavigationState!
 static AdamE.AppNav.State.NavigationState.operator !=(AdamE.AppNav.State.NavigationState? left, AdamE.AppNav.State.NavigationState? right) -> bool
 static AdamE.AppNav.State.NavigationState.operator ==(AdamE.AppNav.State.NavigationState? left, AdamE.AppNav.State.NavigationState? right) -> bool
+AdamE.AppNav.Presentation.INavigationPresenter
+AdamE.AppNav.Presentation.INavigationPresenter.ApplyAsync(AdamE.AppNav.Planning.NavigationPlan! plan, AdamE.AppNav.Presentation.NavigationPresentationContext! context, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask
+AdamE.AppNav.Presentation.NavigationPresentationContext
+AdamE.AppNav.Presentation.NavigationPresentationContext.CurrentState.get -> AdamE.AppNav.State.NavigationState!
+AdamE.AppNav.Presentation.NavigationPresentationContext.NavigationPresentationContext(AdamE.AppNav.State.NavigationState! currentState, string! operationId) -> void
+AdamE.AppNav.Presentation.NavigationPresentationContext.OperationId.get -> string!
 AdamE.AppNav.Requests.NavigationRequestSource
 AdamE.AppNav.Requests.NavigationRequestSource.AppLink = 2 -> AdamE.AppNav.Requests.NavigationRequestSource
 AdamE.AppNav.Requests.NavigationRequestSource.HostBack = 7 -> AdamE.AppNav.Requests.NavigationRequestSource

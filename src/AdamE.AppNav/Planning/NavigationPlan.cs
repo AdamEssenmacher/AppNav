@@ -8,10 +8,11 @@ namespace AdamE.AppNav.Planning;
 /// </summary>
 /// <remarks>
 /// <para>
-/// A plan holds the complete target state, not the steps to reach it. The code that shows the state works out what
-/// has to change from the state the app is in now. Because a <see cref="NavigationState"/> that breaks a rule cannot
-/// be made, a plan always holds a valid state, and nothing checks the rules of that state again. Code that is given
-/// a plan can still refuse it for reasons of its own, as code that can show only some shapes of state does.
+/// A plan holds the complete target state, not the steps to reach it. The code that shows the state, which is a
+/// <see cref="Presentation.INavigationPresenter"/>, works out what has to change from what its navigation surface
+/// shows. Because a <see cref="NavigationState"/> that breaks a rule cannot be made, a plan always holds a valid
+/// state, and nothing checks the rules of that state again. Code that is given a plan can still refuse it for
+/// reasons of its own, as code that can show only some shapes of state does.
 /// </para>
 /// <para>
 /// A plan can lead to the state the app is already in, when there is nothing to change: it is still a plan, and its

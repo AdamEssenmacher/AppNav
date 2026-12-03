@@ -1,0 +1,124 @@
+using AdamE.AppNav.Presentation;
+using AdamE.AppNav.State;
+using Xunit;
+
+namespace AdamE.AppNav.Tests.Presentation;
+
+public sealed class NavigationPresentationContextTests
+{
+    private const string Secret = "secret-7f3a";
+
+    [Fact]
+    public void AContextKeepsThePartsItIsGiven()
+    {
+        NavigationState state = Home();
+
+        var context = new NavigationPresentationContext(state, "operation-1");
+
+        Assert.Same(state, context.CurrentState);
+        Assert.Equal("operation-1", context.OperationId);
+    }
+
+    [Fact]
+    public void TheStateOfAContextCanHaveNoWindow()
+    {
+        var context = new NavigationPresentationContext(NavigationState.Empty, "operation-1");
+
+        Assert.Same(NavigationState.Empty, context.CurrentState);
+        Assert.Null(context.CurrentState.ActiveWindow);
+    }
+
+    [Fact]
+    public void TheArgumentsAreCheckedInOrder()
+    {
+        NavigationState state = Home();
+
+        Assert.Equal(
+            "currentState",
+            Assert.Throws<ArgumentNullException>(() => new NavigationPresentationContext(null!, " ")).ParamName);
+        Assert.Equal(
+            "currentState",
+            Assert.Throws<ArgumentNullException>(() => new NavigationPresentationContext(null!, null!)).ParamName);
+        Assert.Equal(
+            "operationId",
+            Assert.Throws<ArgumentNullException>(() => new NavigationPresentationContext(state, null!)).ParamName);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData(" ")]
+    [InlineData("\t\n")]
+    public void AnOperationIdThatIsBlankIsRejected(string operationId)
+    {
+        ArgumentException exception = Assert.Throws<ArgumentException>(
+            () => new NavigationPresentationContext(Home(), operationId));
+
+        Assert.Equal("operationId", exception.ParamName);
+    }
+
+    // An operation id is kept exactly as given, with any white space around it.
+    [Theory]
+    [InlineData(" op 1 ")]
+    [InlineData("\top-1\n")]
+    [InlineData("\r\n op \t")]
+    public void AnOperationIdIsKeptExactlyAsGiven(string operationId)
+    {
+        Assert.Equal(operationId, new NavigationPresentationContext(Home(), operationId).OperationId);
+    }
+
+    [Fact]
+    public void AnOperationIdCanBeOfAnyLength()
+    {
+        string longId = new('x', 100_000);
+
+        Assert.Equal(longId, new NavigationPresentationContext(Home(), longId).OperationId);
+    }
+
+    // A context is compared by reference, and prints nothing it holds.
+    [Fact]
+    public void AContextIsComparedByReferenceAndPrintsOnlyItsTypeName()
+    {
+        NavigationState state = Home();
+        var first = new NavigationPresentationContext(state, Secret);
+        var second = new NavigationPresentationContext(state, Secret);
+
+        Assert.NotEqual(first, second);
+        Assert.False(first.Equals(second));
+        Assert.True(first.Equals(first));
+        Assert.Equal("AdamE.AppNav.Presentation.NavigationPresentationContext", first.ToString());
+    }
+
+    // The messages of the exceptions the constructor raises contain no part of the context: no id of the state, no
+    // value of a route, and nothing of the operation id.
+    [Fact]
+    public void TheMessagesOfTheConstructorContainNoPartOfTheContext()
+    {
+        var state = new NavigationState(
+        [
+            new WindowNode(
+                $"window-{Secret}",
+                new StackNode($"stack-{Secret}", [new RouteEntry($"entry-{Secret}", new ItemRoute(Secret))])),
+        ]);
+
+        ArgumentException blank = Assert.Throws<ArgumentException>(
+            () => new NavigationPresentationContext(state, " "));
+        ArgumentNullException noId = Assert.Throws<ArgumentNullException>(
+            () => new NavigationPresentationContext(state, null!));
+        ArgumentNullException noState = Assert.Throws<ArgumentNullException>(
+            () => new NavigationPresentationContext(null!, Secret));
+
+        Assert.DoesNotContain(Secret, blank.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain(Secret, noId.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain(Secret, noState.Message, StringComparison.Ordinal);
+    }
+
+    private static NavigationState Home()
+    {
+        return new NavigationState(
+            [new WindowNode("main", new StackNode("root", [new RouteEntry("home", new HomeRoute())]))]);
+    }
+
+    private sealed record HomeRoute : AppRoute;
+
+    private sealed record ItemRoute(string ItemId) : AppRoute;
+}
