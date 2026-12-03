@@ -8,8 +8,8 @@ namespace AdamE.AppNav.Presentation;
 /// </summary>
 /// <remarks>
 /// <para>
-/// A presenter changes its surface only while it carries out a plan, but the user can change it at any time, as by a
-/// swipe back or by tapping a tab. The surface then shows a state the router has not committed. The presenter
+/// A presenter changes its surface only while it carries out a plan, but the user can change it between plans, as
+/// by a swipe back or by tapping a tab. The surface then shows a state the router has not committed. The presenter
 /// reports it with a reconciliation, by raising <see cref="INavigationPresenter.ReconciliationRequested"/>, so that
 /// the router can take that state as the state the app is in.
 /// </para>
