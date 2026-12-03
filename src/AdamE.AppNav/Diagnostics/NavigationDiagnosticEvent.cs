@@ -66,7 +66,9 @@ public sealed class NavigationDiagnosticEvent
     /// <param name="kind">What the event reports.</param>
     /// <param name="operationId">
     /// The id of the operation the event belongs to: any text that is not empty and not only white space, kept
-    /// exactly as given.
+    /// exactly as given. It is written with the event whatever is left out of the data, so it is to be an id that
+    /// says nothing, such as a generated <see cref="Guid"/>, and not one made from a value of a route, of
+    /// metadata or of a link. Nothing checks it.
     /// </param>
     /// <param name="message">
     /// A text for a person to read that says what happened, in fixed words: it must not contain a value of a route,
@@ -137,7 +139,8 @@ public sealed class NavigationDiagnosticEvent
 
     /// <summary>
     /// Gets the id of the operation the event belongs to, exactly as it was given. The code that writes events gives
-    /// the events of one operation the same id.
+    /// the events of one operation the same id, which is to be an id that says nothing, such as a generated
+    /// <see cref="Guid"/>.
     /// </summary>
     public string OperationId { get; }
 
