@@ -15,14 +15,16 @@ namespace AdamE.AppNav.Presentation;
 /// stack, is that presenter's <see cref="NavigationTopologySupport"/>.
 /// </para>
 /// <para>
-/// Checking a state against a topology is not built yet: a topology can be declared and read, and nothing in the
-/// library holds a state to one so far.
+/// <see cref="Match"/> checks a state that has a window against the topology and against what a presenter
+/// supports, and refuses a state of another shape by throwing <see cref="NotSupportedException"/>. A state with no
+/// window has no shape to check, and is not refused. A presenter calls it for the target state of a plan, of
+/// whatever kind, before it changes anything.
 /// </para>
 /// <para>
 /// A topology is immutable: <see cref="WithModal"/> and <see cref="WithOwnedModal"/> return a new topology, and
 /// leave the one they are called on as it was. It is safe to share across threads as far as the functions of its
-/// modals are. It is compared by reference. Every id is kept exactly as given, and the ids of modals are compared
-/// ordinally and case-sensitively, as a state compares them. The same id can be given to the window, the stack and
+/// modals are. It is compared by reference. Every id is kept exactly as given, and ids are compared ordinally and
+/// case-sensitively, as a state compares them. The same id can be given to the window, the stack and
 /// a modal, as in a state. The messages of the exceptions that the constructor, <see cref="WithModal"/> and
 /// <see cref="WithOwnedModal"/> raise contain no id.
 /// </para>
@@ -156,6 +158,133 @@ public sealed class NavigationTopology
         ArgumentNullException.ThrowIfNull(ownerEntryId);
 
         return With(modalId, new NavigationModalDeclaration(NavigationModalPlacement.OverOwnerEntry, ownerEntryId));
+    }
+
+    /// <summary>
+    /// Checks a state against this topology and against what a presenter supports, and returns the parts of the
+    /// shape, or <see langword="null"/> for a state with no window. Nothing is changed by it.
+    /// </summary>
+    /// <param name="state">The state to check, as the target state of a plan.</param>
+    /// <param name="support">What the presenter that is to show the state supports.</param>
+    /// <returns>
+    /// The window, its stack and the modal over it, where there is one; or <see langword="null"/> for a state with
+    /// no window, which shows nothing and has no shape to check.
+    /// </returns>
+    /// <remarks>
+    /// A state with a window has the shape of the topology when it has one window and no more, whose id is
+    /// <see cref="WindowId"/>; the root
+    /// of that window is a stack whose id is <see cref="StackId"/>, with no more entries than
+    /// <see cref="NavigationTopologySupport.MaxStackEntries"/>; and the window shows no modal, or one modal that the
+    /// topology declares, that has no content of its own, and that stands where its declaration says it may. A
+    /// modal declared <see cref="NavigationModalPlacement.OverRoot"/> may stand only while the stack holds its root
+    /// entry alone. One declared <see cref="NavigationModalPlacement.OverOwnerEntry"/> may stand only while the
+    /// entry it belongs to, as the function of its declaration says for the modal's route entry, is the top of the
+    /// stack; a modal that names no owner may stand over none, and neither may one whose function returns an id
+    /// that is not the id of the top entry, the empty text included. Ids are compared ordinally and
+    /// case-sensitively. The function of an owned modal is called once.
+    /// The checks are made in the order of this paragraph, and the first that fails is the one that is reported.
+    /// </remarks>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="state"/> or <paramref name="support"/> is <see langword="null"/>; the state is checked
+    /// first.
+    /// </exception>
+    /// <exception cref="NotSupportedException">
+    /// The state has another shape than the topology declares, or one the presenter does not support. The message
+    /// says which of these rules the state breaks, in fixed words, and contains no id and no part of a route.
+    /// </exception>
+    /// <exception cref="Exception">
+    /// Any exception that the function of an owned modal throws, unchanged.
+    /// </exception>
+    public NavigationTopologyMatch? Match(NavigationState state, NavigationTopologySupport support)
+    {
+        ArgumentNullException.ThrowIfNull(state);
+        ArgumentNullException.ThrowIfNull(support);
+
+        if (state.Windows.Count == 0)
+            return null;
+
+        if (state.Windows.Count != 1)
+        {
+            throw new NotSupportedException(
+                "The state has more than one window. The topology declares one window.");
+        }
+
+        WindowNode window = state.Windows[0];
+        if (!string.Equals(window.Id, WindowId, StringComparison.Ordinal))
+            throw new NotSupportedException("The window of the state is not the window the topology declares.");
+
+        if (window.Root is not StackNode stack || !string.Equals(stack.Id, StackId, StringComparison.Ordinal))
+            throw new NotSupportedException("The root of the window is not the stack the topology declares.");
+
+        if (stack.Entries.Count > support.MaxStackEntries)
+            throw new NotSupportedException("The stack has more entries than the presenter shows.");
+
+        if (window.Modals.Count == 0)
+            return new NavigationTopologyMatch(window, stack, null, null);
+
+        if (window.Modals.Count != 1)
+        {
+            throw new NotSupportedException(
+                "The window shows more than one modal. The topology allows one modal at a time.");
+        }
+
+        ModalNode modal = window.Modals[0];
+        if (!_modals.TryGetValue(modal.Id, out NavigationModalDeclaration? declaration))
+            throw new NotSupportedException("The modal is not declared in the topology.");
+
+        if (modal.Content is not null)
+        {
+            throw new NotSupportedException(
+                "The modal has content of its own. A modal of the topology shows its route entry alone.");
+        }
+
+        string? owner = null;
+        switch (declaration.Placement)
+        {
+            case NavigationModalPlacement.OverRoot when stack.Entries.Count != 1:
+                throw new NotSupportedException(
+                    "The modal is declared over the root entry alone, and the stack holds more than its root " +
+                    "entry.");
+            case NavigationModalPlacement.OverOwnerEntry:
+                owner = declaration.OwnerEntryId!(modal.RouteEntry);
+                if (!string.Equals(owner, stack.Top.Id, StringComparison.Ordinal))
+                {
+                    throw new NotSupportedException(
+                        "The modal is declared over its owner entry, and the entry it belongs to is not the top of " +
+                        "the stack, or it names no owner.");
+                }
+
+                break;
+        }
+
+        return new NavigationTopologyMatch(window, stack, modal, owner);
+    }
+
+    /// <summary>
+    /// Returns what the function of a modal's declaration says is the id of the stack entry the modal belongs to,
+    /// for a modal this topology declares with <see cref="WithOwnedModal"/>.
+    /// </summary>
+    /// <param name="modal">The modal.</param>
+    /// <returns>
+    /// What the function of the modal's declaration returns for the modal's route entry, as it returns it: it is
+    /// not checked against any stack, and is <see langword="null"/> for a modal that names no owner. For a modal
+    /// that the topology does not declare, or declares with another placement, it is <see langword="null"/> as
+    /// well, and no function is called. The function of an owned modal is called once.
+    /// </returns>
+    /// <remarks>
+    /// It is for a host that removes entries from the stack as part of a change of the user, as for a Back the user
+    /// made on the surface: a modal that belongs to an entry that is gone goes with it, in the same change.
+    /// </remarks>
+    /// <exception cref="ArgumentNullException"><paramref name="modal"/> is <see langword="null"/>.</exception>
+    /// <exception cref="Exception">
+    /// Any exception that the function of an owned modal throws, unchanged.
+    /// </exception>
+    public string? OwnerEntryIdOf(ModalNode modal)
+    {
+        ArgumentNullException.ThrowIfNull(modal);
+        return _modals.TryGetValue(modal.Id, out NavigationModalDeclaration? declaration)
+            ? declaration.OwnerEntryId?.Invoke(modal.RouteEntry)
+            : null;
     }
 
     private NavigationTopology With(string modalId, NavigationModalDeclaration declaration)
