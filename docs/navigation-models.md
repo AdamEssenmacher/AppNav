@@ -725,7 +725,7 @@ A request that asked for the canonical state, by `Canonical` or by an `Auto` tha
 ### The plan of the standard planner
 
 - **The plan is of the kind `Navigate`, and its target state is the state the model returned.** The planner does not look into that state.
-- **The reason is one of five fixed texts,** which say which state the model was asked for and, for a fallback, why. They do not say what a contextual change did, which is the model's to decide. With the models of the library, a push for a route that is in the stack already, under the id its recipe gives it, goes back to it; with a model that gives every entry a new id, as the example of [The model](#the-model) does, the same push adds a second entry. The reason is that of a push in both cases.
+- **The reason is one of five fixed texts,** which say which state the model was asked for and, for a fallback, why. They do not say what a contextual change did, which is the model's to decide. With the models of the library, a push need not add an entry on top: as the recipes say, it can go back to an entry that is in the stack already, take the place of an entry by a slot, or give the stack the declared shape of the route. With a model that gives every entry a new id, as the example of [The model](#the-model) does, a push for a route that is in the stack adds a second entry. The reason is that of a push in each of these cases.
 
 | The plan | Its reason |
 | --- | --- |
