@@ -95,6 +95,47 @@ public sealed class StackNavigationModelContextualTests
         Assert.Same(Spring, Stack(root!).Top.Metadata);
     }
 
+    // An entry is found by its id or its slot, never by its route. An entry that shows an equal route under another
+    // id, as in a state the model did not make, is another occurrence: it stays, and the route is added as well, and
+    // so is a parent that comes along. Where that entry has the slot of the route, the route takes its place.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AnEntryForAnEqualRouteUnderAnotherIdIsAnotherOccurrence(bool withASlot)
+    {
+        StackNavigationModel model = new StackNavigationModelBuilder("main", "main-stack")
+            .Map<HomeRoute>(_ => "home")
+            .Map<GameRoute>(
+                game => $"game:{game.GameId}",
+                recipe => recipe.Under(_ => new HomeRoute()).Slot(_ => withASlot ? "game" : null))
+            .Map<MissionRoute>(
+                mission => $"game:{mission.GameId}:mission:{mission.MissionId}",
+                recipe => recipe.Under(mission => new GameRoute(mission.GameId)).PushesWithParent())
+            .Build();
+        var current = new NavigationState(
+        [
+            new WindowNode(
+                "main",
+                new StackNode(
+                    "main-stack",
+                    [new RouteEntry("home", new HomeRoute()), new RouteEntry("restored/game:7", new GameRoute("7"))])),
+        ]);
+
+        NavigationState? game = model.TryCreateContextualState(
+            current, new GameRoute("7"), RouteMetadata.Empty, ContextualChange.Push);
+        NavigationState? mission = model.TryCreateContextualState(
+            current, new MissionRoute("7", "3"), RouteMetadata.Empty, ContextualChange.Push);
+
+        Assert.NotNull(game);
+        Assert.NotNull(mission);
+        Assert.Equal(withASlot ? ["home", "game:7"] : ["home", "restored/game:7", "game:7"], Ids(Stack(game)));
+        Assert.Equal(
+            withASlot
+                ? ["home", "game:7", "game:7:mission:3"]
+                : ["home", "restored/game:7", "game:7", "game:7:mission:3"],
+            Ids(Stack(mission)));
+    }
+
     // A route whose entry is in the stack already is not added a second time: its entry is put in again with the
     // metadata given, under the id it had. Where no lower entry matches, the stack goes back to that entry, and what
     // was above it is gone.
