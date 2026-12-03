@@ -207,8 +207,44 @@ public sealed class NavigationPresenterContractTests
             presenter.Changes);
     }
 
-    // It makes no difference whether an exception is thrown by the call or carried by the task: a presenter that
-    // does its work after waiting fails by its task, with the surface put back.
+    // The state a router starts with is committed without a presenter having shown it, so the current state of the
+    // first plan can be one the surface has never shown. A presenter works from what its surface shows, and so adds
+    // everything that is not there.
+    [Fact]
+    public async Task APresenterShowsWhatItsSurfaceLacksAlthoughTheCurrentStateHasIt()
+    {
+        var presenter = new LinesPresenter();
+        NavigationState initial = Stack("home", "item-1");
+
+        await Apply(presenter, new NavigationPlan(Stack("home", "item-1", "item-2")), initial);
+
+        Assert.Equal(["home", "item-1", "item-2"], presenter.Lines);
+        Assert.Equal(["add home", "add item-1", "add item-2"], presenter.Changes);
+    }
+
+    // A presenter can fail by throwing from the call itself, before it returns a task, as one whose method is not
+    // asynchronous does. Code that calls a presenter has to expect that as well as a task that carries the
+    // exception.
+    [Fact]
+    public void AnExceptionOfAPresenterCanBeThrownByTheCall()
+    {
+        var failure = new InvalidTimeZoneException("surface");
+        INavigationPresenter presenter = new ThrowingPresenter(failure);
+
+        InvalidTimeZoneException exception = Assert.Throws<InvalidTimeZoneException>(
+            () =>
+            {
+                _ = presenter.ApplyAsync(
+                    new NavigationPlan(Stack("home")),
+                    new NavigationPresentationContext(NavigationState.Empty, "operation-1"),
+                    TestContext.Current.CancellationToken);
+            });
+
+        Assert.Same(failure, exception);
+    }
+
+    // A presenter whose method is asynchronous fails by the task it returns: the call returns a task, and awaiting
+    // it throws. The surface is put back all the same.
     [Fact]
     public async Task AnExceptionOfAPresenterCanBeCarriedByItsTask()
     {
@@ -398,6 +434,18 @@ public sealed class NavigationPresenterContractTests
         {
             Changes.Add(change);
             AfterEachChange?.Invoke(change);
+        }
+    }
+
+    // A presenter whose method is not asynchronous, and throws from the call.
+    private sealed class ThrowingPresenter(Exception exception) : INavigationPresenter
+    {
+        public ValueTask ApplyAsync(
+            NavigationPlan plan,
+            NavigationPresentationContext context,
+            CancellationToken cancellationToken = default)
+        {
+            throw exception;
         }
     }
 

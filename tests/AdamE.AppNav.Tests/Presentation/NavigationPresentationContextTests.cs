@@ -56,16 +56,21 @@ public sealed class NavigationPresentationContextTests
         Assert.Equal("operationId", exception.ParamName);
     }
 
-    // An operation id is kept exactly as given, with any white space around it, and can be of any length.
+    // An operation id is kept exactly as given, with any white space around it.
     [Theory]
     [InlineData(" op 1 ")]
     [InlineData("\top-1\n")]
     [InlineData("\r\n op \t")]
     public void AnOperationIdIsKeptExactlyAsGiven(string operationId)
     {
+        Assert.Equal(operationId, new NavigationPresentationContext(Home(), operationId).OperationId);
+    }
+
+    [Fact]
+    public void AnOperationIdCanBeOfAnyLength()
+    {
         string longId = new('x', 100_000);
 
-        Assert.Equal(operationId, new NavigationPresentationContext(Home(), operationId).OperationId);
         Assert.Equal(longId, new NavigationPresentationContext(Home(), longId).OperationId);
     }
 

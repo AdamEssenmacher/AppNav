@@ -8,9 +8,12 @@ namespace AdamE.AppNav.Presentation;
 /// <remarks>
 /// <para>
 /// <see cref="CurrentState"/> is the committed state: the state the app is in until the plan has been carried out.
-/// It is what the navigation surface showed when it was committed. The surface still shows it unless the user has
-/// changed the surface since, or the host has recreated what it shows, as a host that makes its native artifacts
-/// anew does before it asks for a refresh. For a plan of the kind
+/// It is the state a presenter last showed and the router committed, except at the start: the state a router starts
+/// with is committed without a presenter having shown it, so the current state of the first plan can be one that the
+/// surface has never shown. Later too the surface need not show the current state: the user can have changed the
+/// surface since, and the host can have recreated what it shows, as a host that makes its native artifacts anew does
+/// before it asks for a refresh. So a presenter works out a change from what its surface shows, and does not take
+/// the current state for it. For a plan of the kind
 /// <see cref="Planning.NavigationPlanKind.Reconcile"/> it is the state the user's change started from, which the
 /// surface no longer shows. For one of the kind <see cref="Planning.NavigationPlanKind.Refresh"/> it equals the
 /// target state of the plan, and the surface can show less than it, or nothing.
