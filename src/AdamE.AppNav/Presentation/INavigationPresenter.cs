@@ -91,17 +91,19 @@ public interface INavigationPresenter
     /// does not carry the reconciliation out before it returns, and does not throw for one that it cannot carry
     /// out, since a presenter that raises an event has nothing to do with such an exception. A router that takes a
     /// reconciliation gives it back to the presenter as a plan of the kind
-    /// <see cref="Planning.NavigationPlanKind.Reconcile"/>, whose target state is the one that was reported. A
-    /// presenter is not told of a reconciliation that a router does not take.
+    /// <see cref="Planning.NavigationPlanKind.Reconcile"/>, whose target state is the one that was reported, with a
+    /// context that has the reconciliation itself, the same one. A presenter is not told of a reconciliation that a
+    /// router does not take.
     /// </para>
     /// <para>
     /// A later report makes an earlier one out of date. Where the user changes the surface again before the plan of
     /// an earlier report has come, the presenter reports again, from the same state, with the whole state the
     /// surface now shows. Where a presenter has raised reports since the last plan it carried out, it takes a plan
-    /// of the kind <see cref="Planning.NavigationPlanKind.Reconcile"/> only for the last of them: one whose target
-    /// state is the target state of that report, the same state, which a router gives back as it was reported. It
-    /// refuses the plan of an earlier report by throwing, also where the surface shows a state equal to its target
-    /// state again, as after the user has gone somewhere, come back and gone there once more.
+    /// of the kind <see cref="Planning.NavigationPlanKind.Reconcile"/> only for the last of them: one whose context
+    /// has that reconciliation, the same one, as its <see cref="NavigationPresentationContext.Reconciliation"/>. It
+    /// refuses the plan of an earlier report by throwing, also where the surface shows the target state of that
+    /// report again, as after the user has gone somewhere, come back and gone there once more. It tells the two
+    /// by the reconciliation and not by the target state, since two reports can have the same target state.
     /// </para>
     /// <para>
     /// A presenter that has not carried out a plan has no state to report from, and reports nothing. So does one

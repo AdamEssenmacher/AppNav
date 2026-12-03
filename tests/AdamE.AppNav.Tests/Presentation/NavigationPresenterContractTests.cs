@@ -362,10 +362,7 @@ public sealed class NavigationPresenterContractTests
             ((StackNode)reconciliation.TargetState.ActiveWindow!.Root!).Entries[0]);
         Assert.Equal(NavigationReconciliationSource.HostBack, reconciliation.Source);
 
-        await Apply(
-            presenter,
-            new NavigationPlan(reconciliation.TargetState, NavigationPlanKind.Reconcile, false, reconciliation.Reason),
-            reconciliation.BaseState);
+        await Reconcile(presenter, reconciliation);
 
         Assert.Empty(presenter.Changes);
         Assert.Equal(["home"], presenter.Lines);
@@ -382,10 +379,7 @@ public sealed class NavigationPresenterContractTests
         presenter.ReconciliationRequested += (_, arguments) => raised.Add(arguments.Reconciliation);
 
         presenter.UserSwipesBack();
-        await Apply(
-            presenter,
-            new NavigationPlan(raised[0].TargetState, NavigationPlanKind.Reconcile, false, null),
-            raised[0].BaseState);
+        await Reconcile(presenter, raised[0]);
         presenter.UserSwipesBack();
 
         Assert.Equal(2, raised.Count);
@@ -415,15 +409,8 @@ public sealed class NavigationPresenterContractTests
         Assert.Same(shown, raised[1].BaseState);
         Assert.Equal(Stack("home", "item-1"), raised[0].TargetState);
         Assert.Equal(Stack("home"), raised[1].TargetState);
-        await Assert.ThrowsAsync<InvalidOperationException>(
-            async () => await Apply(
-                presenter,
-                new NavigationPlan(raised[0].TargetState, NavigationPlanKind.Reconcile, false, null),
-                raised[0].BaseState));
-        await Apply(
-            presenter,
-            new NavigationPlan(raised[1].TargetState, NavigationPlanKind.Reconcile, false, null),
-            raised[1].BaseState);
+        await Assert.ThrowsAsync<InvalidOperationException>(async () => await Reconcile(presenter, raised[0]));
+        await Reconcile(presenter, raised[1]);
         Assert.Empty(presenter.Changes);
         Assert.Equal(["home"], presenter.Lines);
     }
@@ -479,15 +466,62 @@ public sealed class NavigationPresenterContractTests
         Assert.All(raised, reconciliation => Assert.Same(shown, reconciliation.BaseState));
         Assert.Equal(raised[0].TargetState, raised[2].TargetState);
         Assert.NotSame(raised[0].TargetState, raised[2].TargetState);
-        await Assert.ThrowsAsync<InvalidOperationException>(
-            async () => await Apply(
-                presenter,
-                new NavigationPlan(raised[0].TargetState, NavigationPlanKind.Reconcile, false, null),
-                shown));
-        await Apply(
-            presenter, new NavigationPlan(raised[2].TargetState, NavigationPlanKind.Reconcile, false, null), shown);
+        await Assert.ThrowsAsync<InvalidOperationException>(async () => await Reconcile(presenter, raised[0]));
+        await Reconcile(presenter, raised[2]);
         Assert.Empty(presenter.Changes);
         Assert.Equal(["home"], presenter.Lines);
+    }
+
+    // Two reports can have the same target state, the same instance: here the user leaves and comes back twice, and
+    // each return leads to the state the reports start from, which is given as it is. The presenter tells the two
+    // by the reconciliation that its context has, and takes only the later.
+    [Fact]
+    public async Task ReportsWithTheSameTargetStateAreToldApartByTheReconciliation()
+    {
+        var presenter = new LinesPresenter();
+        NavigationState shown = Stack("home", "item-1");
+        await Apply(presenter, new NavigationPlan(shown), NavigationState.Empty);
+        presenter.Changes.Clear();
+        var raised = new List<NavigationReconciliation>();
+        presenter.ReconciliationRequested += (_, arguments) => raised.Add(arguments.Reconciliation);
+
+        presenter.UserShows(NavigationReconciliationSource.BranchChanged, 1);
+        presenter.UserShows(NavigationReconciliationSource.BranchChanged, 2);
+        presenter.UserShows(NavigationReconciliationSource.BranchChanged, 1);
+        presenter.UserShows(NavigationReconciliationSource.HostBack, 2);
+
+        Assert.Equal(4, raised.Count);
+        Assert.Same(shown, raised[1].TargetState);
+        Assert.Same(shown, raised[3].TargetState);
+        Assert.NotSame(raised[1], raised[3]);
+        await Assert.ThrowsAsync<InvalidOperationException>(async () => await Reconcile(presenter, raised[1]));
+        await Reconcile(presenter, raised[3]);
+        Assert.Empty(presenter.Changes);
+        Assert.Equal(["home", "item-1"], presenter.Lines);
+    }
+
+    // A reconciliation that the presenter did not report itself, and that comes while it has reported nothing since
+    // the last plan, is checked against the surface alone. One that comes while a report of the presenter is
+    // outstanding is refused: it is not the last that was reported.
+    [Fact]
+    public async Task AReconciliationThePresenterDidNotReportIsTakenOnlyWhereNoReportIsOutstanding()
+    {
+        var presenter = new LinesPresenter();
+        NavigationState shown = Stack("home", "item-1");
+        await Apply(presenter, new NavigationPlan(shown), NavigationState.Empty);
+        var foreign = new NavigationReconciliation(shown, shown, NavigationReconciliationSource.Unknown);
+        var raised = new List<NavigationReconciliation>();
+        presenter.ReconciliationRequested += (_, arguments) => raised.Add(arguments.Reconciliation);
+
+        await Reconcile(presenter, foreign);
+        presenter.UserShows(NavigationReconciliationSource.BranchChanged, 1);
+        presenter.UserShows(NavigationReconciliationSource.BranchChanged, 2);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(async () => await Reconcile(presenter, foreign));
+        await Assert.ThrowsAsync<InvalidOperationException>(
+            async () => await Apply(
+                presenter, new NavigationPlan(shown, NavigationPlanKind.Reconcile, false, null), shown));
+        await Reconcile(presenter, raised[1]);
     }
 
     // With nobody listening, a change of the user is not reported, and the surface goes on showing it. The next
@@ -557,6 +591,16 @@ public sealed class NavigationPresenterContractTests
             plan, new NavigationPresentationContext(current, "operation-1"), TestContext.Current.CancellationToken);
     }
 
+    // Gives a reconciliation back to the presenter as a router does: as a plan of the kind Reconcile for its target
+    // state, with its reason, and a context that has the state it was reported from and the reconciliation itself.
+    private static ValueTask Reconcile(LinesPresenter presenter, NavigationReconciliation reconciliation)
+    {
+        return presenter.ApplyAsync(
+            new NavigationPlan(reconciliation.TargetState, NavigationPlanKind.Reconcile, false, reconciliation.Reason),
+            new NavigationPresentationContext(reconciliation.BaseState, "operation-1", reconciliation),
+            TestContext.Current.CancellationToken);
+    }
+
     private static NavigationPlan Plan(NavigationPlanKind kind, params string[] ids)
     {
         return new NavigationPlan(Stack(ids), kind, contextualFallback: false, reason: null);
@@ -582,9 +626,9 @@ public sealed class NavigationPresenterContractTests
         // out. It is kept to report such a change, and never shown again in place of the state of a plan.
         private NavigationState? _carriedOut;
 
-        // The target state of the last report this presenter raised since it last carried out a plan. A
-        // reconciliation that comes back is taken only for that report.
-        private NavigationState? _lastReported;
+        // The last report this presenter raised since it last carried out a plan. A reconciliation that comes back
+        // is taken only where it is that report.
+        private NavigationReconciliation? _lastReported;
 
         // Whether a plan is being carried out, and whether the user changed the surface in that time.
         private bool _carryingOut;
@@ -638,11 +682,13 @@ public sealed class NavigationPresenterContractTests
             if (ReconciliationRequested is not { } handler)
                 return;
 
-            NavigationState after = before.WithWindow(window.WithRoot(stack.WithEntries(stack.Entries.Take(count))));
-            _lastReported = after;
-            handler(
-                this,
-                new NavigationReconciliationRequestedEventArgs(new NavigationReconciliation(before, after, source)));
+            // Where the surface shows every entry again, the state it shows is the one the report starts from, and
+            // is given as it is, so that two reports can have the same target state.
+            NavigationState after = count == stack.Entries.Count
+                ? before
+                : before.WithWindow(window.WithRoot(stack.WithEntries(stack.Entries.Take(count))));
+            _lastReported = new NavigationReconciliation(before, after, source);
+            handler(this, new NavigationReconciliationRequestedEventArgs(_lastReported));
         }
 
         // A line that is on the surface before the presenter has carried out any plan.
@@ -672,12 +718,12 @@ public sealed class NavigationPresenterContractTests
             if (plan.Kind is NavigationPlanKind.Reconcile)
             {
                 // The surface shows the target state already: make sure of it, and change nothing. Where this
-                // presenter has reported since the last plan, only the last report is taken, by its state itself:
-                // an earlier one is out of date, also where the surface shows an equal state again.
+                // presenter has reported since the last plan, only the last report is taken, which the context
+                // has: an earlier one is out of date, also where the surface shows its state again.
                 if (!_lines.SequenceEqual(target))
                     throw new InvalidOperationException("The surface does not show the state to reconcile.");
 
-                if (_lastReported is not null && !ReferenceEquals(plan.TargetState, _lastReported))
+                if (_lastReported is not null && !ReferenceEquals(context.Reconciliation, _lastReported))
                     throw new InvalidOperationException("The reconciliation is not the last that was reported.");
 
                 _carriedOut = plan.TargetState;

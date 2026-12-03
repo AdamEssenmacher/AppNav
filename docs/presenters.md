@@ -143,6 +143,7 @@ A `NavigationPresentationContext` is what a presenter is given with a plan. The 
 | --- | --- |
 | `CurrentState` | the committed [state](navigation-state.md#the-state): the state the app is in until the plan has been carried out |
 | `OperationId` | the id of the operation, which ties together what is recorded of it, such as diagnostics. It is no part of what is shown |
+| `Reconciliation` | the [reconciliation](#the-reconciliation) the plan carries out, for a plan of the kind `Reconcile` that was made from one; `null` for a plan of another kind |
 
 - **The current state is the state the router last committed.** It is not always a state the presenter drew. The state a router starts with is committed without a presenter having shown it, so the current state of the first plan can be one that the surface has never shown, with windows and entries in it. A state that was committed by a reconciliation is one the user made on the surface, which the presenter only took over.
 - **The surface need not show the current state.** Besides the start, the user can have changed the surface since the state was committed, and the host can have recreated what it shows. So a presenter works out a change from what its surface shows, as the example does, and never from the current state alone: a presenter that took the current state for what is on the surface would leave out what is not there. It reads the current state for what the router takes the app to be in.
@@ -150,7 +151,8 @@ A `NavigationPresentationContext` is what a presenter is given with a plan. The 
 - **For a `Refresh` the current state equals the target state of the plan,** and the surface can show less than it, or nothing: a host that has made its native artifacts anew, with an empty stack, asks for a refresh to have them filled.
 - **The current state can be `NavigationState.Empty`,** whose `ActiveWindow` is `null`, as where a router starts with no window.
 - **A context has no request.** A presenter shows the target state of a plan however the operation was asked for.
-- `new NavigationPresentationContext(currentState, operationId)` gives both parts. A `null` one throws `ArgumentNullException` whose `ParamName` is `currentState` or `operationId`. The operation id is any text that is not empty and not only white space, of any length, kept exactly as given, with any leading or trailing white space; a blank one throws `ArgumentException` whose `ParamName` is `operationId`. The state is checked first.
+- **For a `Reconcile` the context has the reconciliation the plan carries out,** the same one a presenter reported. It says which report the plan is for, which the target state of the plan cannot always say. A context does not hold the plan, and so cannot check the two against each other: the code that makes a context keeps this rule.
+- `new NavigationPresentationContext(currentState, operationId)` has no reconciliation, and `new NavigationPresentationContext(currentState, operationId, reconciliation)` gives every part; the reconciliation can be `null`. A `null` state or operation id throws `ArgumentNullException` whose `ParamName` is `currentState` or `operationId`. The operation id is any text that is not empty and not only white space, of any length, kept exactly as given, with any leading or trailing white space; a blank one throws `ArgumentException` whose `ParamName` is `operationId`. The state is checked first.
 - A context is compared by reference: two contexts made from the same parts are different contexts. Its `ToString` prints only its full type name, and the exceptions its constructor raises contain no part of the context.
 - A context is a class, not a record, so there is no `with` expression to copy it. It is immutable and safe to share across threads as far as its state is.
 
@@ -187,11 +189,11 @@ Console.WriteLine(ReferenceEquals(reported!.BaseState, item));       // True
 Console.WriteLine(reported.Source);                                  // HostBack
 Console.WriteLine(((StackNode)reported.TargetState.ActiveWindow!.Root!).Top.Id);   // home
 
-// When its turn comes, the router gives the reconciliation back as a plan. The presenter makes sure that the
-// surface shows the state, and changes nothing.
+// When its turn comes, the router gives the reconciliation back as a plan, with a context that has it. The presenter
+// makes sure that it is its last report and that the surface shows the state, and changes nothing.
 await presenter.ApplyAsync(
     new NavigationPlan(reported.TargetState, NavigationPlanKind.Reconcile, contextualFallback: false, reported.Reason),
-    new NavigationPresentationContext(reported.BaseState, "op-2"));
+    new NavigationPresentationContext(reported.BaseState, "op-2", reported));
 Console.WriteLine(string.Join(", ", presenter.Lines));               // home
 
 public sealed class LinesPresenter : INavigationPresenter
@@ -201,8 +203,8 @@ public sealed class LinesPresenter : INavigationPresenter
     // The state a change of the user is reported from: the target state of the last plan that was carried out.
     private NavigationState? _carriedOut;
 
-    // The target state of the last report since then. A reconciliation that comes back is taken only for it.
-    private NavigationState? _lastReported;
+    // The last report since then. A reconciliation that comes back is taken only where it is that report.
+    private NavigationReconciliation? _lastReported;
 
     public event EventHandler<NavigationReconciliationRequestedEventArgs>? ReconciliationRequested;
 
@@ -225,11 +227,8 @@ public sealed class LinesPresenter : INavigationPresenter
         var stack = (StackNode)window.Root!;
         NavigationState after = before.WithWindow(
             window.WithRoot(stack.WithEntries(stack.Entries.Take(_lines.Count))));
-        _lastReported = after;
-        handler(
-            this,
-            new NavigationReconciliationRequestedEventArgs(
-                new NavigationReconciliation(before, after, NavigationReconciliationSource.HostBack)));
+        _lastReported = new NavigationReconciliation(before, after, NavigationReconciliationSource.HostBack);
+        handler(this, new NavigationReconciliationRequestedEventArgs(_lastReported));
     }
 
     public ValueTask ApplyAsync(
@@ -247,7 +246,7 @@ public sealed class LinesPresenter : INavigationPresenter
             if (!_lines.SequenceEqual(lines))
                 throw new InvalidOperationException("The surface does not show the state to reconcile.");
 
-            if (_lastReported is not null && !ReferenceEquals(target, _lastReported))
+            if (_lastReported is not null && !ReferenceEquals(context.Reconciliation, _lastReported))
                 throw new InvalidOperationException("The reconciliation is not the last that was reported.");
         }
         else
@@ -271,10 +270,12 @@ public sealed record PageRoute(string Name) : AppRoute;
 - **A presenter reports a change of the user only,** never what it changed itself while it carried out a plan.
 - **A presenter raises its reports one at a time, in the order of the changes,** from whichever thread it works on.
 - **A handler takes note of the reconciliation and returns.** A router does not carry a reconciliation out before its handler returns, and its handler does not throw for one that it cannot carry out: a presenter that raises an event has nothing to do with such an exception.
-- **A router that takes a reconciliation gives it back as a plan of the kind `Reconcile`,** whose target state is the one that was reported, the same state, and whose reason is the reconciliation's. The presenter [makes sure that the surface shows it](#what-a-presenter-does-for-each-kind-of-plan), and changes nothing. The plan's target state is then the state the next change is reported from.
+- **A router that takes a reconciliation gives it back as a plan of the kind `Reconcile`,** whose target state is the one that was reported and whose reason is the reconciliation's, with a context that has the reconciliation itself, the same one. The presenter [makes sure that the surface shows it](#what-a-presenter-does-for-each-kind-of-plan), and changes nothing. The plan's target state is then the state the next change is reported from.
 - **A presenter is not told of a reconciliation that a router does not take.** The surface goes on showing what the user made it show, and the presenter still reports from the last plan it carried out. The next plan that comes, of whatever kind, is carried out from what the surface shows, as every plan is.
 - **A later report makes an earlier one out of date.** Where the user changes the surface again before the plan of an earlier report has come, the presenter reports again, from the same state, with the whole state the surface now shows.
-- **A presenter that has reported takes a `Reconcile` plan only for its last report.** It knows that plan by its target state, which is the target state of the report, the same state: a router gives it back as it was reported. The presenter refuses the plan of an earlier report by throwing, as it refuses [a reconciliation the surface does not show](#what-a-presenter-does-for-each-kind-of-plan). That holds also where the surface shows a state equal to the earlier target state again, as after the user has chosen a tab, gone back, and chosen it once more: the two reports have equal target states that are not the same state, and only the later is taken.
+- **A presenter that has reported takes a `Reconcile` plan only for its last report.** It knows that plan by the reconciliation its context has, which is the report itself, the same one. The presenter refuses the plan of an earlier report by throwing, as it refuses [a reconciliation the surface does not show](#what-a-presenter-does-for-each-kind-of-plan). That holds also where the surface shows the target state of the earlier report again, as after the user has chosen a tab, gone back, and chosen it once more.
+- **A presenter tells two reports by the reconciliation, not by the target state.** Two reports can have the same target state, the same instance: a copy method can return the state it was called on where nothing changes, as `WithActiveWindow` does for the window that is active, and `NavigationState.Empty` is one state. Two reconciliations are never the same one.
+- **A `Reconcile` plan can come for a reconciliation the presenter did not report,** or with a context that has none. A presenter that has reported nothing since the last plan it carried out checks such a plan against the surface alone. One that has reported refuses it, since it is not for its last report.
 - **A presenter raises no report while it carries out a plan.** In that time the surface is the presenter's. It keeps what the user does from taking effect on the surface until the plan is done, as a host that takes no input during a transition does. Where it cannot, and a change of the user takes effect while a plan is carried out, the surface can no longer be taken to show the target state: the plan fails as for any other reason. The presenter puts the surface back to what it showed when it was called, which undoes the user's change as well, and throws.
 - **With nobody listening, a presenter has nobody to report to.** It raises nothing, and the surface goes on showing what the user made it show. The next report gives the whole state the surface shows then, with the change that was not reported.
 - **A presenter that has not carried out a plan has no state to report from,** and reports nothing.

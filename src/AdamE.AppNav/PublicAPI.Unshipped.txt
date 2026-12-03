@@ -232,7 +232,9 @@ AdamE.AppNav.Presentation.INavigationPresenter.ApplyAsync(AdamE.AppNav.Planning.
 AdamE.AppNav.Presentation.NavigationPresentationContext
 AdamE.AppNav.Presentation.NavigationPresentationContext.CurrentState.get -> AdamE.AppNav.State.NavigationState!
 AdamE.AppNav.Presentation.NavigationPresentationContext.NavigationPresentationContext(AdamE.AppNav.State.NavigationState! currentState, string! operationId) -> void
+AdamE.AppNav.Presentation.NavigationPresentationContext.NavigationPresentationContext(AdamE.AppNav.State.NavigationState! currentState, string! operationId, AdamE.AppNav.Presentation.NavigationReconciliation? reconciliation) -> void
 AdamE.AppNav.Presentation.NavigationPresentationContext.OperationId.get -> string!
+AdamE.AppNav.Presentation.NavigationPresentationContext.Reconciliation.get -> AdamE.AppNav.Presentation.NavigationReconciliation?
 AdamE.AppNav.Presentation.INavigationPresenter.ReconciliationRequested -> System.EventHandler<AdamE.AppNav.Presentation.NavigationReconciliationRequestedEventArgs!>?
 AdamE.AppNav.Presentation.NavigationReconciliation
 AdamE.AppNav.Presentation.NavigationReconciliation.BaseState.get -> AdamE.AppNav.State.NavigationState!

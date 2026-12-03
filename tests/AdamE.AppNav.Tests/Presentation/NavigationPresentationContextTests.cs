@@ -19,6 +19,44 @@ public sealed class NavigationPresentationContextTests
         Assert.Equal("operation-1", context.OperationId);
     }
 
+    // A context for a plan that carries out a reconciliation has that reconciliation, the same one. A context made
+    // without one has none.
+    [Fact]
+    public void AContextKeepsTheReconciliationItIsGiven()
+    {
+        NavigationState state = Home();
+        var reconciliation = new NavigationReconciliation(
+            state, NavigationState.Empty, NavigationReconciliationSource.Unknown);
+
+        var with = new NavigationPresentationContext(state, "operation-1", reconciliation);
+        var without = new NavigationPresentationContext(state, "operation-1", null);
+
+        Assert.Same(reconciliation, with.Reconciliation);
+        Assert.Same(state, with.CurrentState);
+        Assert.Equal("operation-1", with.OperationId);
+        Assert.Null(without.Reconciliation);
+        Assert.Null(new NavigationPresentationContext(state, "operation-1").Reconciliation);
+    }
+
+    // The checks of the constructor that takes a reconciliation are those of the other, in the same order.
+    [Fact]
+    public void TheArgumentsAreCheckedInOrderWithAReconciliation()
+    {
+        NavigationState state = Home();
+
+        Assert.Equal(
+            "currentState",
+            Assert.Throws<ArgumentNullException>(
+                () => new NavigationPresentationContext(null!, " ", null)).ParamName);
+        Assert.Equal(
+            "operationId",
+            Assert.Throws<ArgumentNullException>(
+                () => new NavigationPresentationContext(state, null!, null)).ParamName);
+        Assert.Equal(
+            "operationId",
+            Assert.Throws<ArgumentException>(() => new NavigationPresentationContext(state, " ", null)).ParamName);
+    }
+
     [Fact]
     public void TheStateOfAContextCanHaveNoWindow()
     {
