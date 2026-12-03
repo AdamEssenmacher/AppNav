@@ -205,19 +205,28 @@ public sealed class NavigationModelPlannerTests
     // A contextual state is made in the active window. A request that names another window, a window the state does
     // not have, or any window where the state has none, cannot be carried out contextually: the model is not asked
     // for a contextual state, and the plan is a fallback. Window ids are compared ordinally and case-sensitively.
+    // That holds for each request that asks for a contextual state: a push, a replacement, and an Auto from inside
+    // the app.
     [Theory]
-    [InlineData("second", false)]
-    [InlineData("third", false)]
-    [InlineData("MAIN", false)]
-    [InlineData("main", true)]
-    public async Task AContextualRequestForAWindowThatIsNotTheActiveOneFallsBack(string windowId, bool noWindow)
+    [InlineData(RouterNavigationDisposition.ReplaceCurrent, "second", false)]
+    [InlineData(RouterNavigationDisposition.ReplaceCurrent, "third", false)]
+    [InlineData(RouterNavigationDisposition.ReplaceCurrent, "MAIN", false)]
+    [InlineData(RouterNavigationDisposition.ReplaceCurrent, "main", true)]
+    [InlineData(RouterNavigationDisposition.Contextual, "second", false)]
+    [InlineData(RouterNavigationDisposition.Contextual, "MAIN", false)]
+    [InlineData(RouterNavigationDisposition.Contextual, "main", true)]
+    [InlineData(RouterNavigationDisposition.Auto, "second", false)]
+    [InlineData(RouterNavigationDisposition.Auto, "third", false)]
+    [InlineData(RouterNavigationDisposition.Auto, "main", true)]
+    public async Task AContextualRequestForAWindowThatIsNotTheActiveOneFallsBack(
+        RouterNavigationDisposition disposition, string windowId, bool noWindow)
     {
         var model = new RecordingModel { Contextual = Other() };
         var planner = new NavigationModelPlanner(model);
         NavigationState current = noWindow ? NavigationState.Empty : Home().AddWindow(Window("second"));
 
         NavigationPlan plan = await planner.CreatePlanAsync(
-            Context(new ItemRoute("1"), RouterNavigationDisposition.ReplaceCurrent, current, windowId: windowId),
+            Context(new ItemRoute("1"), disposition, current, windowId: windowId),
             TestContext.Current.CancellationToken);
 
         Assert.Equal(["Maps", "Canonical"], model.Calls);
