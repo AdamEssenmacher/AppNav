@@ -20,7 +20,8 @@ namespace AdamE.AppNav.Presentation;
 /// surface until it shows the target state, the whole of it; it works out what has to change from what the surface
 /// shows and the target state, which can be the state the surface shows already, where there is nothing to change.
 /// For <see cref="NavigationPlanKind.Refresh"/> the target state equals the current state of the context, and the
-/// presenter shows it anew, all of it, as after the host has recreated what it shows. For
+/// presenter shows it anew, all of it, also what the surface seems to show already: the host can have recreated
+/// what it shows, so that what the presenter holds for an entry is no longer on the surface. For
 /// <see cref="NavigationPlanKind.Reconcile"/> the surface already shows the target state, since the user changed the
 /// surface directly: the presenter makes sure that it does, and takes the target state as what it shows, without
 /// changing the surface. Where the surface does not show the target state of a reconciliation, the presenter throws,

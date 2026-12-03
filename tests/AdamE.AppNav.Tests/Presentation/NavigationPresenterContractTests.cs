@@ -113,8 +113,8 @@ public sealed class NavigationPresenterContractTests
         Assert.Equal(["home", "item-1"], presenter.Lines);
     }
 
-    // For a refresh the target state equals the current state, and the presenter shows it anew, all of it, although
-    // nothing differs between the two.
+    // For a refresh the presenter shows the target state anew, all of it, also what its surface seems to show
+    // already: the host can have recreated what it shows, so what the presenter holds can be stale.
     [Fact]
     public async Task ARefreshShowsTheCurrentStateAnew()
     {

@@ -126,7 +126,7 @@ Every operation that changes or reapplies the state is carried out from a plan, 
 - **The target state of a `Navigate` or a `Back` can be the state the surface shows already.** There is then nothing to change.
 - **A target state can have no window,** as `NavigationState.Empty` has none. A presenter that cannot show that refuses it as it refuses any other shape.
 - **A reconciliation that the surface does not show is refused.** The presenter throws, and does not change the surface to make it so: the surface is left as the user left it. The example throws `InvalidOperationException`; the contract names no type.
-- **A refresh shows everything again,** also for a presenter that otherwise changes only what differs between two states, since for a refresh the two are equal. The example writes its whole surface for every plan, so it needs no case for a refresh.
+- **A refresh shows everything again,** also what the surface seems to show already. The host can have recreated what it shows, so a native artifact that the presenter still holds for an entry can be one that is no longer on the surface. A presenter that otherwise changes only what its surface lacks therefore makes every artifact of the target state anew for a refresh. The example writes its whole surface for every plan, so it needs no case for a refresh.
 
 ## What a presenter is given
 
