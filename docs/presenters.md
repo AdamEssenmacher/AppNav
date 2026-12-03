@@ -132,7 +132,7 @@ Every operation that changes or reapplies the state is carried out from a plan, 
 
 - **The target state of a `Navigate` or a `Back` can be the state the surface shows already.** There is then nothing to change.
 - **A target state can have no window,** as `NavigationState.Empty` has none. A presenter that cannot show that refuses it as it refuses any other shape.
-- **A reconciliation that the surface does not show is refused.** The presenter throws, and does not change the surface to make it so: the surface is left as the user left it. The example throws `InvalidOperationException`; the contract names no type.
+- **A reconciliation that the surface does not show is refused.** The presenter throws, and does not change the surface to make it so: the surface is left as the user left it. So is one that is not for the presenter's last report, as [Reporting a change](#reporting-a-change) describes. The example throws `InvalidOperationException`; the contract names no type.
 - **A refresh shows everything again,** also what the surface seems to show already. The host can have recreated what it shows, so a native artifact that the presenter still holds for an entry can be one that is no longer on the surface. A presenter that otherwise changes only what its surface lacks therefore makes every artifact of the target state anew for a refresh. The example writes its whole surface for every plan, so it needs no case for a refresh.
 
 ## What a presenter is given
@@ -201,6 +201,9 @@ public sealed class LinesPresenter : INavigationPresenter
     // The state a change of the user is reported from: the target state of the last plan that was carried out.
     private NavigationState? _carriedOut;
 
+    // The target state of the last report since then. A reconciliation that comes back is taken only for it.
+    private NavigationState? _lastReported;
+
     public event EventHandler<NavigationReconciliationRequestedEventArgs>? ReconciliationRequested;
 
     public IReadOnlyList<string> Lines => _lines;
@@ -222,6 +225,7 @@ public sealed class LinesPresenter : INavigationPresenter
         var stack = (StackNode)window.Root!;
         NavigationState after = before.WithWindow(
             window.WithRoot(stack.WithEntries(stack.Entries.Take(_lines.Count))));
+        _lastReported = after;
         handler(
             this,
             new NavigationReconciliationRequestedEventArgs(
@@ -242,6 +246,9 @@ public sealed class LinesPresenter : INavigationPresenter
         {
             if (!_lines.SequenceEqual(lines))
                 throw new InvalidOperationException("The surface does not show the state to reconcile.");
+
+            if (_lastReported is not null && !ReferenceEquals(target, _lastReported))
+                throw new InvalidOperationException("The reconciliation is not the last that was reported.");
         }
         else
         {
@@ -250,6 +257,7 @@ public sealed class LinesPresenter : INavigationPresenter
         }
 
         _carriedOut = target;
+        _lastReported = null;
         return ValueTask.CompletedTask;
     }
 }
@@ -263,9 +271,11 @@ public sealed record PageRoute(string Name) : AppRoute;
 - **A presenter reports a change of the user only,** never what it changed itself while it carried out a plan.
 - **A presenter raises its reports one at a time, in the order of the changes,** from whichever thread it works on.
 - **A handler takes note of the reconciliation and returns.** A router does not carry a reconciliation out before its handler returns, and its handler does not throw for one that it cannot carry out: a presenter that raises an event has nothing to do with such an exception.
-- **A router that takes a reconciliation gives it back as a plan of the kind `Reconcile`,** whose target state is the one that was reported and whose reason is the reconciliation's. The presenter [makes sure that the surface shows it](#what-a-presenter-does-for-each-kind-of-plan), and changes nothing. The plan's target state is then the state the next change is reported from.
+- **A router that takes a reconciliation gives it back as a plan of the kind `Reconcile`,** whose target state is the one that was reported, the same state, and whose reason is the reconciliation's. The presenter [makes sure that the surface shows it](#what-a-presenter-does-for-each-kind-of-plan), and changes nothing. The plan's target state is then the state the next change is reported from.
 - **A presenter is not told of a reconciliation that a router does not take.** The surface goes on showing what the user made it show, and the presenter still reports from the last plan it carried out. The next plan that comes, of whatever kind, is carried out from what the surface shows, as every plan is.
-- **A later report makes an earlier one out of date.** Where the user changes the surface again before the plan of an earlier report has come, the presenter reports again, from the same state, with the whole state the surface now shows. The plan of the earlier report, where it still comes, has a target state the surface no longer shows, and the presenter refuses it as it refuses [any reconciliation the surface does not show](#what-a-presenter-does-for-each-kind-of-plan).
+- **A later report makes an earlier one out of date.** Where the user changes the surface again before the plan of an earlier report has come, the presenter reports again, from the same state, with the whole state the surface now shows.
+- **A presenter that has reported takes a `Reconcile` plan only for its last report.** It knows that plan by its target state, which is the target state of the report, the same state: a router gives it back as it was reported. The presenter refuses the plan of an earlier report by throwing, as it refuses [a reconciliation the surface does not show](#what-a-presenter-does-for-each-kind-of-plan). That holds also where the surface shows a state equal to the earlier target state again, as after the user has chosen a tab, gone back, and chosen it once more: the two reports have equal target states that are not the same state, and only the later is taken.
+- **A presenter raises no report while it carries out a plan.** In that time the surface is the presenter's. It keeps what the user does from taking effect on the surface until the plan is done, as a host that takes no input during a transition does. Where it cannot, and a change of the user takes effect while a plan is carried out, the surface can no longer be taken to show the target state: the plan fails as for any other reason. The presenter puts the surface back to what it showed when it was called, which undoes the user's change as well, and throws.
 - **With nobody listening, a presenter has nobody to report to.** It raises nothing, and the surface goes on showing what the user made it show. The next report gives the whole state the surface shows then, with the change that was not reported.
 - **A presenter that has not carried out a plan has no state to report from,** and reports nothing.
 

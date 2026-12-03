@@ -79,6 +79,14 @@ public interface INavigationPresenter
     /// presenter, and the arguments are never <see langword="null"/>.
     /// </para>
     /// <para>
+    /// A presenter raises no report while it carries out a plan. In that time the surface is the presenter's: it
+    /// keeps what the user does from taking effect on the surface until the plan is done, as a host that takes no
+    /// input during a transition does. Where it cannot, and a change of the user takes effect while a plan is
+    /// carried out, the surface can no longer be taken to show the target state. The plan then fails as for any
+    /// other reason: the presenter puts the surface back to what it showed when it was called, which undoes the
+    /// user's change as well, and throws.
+    /// </para>
+    /// <para>
     /// A router listens to the event of its presenter. Its handler takes note of the reconciliation and returns: it
     /// does not carry the reconciliation out before it returns, and does not throw for one that it cannot carry
     /// out, since a presenter that raises an event has nothing to do with such an exception. A router that takes a
@@ -89,8 +97,11 @@ public interface INavigationPresenter
     /// <para>
     /// A later report makes an earlier one out of date. Where the user changes the surface again before the plan of
     /// an earlier report has come, the presenter reports again, from the same state, with the whole state the
-    /// surface now shows. The plan of the earlier report, where it still comes, has a target state the surface no
-    /// longer shows, and the presenter refuses it as it refuses any reconciliation the surface does not show.
+    /// surface now shows. Where a presenter has raised reports since the last plan it carried out, it takes a plan
+    /// of the kind <see cref="Planning.NavigationPlanKind.Reconcile"/> only for the last of them: one whose target
+    /// state is the target state of that report, the same state, which a router gives back as it was reported. It
+    /// refuses the plan of an earlier report by throwing, also where the surface shows a state equal to its target
+    /// state again, as after the user has gone somewhere, come back and gone there once more.
     /// </para>
     /// <para>
     /// A presenter that has not carried out a plan has no state to report from, and reports nothing. So does one

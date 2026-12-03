@@ -428,6 +428,68 @@ public sealed class NavigationPresenterContractTests
         Assert.Equal(["home"], presenter.Lines);
     }
 
+    // While a presenter carries out a plan the surface is the presenter's. A change of the user that takes effect in
+    // that time, here while the presenter waits for a transition to end, is not reported: the plan fails, and the
+    // surface is put back to what it showed when the presenter was called, which undoes the user's change as well.
+    [Fact]
+    public async Task AChangeOfTheUserWhileAPlanIsCarriedOutFailsThePlan()
+    {
+        var gate = new TaskCompletionSource();
+        var presenter = new LinesPresenter();
+        NavigationState before = Stack("home", "old");
+        await Apply(presenter, new NavigationPlan(before), NavigationState.Empty);
+        var raised = new List<NavigationReconciliation>();
+        presenter.ReconciliationRequested += (_, arguments) => raised.Add(arguments.Reconciliation);
+        presenter.WaitsAfterChanging = gate.Task;
+
+        ValueTask task = Apply(presenter, new NavigationPlan(Stack("settings", "details", "edit")), before);
+        IReadOnlyList<string> shownWhileWaiting = [.. presenter.Lines];
+        presenter.UserSwipesBack();
+        gate.SetResult();
+        await Assert.ThrowsAsync<InvalidOperationException>(async () => await task);
+
+        Assert.Equal(["settings", "details", "edit"], shownWhileWaiting);
+        Assert.Empty(raised);
+        Assert.Equal(["home", "old"], presenter.Lines);
+
+        presenter.UserSwipesBack();
+        NavigationReconciliation reported = Assert.Single(raised);
+        Assert.Same(before, reported.BaseState);
+        Assert.Equal(Stack("home"), reported.TargetState);
+    }
+
+    // A reconciliation that comes back is taken only for the last report, by its state itself. An earlier report is
+    // out of date also where the surface shows a state equal to its target again: here the user leaves, comes back
+    // and leaves again, so that the first and the third report have equal target states.
+    [Fact]
+    public async Task AnEarlierReportIsOutOfDateAlsoWhereTheSurfaceShowsItsStateAgain()
+    {
+        var presenter = new LinesPresenter();
+        NavigationState shown = Stack("home", "item-1");
+        await Apply(presenter, new NavigationPlan(shown), NavigationState.Empty);
+        presenter.Changes.Clear();
+        var raised = new List<NavigationReconciliation>();
+        presenter.ReconciliationRequested += (_, arguments) => raised.Add(arguments.Reconciliation);
+
+        presenter.UserShows(NavigationReconciliationSource.BranchChanged, 1);
+        presenter.UserShows(NavigationReconciliationSource.Unknown, 2);
+        presenter.UserShows(NavigationReconciliationSource.HostBack, 1);
+
+        Assert.Equal(3, raised.Count);
+        Assert.All(raised, reconciliation => Assert.Same(shown, reconciliation.BaseState));
+        Assert.Equal(raised[0].TargetState, raised[2].TargetState);
+        Assert.NotSame(raised[0].TargetState, raised[2].TargetState);
+        await Assert.ThrowsAsync<InvalidOperationException>(
+            async () => await Apply(
+                presenter,
+                new NavigationPlan(raised[0].TargetState, NavigationPlanKind.Reconcile, false, null),
+                shown));
+        await Apply(
+            presenter, new NavigationPlan(raised[2].TargetState, NavigationPlanKind.Reconcile, false, null), shown);
+        Assert.Empty(presenter.Changes);
+        Assert.Equal(["home"], presenter.Lines);
+    }
+
     // With nobody listening, a change of the user is not reported, and the surface goes on showing it. The next
     // report gives the whole state the surface shows then, with the change that was not reported.
     [Fact]
@@ -520,6 +582,14 @@ public sealed class NavigationPresenterContractTests
         // out. It is kept to report such a change, and never shown again in place of the state of a plan.
         private NavigationState? _carriedOut;
 
+        // The target state of the last report this presenter raised since it last carried out a plan. A
+        // reconciliation that comes back is taken only for that report.
+        private NavigationState? _lastReported;
+
+        // Whether a plan is being carried out, and whether the user changed the surface in that time.
+        private bool _carryingOut;
+        private bool _disturbed;
+
         public event EventHandler<NavigationReconciliationRequestedEventArgs>? ReconciliationRequested;
 
         public IReadOnlyList<string> Lines => _lines;
@@ -541,17 +611,38 @@ public sealed class NavigationPresenterContractTests
         // is the whole state the surface now shows: the entries of the state it reports from that still have a line.
         public void UserSwipesBack()
         {
-            _lines.RemoveAt(_lines.Count - 1);
-            if (ReconciliationRequested is not { } handler || _carriedOut is not { ActiveWindow: { } window } before)
+            UserShows(NavigationReconciliationSource.HostBack, _lines.Count - 1);
+        }
+
+        // The user makes the surface show the first lines of the state the presenter last carried out, by whatever
+        // the source says. While a plan is being carried out the surface is the presenter's: a change of the user
+        // that takes effect then is not reported, and makes the plan fail.
+        public void UserShows(NavigationReconciliationSource source, int count)
+        {
+            if (_carryingOut)
+            {
+                _lines.RemoveRange(count, _lines.Count - count);
+                _disturbed = true;
                 return;
+            }
+
+            if (_carriedOut is not { ActiveWindow: { } window } before)
+            {
+                _lines.RemoveRange(count, _lines.Count - count);
+                return;
+            }
 
             var stack = (StackNode)window.Root!;
-            NavigationState after = before.WithWindow(
-                window.WithRoot(stack.WithEntries(stack.Entries.Take(_lines.Count))));
+            _lines.Clear();
+            _lines.AddRange(stack.Entries.Take(count).Select(entry => entry.Id));
+            if (ReconciliationRequested is not { } handler)
+                return;
+
+            NavigationState after = before.WithWindow(window.WithRoot(stack.WithEntries(stack.Entries.Take(count))));
+            _lastReported = after;
             handler(
                 this,
-                new NavigationReconciliationRequestedEventArgs(
-                    new NavigationReconciliation(before, after, NavigationReconciliationSource.HostBack)));
+                new NavigationReconciliationRequestedEventArgs(new NavigationReconciliation(before, after, source)));
         }
 
         // A line that is on the surface before the presenter has carried out any plan.
@@ -580,21 +671,31 @@ public sealed class NavigationPresenterContractTests
 
             if (plan.Kind is NavigationPlanKind.Reconcile)
             {
-                // The surface shows the target state already: make sure of it, and change nothing.
+                // The surface shows the target state already: make sure of it, and change nothing. Where this
+                // presenter has reported since the last plan, only the last report is taken, by its state itself:
+                // an earlier one is out of date, also where the surface shows an equal state again.
                 if (!_lines.SequenceEqual(target))
                     throw new InvalidOperationException("The surface does not show the state to reconcile.");
 
+                if (_lastReported is not null && !ReferenceEquals(plan.TargetState, _lastReported))
+                    throw new InvalidOperationException("The reconciliation is not the last that was reported.");
+
                 _carriedOut = plan.TargetState;
+                _lastReported = null;
                 return;
             }
 
-            if (WaitsBeforeChanging is { } wait)
-                await wait;
-
             // What the surface shows now, to put back where the change cannot be finished.
             string[] before = [.. _lines];
+            _carryingOut = true;
+            _disturbed = false;
             try
             {
+                if (WaitsBeforeChanging is { } wait)
+                    await wait;
+
+                ThrowIfTheUserChangedTheSurface();
+
                 // A refresh shows every line anew; any other plan keeps the lines that both have.
                 int kept = 0;
                 if (plan.Kind is not NavigationPlanKind.Refresh)
@@ -613,10 +714,14 @@ public sealed class NavigationPresenterContractTests
                     cancellationToken.ThrowIfCancellationRequested();
                 }
 
+                ThrowIfTheUserChangedTheSurface();
                 _carriedOut = plan.TargetState;
+                _lastReported = null;
+                _carryingOut = false;
             }
             catch
             {
+                _carryingOut = false;
                 int kept = 0;
                 while (kept < _lines.Count && kept < before.Length && _lines[kept] == before[kept])
                     kept++;
@@ -626,6 +731,14 @@ public sealed class NavigationPresenterContractTests
                 Change(before, kept, CancellationToken.None);
                 throw;
             }
+        }
+
+        // A change of the user that took effect while the plan was carried out: the surface cannot be taken to show
+        // the target state, so the plan fails, and what the surface showed when the presenter was called is put back.
+        private void ThrowIfTheUserChangedTheSurface()
+        {
+            if (_disturbed)
+                throw new InvalidOperationException("The user changed the surface while a plan was carried out.");
         }
 
         private static string[] IdsOf(NavigationState state)
