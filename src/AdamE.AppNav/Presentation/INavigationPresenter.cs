@@ -29,10 +29,10 @@ namespace AdamE.AppNav.Presentation;
 /// </para>
 /// <para>
 /// <b>Failing.</b> A presenter that cannot carry out a plan throws; its task does not complete successfully with
-/// the surface showing something else. Before it throws it puts the surface back to what it showed when it was called, as far as
-/// it had changed it; for a reconciliation it has changed nothing, and leaves the surface as the user left it. A
-/// presenter that can show only some shapes of state refuses a plan of another shape before it changes anything, by
-/// throwing <see cref="NotSupportedException"/>. An exception a presenter throws fails the operation, whatever its
+/// the surface showing something else. Before it throws it puts the surface back to what it showed when it was
+/// called, as far as it had changed it; for a reconciliation it has changed nothing, and leaves the surface as the
+/// user left it. A presenter that can show only some shapes of state refuses a plan of another shape before it
+/// changes anything, by throwing <see cref="NotSupportedException"/>. An exception a presenter throws fails the operation, whatever its
 /// type, and the committed state does not change. It makes no difference whether the exception is thrown by the
 /// call or carried by the task it returns, which is awaited once.
 /// </para>
@@ -57,9 +57,9 @@ namespace AdamE.AppNav.Presentation;
 /// </para>
 /// <para>
 /// <b>Calls.</b> A router gives its presenter one plan at a time, and does not give it the next until the task of
-/// the last is complete, however it ended. The call can come from any thread: a presenter whose native artifacts belong to one thread
-/// takes the work there itself. A presenter must not start another operation on the router that called it and wait
-/// for it: operations run one at a time, so the two would wait for each other forever.
+/// the last is complete, however it ended. The call can come from any thread: a presenter whose native artifacts
+/// belong to one thread takes the work there itself. A presenter must not start another operation on the router
+/// that called it and wait for it: operations run one at a time, so the two would wait for each other forever.
 /// </para>
 /// </remarks>
 public interface INavigationPresenter
