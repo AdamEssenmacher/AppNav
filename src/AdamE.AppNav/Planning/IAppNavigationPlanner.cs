@@ -7,7 +7,7 @@ namespace AdamE.AppNav.Planning;
 /// <remarks>
 /// <para>
 /// An app supplies one planner. It can write one, as a class that implements this interface, or declare navigation
-/// models that a standard planner turns into plans.
+/// models that the standard planner, <see cref="NavigationModelPlanner"/>, turns into plans.
 /// </para>
 /// <para>
 /// <b>A planner decides; it changes nothing.</b> It reads the context it is given and returns a plan, and whether

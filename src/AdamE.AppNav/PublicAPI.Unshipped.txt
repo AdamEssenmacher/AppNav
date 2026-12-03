@@ -314,6 +314,10 @@ AdamE.AppNav.Planning.BranchHostRouteRecipeBuilder<TRoute>
 AdamE.AppNav.Planning.BranchHostRouteRecipeBuilder<TRoute>.Under(System.Func<TRoute!, AdamE.AppNav.AppRoute!>! parent) -> AdamE.AppNav.Planning.BranchHostRouteRecipeBuilder<TRoute!>!
 AdamE.AppNav.Planning.BranchHostRouteRecipeBuilder<TRoute>.PushesWithParent() -> AdamE.AppNav.Planning.BranchHostRouteRecipeBuilder<TRoute!>!
 AdamE.AppNav.Planning.BranchHostRouteRecipeBuilder<TRoute>.Slot(System.Func<TRoute!, string?>! slot) -> AdamE.AppNav.Planning.BranchHostRouteRecipeBuilder<TRoute!>!
+AdamE.AppNav.Planning.NavigationModelPlanner
+AdamE.AppNav.Planning.NavigationModelPlanner.CreatePlanAsync(AdamE.AppNav.Planning.NavigationPlanningContext! context, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<AdamE.AppNav.Planning.NavigationPlan!>
+AdamE.AppNav.Planning.NavigationModelPlanner.Models.get -> System.Collections.Generic.IReadOnlyList<AdamE.AppNav.Planning.INavigationModel!>!
+AdamE.AppNav.Planning.NavigationModelPlanner.NavigationModelPlanner(params AdamE.AppNav.Planning.INavigationModel![]! models) -> void
 AdamE.AppNav.Planning.NavigationPlan
 AdamE.AppNav.Planning.NavigationPlan.ContextualFallback.get -> bool
 AdamE.AppNav.Planning.NavigationPlan.Equals(AdamE.AppNav.Planning.NavigationPlan? other) -> bool
