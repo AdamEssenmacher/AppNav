@@ -32,9 +32,9 @@ namespace AdamE.AppNav.Presentation;
 /// the surface showing something else. Before it throws it puts the surface back to what it showed when it was
 /// called, as far as it had changed it; for a reconciliation it has changed nothing, and leaves the surface as the
 /// user left it. A presenter that can show only some shapes of state refuses a plan of another shape before it
-/// changes anything, by throwing <see cref="NotSupportedException"/>. An exception a presenter throws fails the operation, whatever its
-/// type, and the committed state does not change. It makes no difference whether the exception is thrown by the
-/// call or carried by the task it returns, which is awaited once.
+/// changes anything, by throwing <see cref="NotSupportedException"/>. An exception a presenter throws fails the
+/// operation, whatever its type, and the committed state does not change. It makes no difference whether the
+/// exception is thrown by the call or carried by the task it returns, which is awaited once.
 /// </para>
 /// <para>
 /// <b>Cancelling.</b> The token is cancelled when the operation is. A presenter that stops because of the token puts
