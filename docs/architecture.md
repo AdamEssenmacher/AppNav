@@ -121,7 +121,7 @@ A presenter **must not**:
 ## Invariants
 
 - **Operations are serialized.** The router runs navigation, Back, reconciliation and refresh one at a time. So code that an operation runs, such as a transformer, a policy or a planner, must not start another operation on the same router and wait for it: the two would wait for each other.
-- **Presentation precedes commit.** A failed or cancelled operation leaves state and history unchanged. An operation is cancelled only up to the moment the presenter's task completes successfully: after that it is committed, whatever its token says.
+- **Presentation precedes commit.** A failed or cancelled operation leaves state and history unchanged. An operation is cancelled only up to the moment the presenter's task completes successfully: after that it is committed, whatever its token says. The one state that is committed without having been presented is the state a router starts with: no presenter has shown it, and it is first shown by the plan of an operation, such as a refresh.
 - **State is immutable and valid.** Navigation state is made of immutable values that compare by content. A state that breaks a rule of the tree cannot be built, because its constructors refuse it, so the router's initial state and every state a plan or a reconciliation carries is a valid one.
 - **Stale reconciliations are rejected.** A reconciliation commits only against the exact state it was observed from.
 - **Back does not traverse history.** History records what was committed; Back plans from the current state.
