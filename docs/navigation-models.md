@@ -1,8 +1,8 @@
 # Navigation models
 
-A navigation model declares how a set of routes is shown: the shape each of them has when it is shown on its own, and how one of them is added to where the app is. A planner that works from models asks one for the state a navigation is to lead to, so an app that declares models does not write a [planner](planning.md#the-planner). This guide describes [the model](#the-model), [what a model is asked](#what-a-model-is-asked), and the two models the library supplies: [the stack model](#the-stack-model) and [the branch-host model](#the-branch-host-model). The types are in the `AdamE.AppNav.Planning` namespace.
+A navigation model declares how a set of routes is shown: the shape each of them has when it is shown on its own, and how one of them is added to where the app is. A planner that works from models asks one for the state a navigation is to lead to, so an app that declares models does not write a [planner](planning.md#the-planner). This guide describes [the model](#the-model), [what a model is asked](#what-a-model-is-asked), the two models the library supplies, [the stack model](#the-stack-model) and [the branch-host model](#the-branch-host-model), and [the standard planner](#the-standard-planner), which plans from models. The types are in the `AdamE.AppNav.Planning` namespace.
 
-The library is not finished here. The standard planner that works from models is not built yet. The contract this guide describes is the one the models of the library keep, and also the contract of a model an app writes itself.
+The contract this guide describes is the one the models of the library keep, and also the contract of a model an app writes itself.
 
 ## The model
 
@@ -622,3 +622,119 @@ public sealed record CheckoutRoute(string StoreId) : ShopRoute(StoreId);
 Two rules for ids are a branch host's own. An id that an entry of another branch of the host has is refused whatever route that entry shows, since a route is mapped to one branch. So is the id of the root of the route's branch, where the root is not among the entries that are added. The routes of those entries are not asked whether they are equal.
 
 An exception from a root function, a slot function, another function of the model or the `Equals` of a route is not the model's: it comes out unchanged.
+
+## The standard planner
+
+A `NavigationModelPlanner` is the standard planner: an [`IAppNavigationPlanner`](planning.md#the-planner) that plans every navigation from models. It finds the model that shows the route, and asks it for the state the request's [disposition](requests.md#dispositions) calls for.
+
+This planner has two models: a stack model for the screens an app shows before sign-in, and a branch-host model for its tabs.
+
+```csharp
+using AdamE.AppNav;
+using AdamE.AppNav.Planning;
+using AdamE.AppNav.Requests;
+using AdamE.AppNav.State;
+
+StackNavigationModel welcome = new StackNavigationModelBuilder(windowId: "main", stackId: "welcome")
+    .Map<WelcomeRoute>(_ => "welcome")
+    .Map<SignInRoute>(_ => "sign-in", recipe => recipe.Under(_ => new WelcomeRoute()))
+    .Build();
+BranchHostNavigationModel tabs = new BranchHostNavigationModelBuilder(windowId: "main", hostId: "tabs")
+    .Branch("feed", _ => new FeedRoute())
+    .Branch("profile", _ => new ProfileRoute())
+    .Map<FeedRoute>("feed", _ => "feed")
+    .Map<PostRoute>("feed", post => $"post/{post.Id}", recipe => recipe.Under(_ => new FeedRoute()))
+    .Map<ProfileRoute>("profile", _ => "profile")
+    .Build();
+
+var planner = new NavigationModelPlanner(welcome, tabs);
+
+// A link from outside the app opens its destination in its declared shape, whatever the app showed.
+NavigationPlan link = await Plan(NavigationState.Empty, new PostRoute(7), NavigationRequestSource.AppLink);
+Show(link);   // feed: feed, post/7 | fallback: False
+
+// A button in the app pushes onto where the app is.
+NavigationPlan button = await Plan(link.TargetState, new PostRoute(8), NavigationRequestSource.InAppCommand);
+Show(button);   // feed: feed, post/7, post/8 | fallback: False
+
+// The sign-in screen is of the other model, which cannot add it to the tabs. The planner falls back to its
+// declared shape, and the plan says so.
+NavigationPlan signIn = await Plan(button.TargetState, new SignInRoute(), NavigationRequestSource.InAppCommand);
+Show(signIn);   // welcome: welcome, sign-in | fallback: True
+Console.WriteLine(signIn.Reason);
+// Canonical state, because the model declined the contextual change
+
+async Task<NavigationPlan> Plan(NavigationState current, AppRoute route, NavigationRequestSource source)
+{
+    RouterNavigationRequest request = RouterNavigationRequest.FromRoute(route, source);
+    return await planner.CreatePlanAsync(
+        new NavigationPlanningContext(request, route, request.Metadata, current, operationId: "operation-1"));
+}
+
+// The stack that is shown, and whether the plan is a contextual fallback.
+static void Show(NavigationPlan plan)
+{
+    NavigationNode root = plan.TargetState.ActiveWindow!.Root!;
+    var stack = (StackNode)(root is BranchHostNode host ? host.SelectedBranch.Content : root);
+    string entries = string.Join(", ", stack.Entries.Select(entry => entry.Id));
+    Console.WriteLine($"{stack.Id}: {entries} | fallback: {plan.ContextualFallback}");
+}
+
+public sealed record WelcomeRoute : AppRoute;
+public sealed record SignInRoute : AppRoute;
+public sealed record FeedRoute : AppRoute;
+public sealed record ProfileRoute : AppRoute;
+public sealed record PostRoute(int Id) : AppRoute;
+```
+
+### The models of a planner
+
+- **`new NavigationModelPlanner(models)` takes the models in an order,** as separate arguments or as one array, and copies them: a change to the array afterwards does not change the planner. `Models` has them, in that order.
+- **The model that plans a route is the first that maps it.** The planner asks each model, in order, whether it [maps](#the-model) the route, and stops at the first that does. The models after it are not asked. So where two models map the same route, the earlier one plans it, in every state.
+- **A route that no model maps cannot be planned.** The planner throws `InvalidOperationException`, which fails the navigation. Its message names the type of the route, and no value of it.
+- **A planner has at least one model.** A `null` array throws `ArgumentNullException`, and one with no models, or with a model that is `null`, throws `ArgumentException`, each with the `ParamName` `models`; the message for a `null` model gives the position of the first, counted from zero. A model that is given more than once is in `Models` at each of its places, and plans from the first of them.
+
+### What the planner asks for
+
+The planner reads where the navigation goes from the `Route` and `Metadata` of [the context](planning.md#what-a-planner-is-given), and how it was asked for from the request.
+
+| The request's disposition | What the planner asks the model for |
+| --- | --- |
+| `Canonical` | [the canonical state](#the-canonical-state) |
+| `Contextual` | [the contextual state](#the-contextual-state) of `Push` |
+| `ReplaceCurrent` | the contextual state of `ReplaceTop` |
+| `Auto` | what its source says: the contextual state of `Push` from inside the app, and the canonical state from outside |
+
+- **`Auto` is taken by the [source](requests.md#sources) of the request.** From `InAppCommand` and `Test` it is taken as `Contextual`, and from `Unknown`, `AppLink`, `Push` and `QrCode` as `Canonical`. So a button in the app pushes, and a link opens its destination the same way whatever the user was looking at.
+- **The source does not change a disposition that a request names.** `Contextual`, `Canonical` and `ReplaceCurrent` mean the same from any source.
+- **A request that a router makes itself is not planned from `Auto`.** Its source is `HostReconciliation` or `HostBack`, and a router does not ask a planner for it. A planner that is given one with `Auto` all the same throws `InvalidOperationException`, after it has found the model of the route. One that names its disposition is planned as from any other source.
+- **For the canonical state the model is given the window id of the request,** which is `null` for the active window. What the model does with a window that the state does not have is [the model's to decide](#the-canonical-state).
+
+### The fallback
+
+A contextual state is made where the app is, which is the active window. When it cannot be made, the planner asks the same model for the canonical state instead, and the plan is a [contextual fallback](planning.md#contextual-fallback). That happens in two cases.
+
+- **The request names a window that is not the active one.** The planner compares the request's window id with the id of the active window of the current state, ordinally and case-sensitively, and does not ask the model for a contextual state where they differ. That holds also where the id names no window of the state, and where the state has no window. A request that names no window is for the active one.
+- **The model declines,** by returning `null`. The models of the library decline, for example, where the active window does not show their shape, where it shows a modal, and where the state has no window; their sections give every case.
+
+A request that asked for the canonical state, by `Canonical` or by an `Auto` that was taken so, is not a fallback. An `Auto` that was taken as `Contextual` and could not be carried out so is one.
+
+- **The first navigation of an app can be a fallback.** From a state with no window there is nothing to add to, so the models of the library decline every contextual change there. A request that asks for a contextual state is then planned as a fallback: one with `Contextual` or `ReplaceCurrent`, or one with `Auto` from inside the app. A request that asks for the canonical state, as one with `Canonical` does from any source, opens the first window with a plan that is not a fallback.
+- **A fallback is planned by the rules of the canonical state, and can fail by them.** The model is asked for the canonical state in the window the request names, and an exception it throws fails the navigation. With the models of the library, a route that another window already shows under the same id is refused, as [Entry ids](#entry-ids) describes: an app with more than one window makes its ids from the window id as well.
+
+### The plan of the standard planner
+
+- **The plan is of the kind `Navigate`, and its target state is the state the model returned.** The planner does not look into that state.
+- **The reason is one of five fixed texts,** which say which state the model was asked for and, for a fallback, why. They do not say what a contextual change did, which is the model's to decide. With the models of the library, a push need not add an entry on top: as the recipes say, it can go back to an entry that is in the stack already, take the place of an entry by a slot, or give the stack the declared shape of the route. With a model that gives every entry a new id, as the example of [The model](#the-model) does, a push for a route that is in the stack adds a second entry. The reason is that of a push in each of these cases.
+
+| The plan | Its reason |
+| --- | --- |
+| a contextual state of `Push` | `Contextual push` |
+| a contextual state of `ReplaceTop` | `Contextual replacement` |
+| the canonical state, as asked for | `Canonical state` |
+| a fallback, for a window that is not the active one | `Canonical state, because the request names a window that is not the active one` |
+| a fallback, where the model declined | `Canonical state, because the model declined the contextual change` |
+
+- **An exception a model throws is not the planner's.** It comes out unchanged and fails the navigation, as a mistake of a recipe does. A model that returns no canonical state breaks [its contract](#the-canonical-state), and the planner throws `InvalidOperationException`.
+- **The planner looks at the token once,** after it has checked that the context is not `null` and before it asks a model anything, and throws `OperationCanceledException` where the token is cancelled. It waits for nothing, so the task it returns is complete.
+- **A planner holds nothing that changes.** It is safe to share across threads and routers as far as its models are.
