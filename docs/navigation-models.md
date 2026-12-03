@@ -616,7 +616,8 @@ public sealed record CheckoutRoute(string StoreId) : ShopRoute(StoreId);
 2. The model looks at what the active window shows. Where that is not a host of its own with no modal over it, it declines, and calls no function of the model.
 3. It calls the root function of the route's branch. A mistake of that function throws. Where the stack does not begin with the root, the model declines.
 4. It makes the entries. A mistake of an entry id function or a parent function throws, and so does a route with no parent that is not the root. A parent that does not come along is not asked for, so a mistake of its parent function is not found.
-5. It checks the ids of the entries it made, by the [rules for entry ids](#entry-ids).
+5. It puts the entries into the stack, and calls the slot functions it needs for that: of the entries it made, and of the entries over the root that it compares them with. An exception from a slot function comes out unchanged. Where the root is among the entries it made, they are the whole stack, and no slot function is called.
+6. It checks the ids of the entries it made, by the [rules for entry ids](#entry-ids). So where a slot function throws, a mistake in those ids is not found.
 
 Two rules for ids are a branch host's own. An id that an entry of another branch of the host has is refused whatever route that entry shows, since a route is mapped to one branch. So is the id of the root of the route's branch, where the root is not among the entries that are added. The routes of those entries are not asked whether they are equal.
 

@@ -84,10 +84,11 @@ namespace AdamE.AppNav.Planning;
 /// gets. The model first looks at what the active window shows, and declines without calling a function of the
 /// model where that is not a host of its own. It then calls the root function of the route's branch, whose mistakes
 /// throw, and declines where the stack does not begin with that root. Only then does it make the entries, and
-/// their mistakes throw. For a change, an id that an entry of another branch of the host has is refused whatever
-/// route that entry shows, since a route is mapped to one branch, and so is the id of the root of the route's
-/// branch where the root is not among the entries that are added: the routes of those entries are not asked whether
-/// they are equal.
+/// their mistakes throw. It then puts them into the stack, calling the slot functions it needs for that, whose
+/// exceptions propagate unchanged, and last it checks the ids of the entries it made. For a change, an id that an
+/// entry of another branch of the host has is refused whatever route that entry shows, since a route is mapped to
+/// one branch, and so is the id of the root of the route's branch where the root is not among the entries that are
+/// added: the routes of those entries are not asked whether they are equal.
 /// </para>
 /// <para>
 /// <b>The root a change needs.</b> A change is made only where the stack of the route's branch begins with the root

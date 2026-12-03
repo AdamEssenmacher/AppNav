@@ -819,6 +819,37 @@ public sealed class BranchHostNavigationModelContextualTests
         Assert.Equal(["home"], Ids(Host(root), "home"));
     }
 
+    // The entries are put into the stack, with the slot functions that needs, before their ids are checked: where a
+    // slot function throws, its exception comes out, and an id that two of the entries share is not found. A mistake
+    // of making the entries, as an id that is blank, is found before any slot function is called.
+    [Fact]
+    public void TheSlotFunctionsAreCalledAfterTheEntriesAreMadeAndBeforeTheirIdsAreChecked()
+    {
+        var thrown = new InvalidTimeZoneException("slot");
+        var blank = false;
+        BranchHostNavigationModel model = new BranchHostNavigationModelBuilder("main", "tabs")
+            .Branch("home", _ => new HomeRoute())
+            .Map<HomeRoute>("home", _ => "home")
+            .Map<PlainRoute>("home", plain => $"plain:{plain.Name}", recipe => recipe.Under(_ => new HomeRoute()))
+            .Map<ItemRoute>(
+                "home", _ => blank ? " " : "same", recipe => recipe.Under(_ => new HomeRoute()).Slot(_ => throw thrown))
+            .Map<DetailRoute>(
+                "home",
+                _ => "same",
+                recipe => recipe.Under(detail => new ItemRoute(detail.ItemId)).PushesWithParent())
+            .Build();
+        NavigationState current = Push(model, Shown(model, new HomeRoute()), new PlainRoute("a"))!;
+
+        InvalidTimeZoneException fromTheSlot = Assert.Throws<InvalidTimeZoneException>(
+            () => Push(model, current, new DetailRoute("1")));
+        blank = true;
+        InvalidOperationException fromTheId = Assert.Throws<InvalidOperationException>(
+            () => Push(model, current, new DetailRoute("1")));
+
+        Assert.Same(thrown, fromTheSlot);
+        Assert.Equal(BlankIdMessage, fromTheId.Message);
+    }
+
     // A slot function is called only where its answer can change where the entries are put. Once the entry just
     // over the root is the one whose place is taken, no entry can lower the place, and the slot function of an entry
     // that is added after it is not called. With only the root in the stack none is called at all.
