@@ -288,6 +288,53 @@ public sealed class NavigationPresenterContractTests
         Assert.Equal(["remove item-1", "add item-2", "remove item-2", "add item-1"], presenter.Changes);
     }
 
+    // The cutoff for a cancellation is the task completing, not the surface showing the target state. A presenter
+    // that has made every change and still waits, as for a native transition to end, stops where the token is
+    // cancelled then: it puts the surface back and throws, and its task does not complete successfully.
+    [Fact]
+    public async Task APresenterThatIsCancelledAfterItsLastChangePutsTheSurfaceBack()
+    {
+        using var source = new CancellationTokenSource();
+        var gate = new TaskCompletionSource();
+        LinesPresenter presenter = await Showing("home", "item-1");
+        presenter.WaitsAfterChanging = gate.Task;
+
+        ValueTask task = presenter.ApplyAsync(
+            new NavigationPlan(Stack("home", "item-2")),
+            new NavigationPresentationContext(Stack("home", "item-1"), "operation-2"),
+            source.Token);
+        IReadOnlyList<string> shownWhileWaiting = [.. presenter.Lines];
+        bool completeWhileWaiting = task.IsCompleted;
+        source.Cancel();
+        gate.SetResult();
+        OperationCanceledException exception = await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            async () => await task);
+
+        Assert.Equal(["home", "item-2"], shownWhileWaiting);
+        Assert.False(completeWhileWaiting);
+        Assert.Equal(source.Token, exception.CancellationToken);
+        Assert.Equal(["home", "item-1"], presenter.Lines);
+        Assert.Equal(["remove item-1", "add item-2", "remove item-2", "add item-1"], presenter.Changes);
+    }
+
+    // A presenter that is not cancelled while it waits after its last change completes with the target state shown.
+    [Fact]
+    public async Task APresenterThatWaitsAfterItsLastChangeCompletesWhereItIsNotCancelled()
+    {
+        var gate = new TaskCompletionSource();
+        LinesPresenter presenter = await Showing("home", "item-1");
+        presenter.WaitsAfterChanging = gate.Task;
+
+        ValueTask task = presenter.ApplyAsync(
+            new NavigationPlan(Stack("home", "item-2")),
+            new NavigationPresentationContext(Stack("home", "item-1"), "operation-2"),
+            TestContext.Current.CancellationToken);
+        gate.SetResult();
+        await task;
+
+        Assert.Equal(["home", "item-2"], presenter.Lines);
+    }
+
     private static async Task<LinesPresenter> Showing(params string[] ids)
     {
         var presenter = new LinesPresenter();
@@ -330,6 +377,8 @@ public sealed class NavigationPresenterContractTests
         public (string Id, Exception Exception)? FailsToAdd { get; set; }
 
         public Task? WaitsBeforeChanging { get; set; }
+
+        public Task? WaitsAfterChanging { get; set; }
 
         public Action<string>? AfterEachChange { get; set; }
 
@@ -384,6 +433,14 @@ public sealed class NavigationPresenterContractTests
                 }
 
                 Change(target, kept, cancellationToken);
+
+                // The surface shows the target state, but the work is not done until what the presenter waits for
+                // is: until then it still stops where the token is cancelled.
+                if (WaitsAfterChanging is { } transition)
+                {
+                    await transition;
+                    cancellationToken.ThrowIfCancellationRequested();
+                }
             }
             catch
             {

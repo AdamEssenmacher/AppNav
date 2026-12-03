@@ -50,9 +50,10 @@ namespace AdamE.AppNav.Presentation;
 /// <para>
 /// <b>What a presenter must not do.</b> A presenter changes the navigation surface only while it carries out a
 /// plan; what the user changes on the surface directly is the user's, not the presenter's. It does not take what it
-/// shows for the committed state: that state is the router's, and is given with each plan. It does not show a
-/// target state again that it kept from an earlier plan, except for a refresh. It does not share its navigation
-/// surface with another router.
+/// shows for the committed state: that state is the router's, and is given with each plan. It always shows the
+/// target state of the plan it is given, for a refresh as for any other plan, and never a state it kept from an
+/// earlier plan, which can be one that was never committed. It does not share its navigation surface with another
+/// router.
 /// </para>
 /// <para>
 /// <b>Calls.</b> A router gives its presenter one plan at a time, and does not give it the next until the task of

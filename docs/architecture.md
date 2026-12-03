@@ -106,14 +106,14 @@ A presenter **must**:
 
 - map route entries to its own native artifacts;
 - supply what a branch host shows for each of its branches, such as the label and icon of a tab, found from the id of the host and the id of the branch: the state holds no titles, icons or badges, because they can change while the app stays where it is;
-- return from `ApplyAsync` only once the target state is fully shown, and throw or observe cancellation otherwise, finishing its rollback before it throws;
+- complete the task of `ApplyAsync` only once the target state is fully shown, and throw otherwise, finishing its rollback before it throws; it can stop early because of the token, in the same way, but need not look at the token;
 - report the user's own changes to the navigation surface as reconciliations naming the state they started from;
 - handle native events and the thread affinity of its native artifacts.
 
 A presenter **must not**:
 
 - change the navigation surface outside `ApplyAsync`, except as the user's changes it reports;
-- treat its own view of the navigation surface as committed state, or reapply a cached target outside a refresh;
+- treat its own view of the navigation surface as committed state, or show a target state it kept from an earlier plan in place of the one it is given, for a refresh as for any other plan;
 - share its navigation surface with another router.
 
 `NavigationTopology` is for presenters with a fixed shape: one window with one root stack and at most one of its declared modals over it at a time. Such a presenter checks every plan against the declared shape, and against its own limits, before it changes anything.
