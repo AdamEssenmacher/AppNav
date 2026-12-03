@@ -118,7 +118,7 @@ The data of an event can hold what the app's user entered and what a link carrie
 
 | Mode | Number | What is written |
 | --- | --- | --- |
-| `Safe` | 0 | only the data the library has listed as holding no value of a route: what `NavigationDiagnosticRedactors.Safe` leaves of an event. It is the mode where none is chosen |
+| `Safe` | 0 | only the data the library has listed to keep: the names that hold no value of a route, and a reason, which is to be fixed words. It is what `NavigationDiagnosticRedactors.Safe` leaves of an event. It is the mode where none is chosen |
 | `Full` | 1 | everything: an event as it was made, with all its data. It is for finding a fault on a developer's own machine |
 
 `NavigationDiagnosticRedactors.Safe` is the redactor the library has itself. It keeps an entry of the data only where its name is listed below and its value is what is listed with that name.
@@ -162,7 +162,7 @@ Console.WriteLine(failed.Data.Count);                                         //
 | `Uri`, `ExceptionMessage`, `WindowId` | leaves it out, whatever its value |
 | any other name | leaves it out, whatever its value |
 
-- **The redactor keeps what is listed, and leaves out everything else.** The list says what is kept, and a name needs no listing to be left out: the names that code which writes events of its own uses are left out. The names are compared ordinally and case-sensitively, so `RouteType` is not the name `routeType`.
+- **The redactor keeps what is listed, and leaves out everything else.** The list says what is kept, and a name needs no listing to be left out: the names that code which writes events of its own uses are left out. The names are compared ordinally and case-sensitively, so the name of the key `RouteType` is `routeType`, and a value under `RouteType` is left out.
 - **A value that is not what is listed with its name is left out,** a value that is `null` included. A duration that is an `int` and a plan kind that is a `string` are left out. A value of an enum is one of the values the enum defines: a number of the type of the enum that is none of them, as `(NavigationPlanKind)999`, is left out.
 - **Nothing of a URI is kept, not its scheme either.** Every part of a URI is text that the link or the app's user chose: the host of a link with a custom scheme can be a word of its path, as `settings` in `myapp://settings/profile`, and what comes before the first colon of a text someone typed, as `jane.doe:profile`, reads as a scheme.
 - **The parts of the event are kept.** The event that is returned has the same kind, operation id, message, timestamp and severity, and the data that is left. An entry that is kept is kept as it is. The event that was given is not changed.

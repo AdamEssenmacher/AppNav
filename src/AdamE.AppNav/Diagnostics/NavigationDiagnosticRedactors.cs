@@ -6,8 +6,9 @@ namespace AdamE.AppNav.Diagnostics;
 public static class NavigationDiagnosticRedactors
 {
     /// <summary>
-    /// Gets the redactor that leaves of an event only the data the library has listed as holding no value of a
-    /// route, which is what <see cref="NavigationDiagnosticDataMode.Safe"/> means.
+    /// Gets the redactor that leaves of an event only the data the library has listed to keep: the names that hold
+    /// no value of a route, and a reason, which is to be fixed words. It is what
+    /// <see cref="NavigationDiagnosticDataMode.Safe"/> means.
     /// </summary>
     /// <remarks>
     /// <para>

@@ -10,8 +10,9 @@ namespace AdamE.AppNav.Diagnostics;
 public enum NavigationDiagnosticDataMode
 {
     /// <summary>
-    /// Only the data the library has listed as holding no value of a route: what
-    /// <see cref="NavigationDiagnosticRedactors.Safe"/> leaves of an event. It is the mode where none is chosen.
+    /// Only the data the library has listed to keep: the names that hold no value of a route, and a reason, which is
+    /// to be fixed words. It is what <see cref="NavigationDiagnosticRedactors.Safe"/> leaves of an event, and the
+    /// mode where none is chosen.
     /// </summary>
     Safe = 0,
 
