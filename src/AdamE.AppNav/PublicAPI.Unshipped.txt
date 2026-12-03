@@ -343,6 +343,59 @@ AdamE.AppNav.Requests.InMemoryDeferredNavigationRequestStore.ClearAsync(System.T
 AdamE.AppNav.Requests.InMemoryDeferredNavigationRequestStore.EnqueueAsync(AdamE.AppNav.Requests.RouterNavigationRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask
 AdamE.AppNav.Requests.InMemoryDeferredNavigationRequestStore.HasDeferredRequestsAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<bool>
 AdamE.AppNav.Requests.InMemoryDeferredNavigationRequestStore.InMemoryDeferredNavigationRequestStore() -> void
+AdamE.AppNav.Diagnostics.NavigationDiagnosticDataKeys
+AdamE.AppNav.Diagnostics.NavigationDiagnosticEvent
+AdamE.AppNav.Diagnostics.NavigationDiagnosticEvent.Data.get -> System.Collections.Generic.IReadOnlyDictionary<string!, object?>!
+AdamE.AppNav.Diagnostics.NavigationDiagnosticEvent.Kind.get -> AdamE.AppNav.Diagnostics.NavigationDiagnosticEventKind
+AdamE.AppNav.Diagnostics.NavigationDiagnosticEvent.Message.get -> string!
+AdamE.AppNav.Diagnostics.NavigationDiagnosticEvent.NavigationDiagnosticEvent(AdamE.AppNav.Diagnostics.NavigationDiagnosticEventKind kind, string! operationId, string! message, System.DateTimeOffset timestamp, Microsoft.Extensions.Logging.LogLevel severity) -> void
+AdamE.AppNav.Diagnostics.NavigationDiagnosticEvent.NavigationDiagnosticEvent(AdamE.AppNav.Diagnostics.NavigationDiagnosticEventKind kind, string! operationId, string! message, System.DateTimeOffset timestamp, Microsoft.Extensions.Logging.LogLevel severity, System.Collections.Generic.IReadOnlyDictionary<string!, object?>? data) -> void
+AdamE.AppNav.Diagnostics.NavigationDiagnosticEvent.OperationId.get -> string!
+AdamE.AppNav.Diagnostics.NavigationDiagnosticEvent.Phase.get -> AdamE.AppNav.Diagnostics.NavigationDiagnosticPhase
+AdamE.AppNav.Diagnostics.NavigationDiagnosticEvent.Severity.get -> Microsoft.Extensions.Logging.LogLevel
+AdamE.AppNav.Diagnostics.NavigationDiagnosticEvent.Timestamp.get -> System.DateTimeOffset
+AdamE.AppNav.Diagnostics.NavigationDiagnosticEventKind
+AdamE.AppNav.Diagnostics.NavigationDiagnosticPhase
+const AdamE.AppNav.Diagnostics.NavigationDiagnosticDataKeys.ContextualFallback = "contextualFallback" -> string!
+const AdamE.AppNav.Diagnostics.NavigationDiagnosticDataKeys.DurationMs = "durationMs" -> string!
+const AdamE.AppNav.Diagnostics.NavigationDiagnosticDataKeys.ExceptionMessage = "exceptionMessage" -> string!
+const AdamE.AppNav.Diagnostics.NavigationDiagnosticDataKeys.ExceptionType = "exceptionType" -> string!
+const AdamE.AppNav.Diagnostics.NavigationDiagnosticDataKeys.OriginalKind = "originalKind" -> string!
+const AdamE.AppNav.Diagnostics.NavigationDiagnosticDataKeys.PlanKind = "planKind" -> string!
+const AdamE.AppNav.Diagnostics.NavigationDiagnosticDataKeys.PolicyType = "policyType" -> string!
+const AdamE.AppNav.Diagnostics.NavigationDiagnosticDataKeys.Reason = "reason" -> string!
+const AdamE.AppNav.Diagnostics.NavigationDiagnosticDataKeys.RequestDisposition = "requestDisposition" -> string!
+const AdamE.AppNav.Diagnostics.NavigationDiagnosticDataKeys.RequestSource = "requestSource" -> string!
+const AdamE.AppNav.Diagnostics.NavigationDiagnosticDataKeys.RequestTransformerType = "requestTransformerType" -> string!
+const AdamE.AppNav.Diagnostics.NavigationDiagnosticDataKeys.RouteDiagnosticCode = "routeDiagnosticCode" -> string!
+const AdamE.AppNav.Diagnostics.NavigationDiagnosticDataKeys.RouteTemplate = "routeTemplate" -> string!
+const AdamE.AppNav.Diagnostics.NavigationDiagnosticDataKeys.RouteType = "routeType" -> string!
+const AdamE.AppNav.Diagnostics.NavigationDiagnosticDataKeys.Uri = "uri" -> string!
+const AdamE.AppNav.Diagnostics.NavigationDiagnosticDataKeys.WindowId = "windowId" -> string!
+AdamE.AppNav.Diagnostics.NavigationDiagnosticEventKind.DiagnosticObserverFailed = 1000 -> AdamE.AppNav.Diagnostics.NavigationDiagnosticEventKind
+AdamE.AppNav.Diagnostics.NavigationDiagnosticEventKind.PlanningCompleted = 401 -> AdamE.AppNav.Diagnostics.NavigationDiagnosticEventKind
+AdamE.AppNav.Diagnostics.NavigationDiagnosticEventKind.PlanningFailed = 402 -> AdamE.AppNav.Diagnostics.NavigationDiagnosticEventKind
+AdamE.AppNav.Diagnostics.NavigationDiagnosticEventKind.PlanningStarted = 400 -> AdamE.AppNav.Diagnostics.NavigationDiagnosticEventKind
+AdamE.AppNav.Diagnostics.NavigationDiagnosticEventKind.PresentationCompleted = 501 -> AdamE.AppNav.Diagnostics.NavigationDiagnosticEventKind
+AdamE.AppNav.Diagnostics.NavigationDiagnosticEventKind.PresentationFailed = 502 -> AdamE.AppNav.Diagnostics.NavigationDiagnosticEventKind
+AdamE.AppNav.Diagnostics.NavigationDiagnosticEventKind.PresentationStarted = 500 -> AdamE.AppNav.Diagnostics.NavigationDiagnosticEventKind
+AdamE.AppNav.Diagnostics.NavigationDiagnosticEventKind.RequestPolicyCompleted = 301 -> AdamE.AppNav.Diagnostics.NavigationDiagnosticEventKind
+AdamE.AppNav.Diagnostics.NavigationDiagnosticEventKind.RequestPolicyFailed = 302 -> AdamE.AppNav.Diagnostics.NavigationDiagnosticEventKind
+AdamE.AppNav.Diagnostics.NavigationDiagnosticEventKind.RequestPolicyStarted = 300 -> AdamE.AppNav.Diagnostics.NavigationDiagnosticEventKind
+AdamE.AppNav.Diagnostics.NavigationDiagnosticEventKind.RequestTransformCompleted = 101 -> AdamE.AppNav.Diagnostics.NavigationDiagnosticEventKind
+AdamE.AppNav.Diagnostics.NavigationDiagnosticEventKind.RequestTransformFailed = 102 -> AdamE.AppNav.Diagnostics.NavigationDiagnosticEventKind
+AdamE.AppNav.Diagnostics.NavigationDiagnosticEventKind.RequestTransformStarted = 100 -> AdamE.AppNav.Diagnostics.NavigationDiagnosticEventKind
+AdamE.AppNav.Diagnostics.NavigationDiagnosticEventKind.RouteFallbackSelected = 203 -> AdamE.AppNav.Diagnostics.NavigationDiagnosticEventKind
+AdamE.AppNav.Diagnostics.NavigationDiagnosticEventKind.RouteMatched = 201 -> AdamE.AppNav.Diagnostics.NavigationDiagnosticEventKind
+AdamE.AppNav.Diagnostics.NavigationDiagnosticEventKind.RouteMatchingFailed = 204 -> AdamE.AppNav.Diagnostics.NavigationDiagnosticEventKind
+AdamE.AppNav.Diagnostics.NavigationDiagnosticEventKind.RouteMatchingStarted = 200 -> AdamE.AppNav.Diagnostics.NavigationDiagnosticEventKind
+AdamE.AppNav.Diagnostics.NavigationDiagnosticEventKind.RouteNotMatched = 202 -> AdamE.AppNav.Diagnostics.NavigationDiagnosticEventKind
+AdamE.AppNav.Diagnostics.NavigationDiagnosticPhase.Diagnostics = 10 -> AdamE.AppNav.Diagnostics.NavigationDiagnosticPhase
+AdamE.AppNav.Diagnostics.NavigationDiagnosticPhase.Planning = 4 -> AdamE.AppNav.Diagnostics.NavigationDiagnosticPhase
+AdamE.AppNav.Diagnostics.NavigationDiagnosticPhase.Presentation = 5 -> AdamE.AppNav.Diagnostics.NavigationDiagnosticPhase
+AdamE.AppNav.Diagnostics.NavigationDiagnosticPhase.RequestPolicy = 3 -> AdamE.AppNav.Diagnostics.NavigationDiagnosticPhase
+AdamE.AppNav.Diagnostics.NavigationDiagnosticPhase.RequestTransformation = 1 -> AdamE.AppNav.Diagnostics.NavigationDiagnosticPhase
+AdamE.AppNav.Diagnostics.NavigationDiagnosticPhase.RouteMatching = 2 -> AdamE.AppNav.Diagnostics.NavigationDiagnosticPhase
 AdamE.AppNav.Planning.BranchHostNavigationModel
 AdamE.AppNav.Planning.BranchHostNavigationModel.CreateCanonicalState(AdamE.AppNav.State.NavigationState! currentState, AdamE.AppNav.AppRoute! route, AdamE.AppNav.RouteMetadata! metadata, string? windowId) -> AdamE.AppNav.State.NavigationState!
 AdamE.AppNav.Planning.BranchHostNavigationModel.HostId.get -> string!
