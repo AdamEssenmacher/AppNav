@@ -41,7 +41,7 @@ public sealed record ItemRoute(int Id) : AppRoute;
 | `ContextualFallback` | whether the plan shows its destination in the shape declared for its route because what the request asked for could not be done |
 | `Reason` | a short text for diagnostics that says how the plan was arrived at, or `null` |
 
-- **A plan holds the complete target state, not the steps to reach it.** The code that shows the state works out what has to change from the state the app is in now.
+- **A plan holds the complete target state, not the steps to reach it.** The code that shows the state, which is a [presenter](presenters.md), works out what has to change from what its navigation surface shows, as [the presenters guide](presenters.md#what-a-presenter-is-given) describes.
 - **A plan always holds a valid state.** A navigation state that breaks a rule [cannot be made](navigation-state.md#the-state), so nothing checks the rules of that state again. Code that is given a plan can still refuse it for reasons of its own, as code that can show only some shapes of state does.
 - **A plan can lead to the state the app is already in,** when there is nothing to change. Its target state then equals the current one.
 - `new NavigationPlan(targetState)` is a plan for a navigation: its kind is `Navigate`, it is not a contextual fallback, and it has no reason. `new NavigationPlan(targetState, kind, contextualFallback, reason)` gives every part.
