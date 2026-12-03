@@ -141,7 +141,9 @@ public sealed class NavigationTopology
     /// A function that returns the id of the stack entry a modal belongs to, given the modal's own route entry, or
     /// <see langword="null"/> for a modal that names no owner, which belongs to no entry and so may stand over
     /// none. An app usually reads the id from the metadata of the entry. The function must be safe to call from
-    /// several threads at once.
+    /// several threads at once. It says the same for the same entry every time, and changes nothing: it works the
+    /// owner out from the entry it is given and from nothing else, since <see cref="Match"/> and
+    /// <see cref="OwnerEntryIdOf"/> call it at different times for the same modal.
     /// </param>
     /// <returns>The new topology. This topology is unchanged.</returns>
     /// <exception cref="ArgumentNullException">
@@ -162,7 +164,8 @@ public sealed class NavigationTopology
 
     /// <summary>
     /// Checks a state against this topology and against what a presenter supports, and returns the parts of the
-    /// shape, or <see langword="null"/> for a state with no window. Nothing is changed by it.
+    /// shape, or <see langword="null"/> for a state with no window. It changes nothing itself; for an owned modal
+    /// it calls the function of the declaration, which is to change nothing either.
     /// </summary>
     /// <param name="state">The state to check, as the target state of a plan.</param>
     /// <param name="support">What the presenter that is to show the state supports.</param>
