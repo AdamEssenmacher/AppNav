@@ -15,6 +15,11 @@ internal sealed class TypedRouteMetadataEntry<TValue> : RouteMetadataEntry
 
     public TValue Value { get; }
 
+    public override bool HasKeyIn(RouteMetadata metadata)
+    {
+        return metadata.TryGet(Key, out _);
+    }
+
     public override bool EntryEquals(RouteMetadataEntry other)
     {
         return other is TypedRouteMetadataEntry<TValue> typed

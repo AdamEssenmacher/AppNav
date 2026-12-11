@@ -1,6 +1,9 @@
 using System.Collections;
 using System.Diagnostics;
 using AdamE.AppNav.Diagnostics;
+using AdamE.AppNav.Requests;
+using AdamE.AppNav.Routing;
+using AdamE.AppNav.Tests.Routing;
 using Microsoft.Extensions.Logging;
 using Xunit;
 using static AdamE.AppNav.Diagnostics.NavigationDiagnosticEventKind;
@@ -37,6 +40,38 @@ public sealed class NavigationDiagnosticOutputTests
         Assert.Equal(2, logger.Entries.Count);
         AssertLog(Event(), logger.Entries[0]);
         AssertLog(Event(level: LogLevel.Warning), logger.Entries[1]);
+    }
+
+    [Fact]
+    public void RouteMatchingWithOnlyALoggerChecksEachLevelOnce()
+    {
+        var logger = new Logger();
+        var diagnostics = new NavigationDiagnostics { Logger = logger };
+        using var operation = diagnostics.BeginOperation("op");
+
+        ResolveSettings(operation);
+
+        Assert.Equal([LogLevel.Debug, LogLevel.Information], logger.Checked);
+        Assert.Equal([(int)RouteMatchingStarted, (int)RouteMatched], logger.Entries.Select(e => e.Id.Id));
+    }
+
+    [Fact]
+    public void RouteMatchingWithOnlyASampledTraceRecordsBothEvents()
+    {
+        using var listener = Listen(ActivitySamplingResult.AllData);
+        using var operation = new NavigationDiagnostics().BeginOperation("op");
+        var activity = Assert.IsType<Activity>(Activity.Current);
+
+        ResolveSettings(operation);
+
+        Assert.Equal([nameof(RouteMatchingStarted), nameof(RouteMatched)], activity.Events.Select(e => e.Name));
+    }
+
+    private static void ResolveSettings(NavigationDiagnostics.Operation operation)
+    {
+        var table = new RouteTableBuilder().Map("/settings", _ => new SettingsRoute()).Build();
+        var request = RouterNavigationRequest.FromUri(new Uri("/settings", UriKind.Relative), NavigationRequestSource.Test);
+        new NavigationRequestResolver(table).Resolve(request, operation);
     }
 
     [Fact]

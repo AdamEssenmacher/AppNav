@@ -143,7 +143,8 @@ public sealed class RouteTable
     /// have no query in <see cref="Uri"/>, so a <c>?</c> in them is part of the path. The query is read and parsed
     /// only when a create function first asks for a value, or the route metadata below is read, at most once per
     /// match, so a URI that matches nothing, and a route that reads no query values in a table that declares no route
-    /// metadata keys, pay nothing for it. It never appears in a diagnostic.
+    /// metadata keys, pay nothing for it. This method does not copy the query into its route diagnostics, but a
+    /// name or reason the app supplies when rejecting a value can contain secrets from the link.
     /// </para>
     /// <para>
     /// For each key declared with <see cref="RouteTableBuilder.AddQueryMetadata{TValue}(RouteMetadataKey{TValue})"/>,

@@ -252,6 +252,37 @@ public sealed class RouteMetadata : IEquatable<RouteMetadata>
         return null;
     }
 
+    // The request keeps its own entries. Only a query entry whose typed key is absent can add to them.
+    internal RouteMetadata WithMissingEntriesFrom(RouteMetadata query)
+    {
+        if (Count == 0)
+            return query;
+        if (query.Count == 0 || ReferenceEquals(this, query))
+            return this;
+
+        RouteMetadataEntry[]? merged = null;
+        int count = Count;
+        foreach (RouteMetadataEntry entry in query._entries)
+        {
+            if (entry.HasKeyIn(this))
+                continue;
+
+            if (merged is null)
+            {
+                merged = new RouteMetadataEntry[Count + query.Count];
+                Array.Copy(_entries, merged, Count);
+            }
+
+            merged[count++] = entry;
+        }
+
+        if (merged is null)
+            return this;
+        if (count != merged.Length)
+            Array.Resize(ref merged, count);
+        return new RouteMetadata(merged);
+    }
+
     // Whether this collection has, for every entry of another, an entry with an equal key and an equal value. It is
     // how a collection that was made by adding to another is told from one that lost or changed an entry of it. Like
     // Equals, it calls the equality of a value only where both collections have an entry for its key.
