@@ -1,8 +1,8 @@
 # Diagnostics
 
-Diagnostics report what happens while an operation is carried out, as a series of events that tests, logs and tracing can read. [The path of one navigation](architecture.md#the-path-of-one-navigation) says where they come from. This page describes [the event](#the-event), its [kinds and phases](#kinds-and-phases), the names of its [data](#data), [what is written of an event](#what-is-written-of-an-event) and [how to observe events](#observing-events). The types are in the `AdamE.AppNav.Diagnostics` namespace.
+Diagnostics report what happens while an operation is carried out, as a series of events that tests, logs and tracing can read. [The path of one navigation](architecture.md#the-path-of-one-navigation) says where they come from. This page describes [the event](#the-event), its [kinds and phases](#kinds-and-phases), the names of its [data](#data), [what is written of an event](#what-is-written-of-an-event), [how to observe events](#observing-events) and [logging and tracing](#logging-and-tracing). The types are in the `AdamE.AppNav.Diagnostics` namespace.
 
-An app can subscribe to events on a `NavigationDiagnostics`. There is no public way to write an event to it. The router that will write the events is still to come, as are logging and tracing.
+An app can subscribe to events on a `NavigationDiagnostics`, give it a logger and listen to AppNav's activity source. The router that will start operations and write events is still to come. There is no public way to start an operation or write an event on a `NavigationDiagnostics`, so the examples below set up logging and tracing without producing any navigation events.
 
 ## The event
 
@@ -221,6 +221,17 @@ sealed class WithoutReasons : INavigationDiagnosticRedactor
 - **A redactor does not return `null`, and does not throw to leave an event out.** It cannot keep an event from being written, only choose what is written of it.
 - **A redactor does not wait, and does not navigate.** It is called while an operation is carried out, on whatever thread that is, and from several threads at once: it holds nothing that changes, or guards what it holds.
 
+### Choosing what observers, logs and traces receive
+
+`NavigationDiagnostics` redacts an event once for all three. It writes the result to the log and trace before calling the observers. It skips redaction when there are no observers, the logger is absent or disabled for that severity, and no activity is collecting the event.
+
+`DataMode` gives the mode chosen when the `NavigationDiagnostics` was made. An undefined mode throws `ArgumentOutOfRangeException`. To leave out reasons as well as what the safe redactor leaves out, pass the redactor from [the example above](#a-redactor-of-an-apps-own) as `new NavigationDiagnostics(redactor: new WithoutReasons())`.
+
+- In **`Safe`**, the default, the safe redactor runs first. If the app supplies a redactor, it sees only what the safe redactor kept. The safe redactor runs again on what the app returns. For example, if the app adds a URI under `NavigationDiagnosticDataKeys.Uri`, that entry is still left out of all three.
+- In **`Full`**, the app's redactor gets the whole event. What it returns goes to all three. Without a redactor, even a URI or an exception message can reach the log and trace.
+
+In either mode, if the app's redactor throws, returns `null` or changes the kind, operation id, message, timestamp (including its offset) or severity, all three get the original event's kind, operation id, message, timestamp and severity with **empty data**.
+
 ## Observing events
 
 Call `Subscribe` with the code to run for each event. Keep the subscription for as long as the observer is to receive events. A `using` declaration ends the subscription when the code leaves its scope.
@@ -238,21 +249,93 @@ Console.WriteLine(diagnostics.DataMode);   // Safe
 The example prints only `Safe`. Making an event, as in the examples above, does not send it to an observer.
 
 - **Each call subscribes one observer.** Subscribing the same observer twice gives it each event twice. Disposing one subscription leaves the other in place. Disposing it again does nothing. `Subscribe` throws `ArgumentNullException` for a `null` observer and `ArgumentException` for a delegate with more than one entry in its invocation list. Subscribe each separately.
-- **The list of observers is taken before redaction.** If the list is empty, no redactor is called. Otherwise the observers get the same redacted event in the order they subscribed. Subscribing or disposing a subscription during redaction or in an observer leaves that list unchanged for both the event and [any reports of observer failures](#when-an-observer-throws). For example, an observer that disposes its own subscription and returns successfully still receives those reports.
+- **The list of observers is taken before checking the logger or redacting the event.** The observers get the same redacted event in the order they subscribed. Subscribing or disposing a subscription in a logger, redactor or observer leaves that list unchanged for both the event and [any reports of observer failures](#when-an-observer-throws). For example, an observer that disposes its own subscription and returns successfully still receives those reports.
 - **An observer must be synchronous.** Do not pass an `async void` method or an `async` lambda to `Subscribe`. It takes an `Action<NavigationDiagnosticEvent>`, so an `async` lambda also returns `void`. Exceptions from either bypass the caller, so `NavigationDiagnostics` cannot catch or report them.
-- **Observers run on the thread that writes the event.** Keep the work short. Two threads can write events at once, so the same observer can run on both at once. If a redactor or an observer causes another event to be written to the same `NavigationDiagnostics` on the same thread before the first call returns, that event is ignored.
-
-### Choosing what observers receive
-
-`DataMode` gives the mode chosen when the `NavigationDiagnostics` was made. An undefined mode throws `ArgumentOutOfRangeException`. To leave out reasons as well as what the safe redactor leaves out, pass the redactor from [the example above](#a-redactor-of-an-apps-own) as `new NavigationDiagnostics(redactor: new WithoutReasons())`.
-
-- In **`Safe`**, the default, the safe redactor runs first. If the app supplies a redactor, it sees only what the safe redactor kept. The safe redactor runs again on what the app returns. For example, if the app adds a URI under `NavigationDiagnosticDataKeys.Uri`, observers still get no URI under that name.
-- In **`Full`**, the app's redactor gets the whole event and observers get what it returns. Without a redactor they get the whole event.
-
-In either mode, if the app's redactor throws, returns `null` or changes the kind, operation id, message, timestamp (including its offset) or severity, observers get the original event's kind, operation id, message, timestamp and severity with **empty data**.
+- **Observers run on the thread that writes the event.** Keep the work short. Two threads can write events at once, so the same observer can run on both at once. If a redactor, logger, activity listener or observer causes another event to be written to the same `NavigationDiagnostics` on the same thread before the first call returns, that event is ignored.
+- **An operation started synchronously in one of those callbacks goes untraced** if it starts on the same thread and uses the same `NavigationDiagnostics`. For example, if an observer starts a fallback navigation this way, the fallback gets no activity for its entire lifetime. Once the outer call returns, later events of the fallback can reach observers and the logger, but they still produce no trace events.
 
 ### When an observer throws
 
-If an observer throws synchronously, `NavigationDiagnostics` catches the exception and the remaining observers still get the event. Once all have had it, the observers on the original list that returned successfully receive one `DiagnosticObserverFailed` event for each subscription that threw, in subscription order. If all threw, there is no one to receive a report and none is made. For example, if the first and third of three observers throw, the second receives the original event and then two reports.
+If an observer throws synchronously, `NavigationDiagnostics` catches the exception and the remaining observers still get the event. Once all have had it, the observers on the original list that returned successfully receive one `DiagnosticObserverFailed` event for each subscription that threw, in subscription order. The reports also go to the log and trace, even if every observer threw. If all threw and neither the log nor the trace takes the reports, the reports skip redaction and delivery. For example, if the first and third of three observers throw, the second receives the original event and then two reports.
 
 Each report has the same operation id, the current time in UTC, severity `Error` and the message “A diagnostic observer threw an exception.” Its only data before redaction is the original event's kind under `NavigationDiagnosticDataKeys.OriginalKind`, as a `NavigationDiagnosticEventKind`. It carries no details of the exception. The same rules for redaction apply to the report. If an observer throws synchronously while receiving a report, the exception is caught and no further report is made for it.
+
+## Logging and tracing
+
+If a logger throws synchronously while checking a level or writing an entry, AppNav can still trace the event and call the observers. If an activity listener throws synchronously while sampling, starting or stopping an activity, that operation's trace may be lost. If a listener throws while AppNav creates its shared activity source, tracing stays off for that load of the library. Logging and observers still work. Only a failure of a subscribed observer gives rise to a `DiagnosticObserverFailed` event.
+
+### Logging
+
+Give `NavigationDiagnostics` the app's `ILogger` when you make it. The default is `null`, which turns logging off. Here a small logger writes a line for each event of severity `Warning` or higher.
+
+```csharp
+using AdamE.AppNav.Diagnostics;
+using Microsoft.Extensions.Logging;
+
+var diagnostics = new NavigationDiagnostics { Logger = new WarningLogger() };
+Console.WriteLine(diagnostics.Logger.IsEnabled(LogLevel.Debug));   // False
+Console.WriteLine(diagnostics.Logger.IsEnabled(LogLevel.Error));   // True
+
+sealed class WarningLogger : ILogger
+{
+    public bool IsEnabled(LogLevel logLevel) =>
+        logLevel is >= LogLevel.Warning and < LogLevel.None;
+
+    public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+
+    public void Log<TState>(LogLevel logLevel, EventId eventId, TState state,
+        Exception? exception, Func<TState, Exception?, string> formatter)
+    {
+        if (IsEnabled(logLevel))
+            Console.WriteLine($"{logLevel} {eventId.Name} {formatter(state, exception)}");
+    }
+}
+```
+
+`NavigationDiagnostics` checks `IsEnabled` for the severity of each event, including `Error` for a report of an observer failure. A logger can therefore receive the report even if it left out the original event. The log level is the severity. The `EventId` has the number and name of the kind, say `401` and `PlanningCompleted`. The exception argument is `null`. The formatter returns just the message. The state has no `{OriginalFormat}` entry. To read the operation id and the data, read the [structured state](#fields-in-the-log-and-trace).
+
+### Tracing
+
+Listen to the `ActivitySource` named by `NavigationDiagnostics.ActivitySourceName` (`AdamE.AppNav`). This listener asks for all the data and prints the operation id and the names of the events when an activity stops. Keep it registered for as long as the app is to collect traces.
+
+```csharp
+using System.Diagnostics;
+using AdamE.AppNav.Diagnostics;
+
+using var listener = new ActivityListener
+{
+    ShouldListenTo = source => source.Name == NavigationDiagnostics.ActivitySourceName,
+    Sample = (ref ActivityCreationOptions<ActivityContext> options) =>
+        ActivitySamplingResult.AllData,
+    ActivityStopped = activity =>
+    {
+        Console.WriteLine(activity.GetTagItem("OperationId"));
+        foreach (ActivityEvent entry in activity.Events)
+            Console.WriteLine(entry.Name);
+    },
+};
+ActivitySource.AddActivityListener(listener);
+```
+
+AppNav asks the source for one activity named `AppNav.Navigation` of kind `Internal` per operation. It skips this step for [an operation started synchronously by a diagnostics callback](#observing-events) on the same thread and the same `NavigationDiagnostics`. When an activity starts, its parent is the activity that was current when the operation began, if any. AppNav stops its own activity when the operation ends.
+
+- **Sampling determines what is collected.** Without a listener, no activity is started. Sampling only for propagation collects no event data. When the activity requests all data, it gets the operation id in the `OperationId` tag.
+- **An event belongs to its operation.** AppNav records it only on the active operation's own activity, while that activity is collecting data and the operation ids match. If the activity is absent or stopped, AppNav never writes the event to an unrelated `Activity.Current`. Observers and logging work independently of sampling.
+- **Each event is an `ActivityEvent`** with the name of the kind, the timestamp of the event and the [tags below](#fields-in-the-log-and-trace). If the timestamp is `default(DateTimeOffset)`, `ActivityEvent` uses the current time. The `Timestamp` tag still holds the original value.
+
+### Fields in the log and trace
+
+The log state is an `IReadOnlyList<KeyValuePair<string, object?>>`. The tags of each `ActivityEvent` have the same fields as the log state. For example, the [planning event above](#the-event) has these fields in the default mode.
+
+| Field | Type | Example |
+| --- | --- | --- |
+| `OperationId` | `string` | `operation-1` |
+| `Kind` | `string` | `PlanningCompleted` |
+| `Phase` | `string` | `Planning` |
+| `Severity` | `string` | `Debug` |
+| `Message` | `string` | `The planner returned a plan.` |
+| `Timestamp` | `DateTimeOffset` | `2026-01-02T12:00:00+00:00` |
+| `data.routeType` | `string` | `MyApp.Routes.ItemRoute` |
+| `data.contextualFallback` | `bool` | `false` |
+
+Each entry left after redaction has its original name prefixed with `data.`, so even a key named `Message` cannot replace the message. The value keeps its type. For instance, `data.originalKind` holds a `NavigationDiagnosticEventKind`. What a logging provider or a trace exporter stores or displays is up to it.

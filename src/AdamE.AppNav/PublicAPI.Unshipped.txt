@@ -513,3 +513,6 @@ AdamE.AppNav.Diagnostics.NavigationDiagnostics
 AdamE.AppNav.Diagnostics.NavigationDiagnostics.DataMode.get -> AdamE.AppNav.Diagnostics.NavigationDiagnosticDataMode
 AdamE.AppNav.Diagnostics.NavigationDiagnostics.NavigationDiagnostics(AdamE.AppNav.Diagnostics.NavigationDiagnosticDataMode dataMode = AdamE.AppNav.Diagnostics.NavigationDiagnosticDataMode.Safe, AdamE.AppNav.Diagnostics.INavigationDiagnosticRedactor? redactor = null) -> void
 AdamE.AppNav.Diagnostics.NavigationDiagnostics.Subscribe(System.Action<AdamE.AppNav.Diagnostics.NavigationDiagnosticEvent!>! observer) -> System.IDisposable!
+const AdamE.AppNav.Diagnostics.NavigationDiagnostics.ActivitySourceName = "AdamE.AppNav" -> string!
+AdamE.AppNav.Diagnostics.NavigationDiagnostics.Logger.get -> Microsoft.Extensions.Logging.ILogger?
+AdamE.AppNav.Diagnostics.NavigationDiagnostics.Logger.init -> void
