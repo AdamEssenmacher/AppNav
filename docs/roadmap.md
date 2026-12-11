@@ -31,7 +31,8 @@ The core is the `AdamE.AppNav` package. Its milestones are the layers in the [ar
 - [ ] **7. Diagnostics.** Structured diagnostic events, data redaction with safe and full data modes, logging, and activity sources for tracing.
   - [x] [The diagnostic event](diagnostics.md), with the kinds and phases of the steps of a navigation and the names of its data.
   - [x] [Data modes and redaction](diagnostics.md#what-is-written-of-an-event): the safe and full modes, the safe redactor and the contract of an app's own redactor.
-  - [ ] The diagnostics object and its observers; logging and tracing.
+  - [x] [The diagnostics object and its observers](diagnostics.md#observing-events), including what happens when a redactor or an observer throws.
+  - [ ] Logging and tracing.
 - [ ] **8. The router.** `IRouterNavigator` and its factory: the navigation pipeline, results, fallback routes, history, operation serialization, redirect-loop protection, reconciliation and refresh.
   - Keep what the [presenter contract](presenters.md) says a router does: take an operation as carried out only once the presenter's task has completed successfully, and then commit although the token is cancelled; give a presenter one plan at a time; give its reconciliations back in the order in which they were raised, each with a context that has the reconciliation, and drop one that was raised before another that has already been given back. Drop a waiting reconciliation that a later one has made out of date before giving it back, so that the presenter does not have to refuse it. [#119](https://github.com/AdamEssenmacher/AppNav/issues/119)
   - Decide how the state a router starts with first reaches the navigation surface, and what follows a refresh that fails. [#117](https://github.com/AdamEssenmacher/AppNav/issues/117)

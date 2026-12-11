@@ -23,8 +23,9 @@ namespace AdamE.AppNav.Diagnostics;
 /// its data cannot be changed; only an object that is a value of its data can change, where that object can. An
 /// event is safe to share across threads to the same extent. It is compared by reference. Its
 /// <see cref="object.ToString"/> prints only the full name of its type. The messages of the exceptions its
-/// constructors raise contain no operation id, no message and nothing of the data; the one for a kind or a
-/// severity that is not one gives the number that was passed.
+/// constructors raise contain no operation id, no message and nothing of the data. For an undefined kind or
+/// severity, the exception message gives the number that was passed. For <see cref="LogLevel.None"/>, it gives
+/// the name <c>None</c>.
 /// </para>
 /// </remarks>
 public sealed class NavigationDiagnosticEvent

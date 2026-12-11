@@ -1,8 +1,8 @@
 # Diagnostics
 
-Diagnostics report what happens while an operation is carried out, as a series of events that tests, logs and tracing can read. [The path of one navigation](architecture.md#the-path-of-one-navigation) says where they come from. This page describes [the event](#the-event), its [kinds and phases](#kinds-and-phases), the names of its [data](#data), and [what is written of an event](#what-is-written-of-an-event). The types are in the `AdamE.AppNav.Diagnostics` namespace.
+Diagnostics report what happens while an operation is carried out, as a series of events that tests, logs and tracing can read. [The path of one navigation](architecture.md#the-path-of-one-navigation) says where they come from. This page describes [the event](#the-event), its [kinds and phases](#kinds-and-phases), the names of its [data](#data), [what is written of an event](#what-is-written-of-an-event) and [how to observe events](#observing-events). The types are in the `AdamE.AppNav.Diagnostics` namespace.
 
-The library is not finished here. Nothing in the library writes events yet: the router, which does, is not built. The object events are written to, with its observers, and writing events to a log and to a trace are not built yet either. So nothing calls a redactor yet, and nothing takes a data mode: the code on this page calls its redactors itself.
+An app can subscribe to events on a `NavigationDiagnostics`. There is no public way to write an event to it. The router that will write the events is still to come, as are logging and tracing.
 
 ## The event
 
@@ -47,10 +47,10 @@ Console.WriteLine(planned);          // AdamE.AppNav.Diagnostics.NavigationDiagn
 - **The operation id is an id that says nothing.** It is written with the event whatever is left out of the data, so it is to be an opaque id, such as a generated GUID, and not one made from a value of a route, of metadata or of a link, as the number of an order is. This is a rule for the code that writes events, and nothing checks it.
 - **The phase is not given with an event.** It is read from the kind, so an event cannot have a phase that its kind does not belong to.
 - **The severity is any value of `LogLevel` but `None`,** which is not a severity but the word for writing nothing.
-- **The data is copied when the event is made,** so a later change to the dictionary that was given does not change the event. Its names are looked up ordinally and case-sensitively, whatever the dictionary that was given compared them by, and the order in which its entries are enumerated is not defined. A value can be `null`. An event with no data has data that is empty, and never `null`.
+- **The data is copied when the event is made,** so a later change to the dictionary that was given does not change the event. The event looks up names ordinally and case-sensitively. If the source dictionary treats two names that are ordinally equal as distinct, the event keeps the last value the dictionary enumerates for that name. The order in which the event’s data is enumerated is not defined. A value can be `null`. An event with no data has data that is empty, and never `null`.
 - `new NavigationDiagnosticEvent(kind, operationId, message, timestamp, severity)` has no data, and `new NavigationDiagnosticEvent(kind, operationId, message, timestamp, severity, data)` gives every part; the data can be `null`.
 - **The arguments are checked in the order they are given.** A kind that is not a value of `NavigationDiagnosticEventKind` throws `ArgumentOutOfRangeException` whose `ParamName` is `kind`. An operation id or a message that is `null` throws `ArgumentNullException`, and one that is empty or only white space throws `ArgumentException`; both are otherwise kept exactly as given. A severity that is not a value of `LogLevel`, or is `None`, throws `ArgumentOutOfRangeException` whose `ParamName` is `severity`. Data with a name that is empty or only white space throws `ArgumentException` whose `ParamName` is `data`.
-- An event is compared by reference: two events made from the same parts are different events. Its `ToString` prints only its full type name. The messages of the exceptions its constructors raise contain no operation id, no message and nothing of the data; the one for a kind or a severity that is not one gives the number that was passed.
+- An event is compared by reference: two events made from the same parts are different events. Its `ToString` prints only its full type name. The messages of the exceptions its constructors raise contain no operation id, no message and nothing of the data. For an undefined kind or severity, the exception message gives the number that was passed. For `LogLevel.None`, it gives the name `None`.
 - An event is a class, not a record, so there is no `with` expression to copy it. Its parts and its data cannot be changed; only an object that is a value of its data can change, where that object can. An event is safe to share across threads to the same extent.
 
 ## Kinds and phases
@@ -220,4 +220,39 @@ sealed class WithoutReasons : INavigationDiagnosticRedactor
 - **A redactor changes the data, and nothing else.** The event it returns has the kind, the operation id, the message, the timestamp and the severity of the event it was given. It can leave an entry out, put another value in its place, or add one.
 - **A redactor does not return `null`, and does not throw to leave an event out.** It cannot keep an event from being written, only choose what is written of it.
 - **A redactor does not wait, and does not navigate.** It is called while an operation is carried out, on whatever thread that is, and from several threads at once: it holds nothing that changes, or guards what it holds.
-- These are rules for the code of a redactor. What the object that events are written to does with a redactor that breaks them comes with that object, which is not built yet. So does how a mode and a redactor go together: whether a redactor is given an event before or after the safe redactor, and so what becomes of an entry it adds.
+
+## Observing events
+
+Call `Subscribe` with the code to run for each event. Keep the subscription for as long as the observer is to receive events. A `using` declaration ends the subscription when the code leaves its scope.
+
+```csharp
+using AdamE.AppNav.Diagnostics;
+
+var diagnostics = new NavigationDiagnostics();
+using IDisposable subscription = diagnostics.Subscribe(e =>
+    Console.WriteLine($"{e.OperationId} {e.Kind}"));
+
+Console.WriteLine(diagnostics.DataMode);   // Safe
+```
+
+The example prints only `Safe`. Making an event, as in the examples above, does not send it to an observer.
+
+- **Each call subscribes one observer.** Subscribing the same observer twice gives it each event twice. Disposing one subscription leaves the other in place. Disposing it again does nothing. `Subscribe` throws `ArgumentNullException` for a `null` observer and `ArgumentException` for a delegate with more than one entry in its invocation list. Subscribe each separately.
+- **The list of observers is taken before redaction.** If the list is empty, no redactor is called. Otherwise the observers get the same redacted event in the order they subscribed. Subscribing or disposing a subscription during redaction or in an observer takes effect for later events. It leaves the list for this event unchanged.
+- **An observer must be synchronous.** Do not pass an `async void` method or an `async` lambda to `Subscribe`. It takes an `Action<NavigationDiagnosticEvent>`, so an `async` lambda also returns `void`. Exceptions from either bypass the caller, so `NavigationDiagnostics` cannot catch or report them.
+- **Observers run on the thread that writes the event.** Keep the work short. Two threads can write events at once, so the same observer can run on both at once. If a redactor or an observer causes another event to be written to the same `NavigationDiagnostics` on the same thread before the first call returns, that event is ignored.
+
+### Choosing what observers receive
+
+`DataMode` gives the mode chosen when the `NavigationDiagnostics` was made. An undefined mode throws `ArgumentOutOfRangeException`. To leave out reasons as well as what the safe redactor leaves out, pass the redactor from [the example above](#a-redactor-of-an-apps-own) as `new NavigationDiagnostics(redactor: new WithoutReasons())`.
+
+- In **`Safe`**, the default, the safe redactor runs first. If the app supplies a redactor, it sees only what the safe redactor kept. The safe redactor runs again on what the app returns. For example, if the app adds a URI under `NavigationDiagnosticDataKeys.Uri`, observers still get no URI under that name.
+- In **`Full`**, the app's redactor gets the whole event and observers get what it returns. Without a redactor they get the whole event.
+
+In either mode, if the app's redactor throws, returns `null` or changes the kind, operation id, message, timestamp (including its offset) or severity, observers get the original event's kind, operation id, message, timestamp and severity with **empty data**.
+
+### When an observer throws
+
+If an observer throws synchronously, `NavigationDiagnostics` catches the exception and the remaining observers still get the event. Once all have had it, the observers on the original list that returned successfully receive one `DiagnosticObserverFailed` event for each subscription that threw, in subscription order. If all threw, there is no one to receive a report and none is made. For example, if the first and third of three observers throw, the second receives the original event and then two reports.
+
+Each report has the same operation id, the current time in UTC, severity `Error` and the message “A diagnostic observer threw an exception.” Its only data before redaction is the original event's kind under `NavigationDiagnosticDataKeys.OriginalKind`, as a `NavigationDiagnosticEventKind`. It carries no details of the exception. The same rules for redaction apply to the report. If an observer throws synchronously while receiving a report, the exception is caught and no further report is made for it.

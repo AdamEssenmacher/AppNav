@@ -26,8 +26,10 @@ namespace AdamE.AppNav.Diagnostics;
 /// changes, or guards what it holds.
 /// </para>
 /// <para>
-/// <see cref="NavigationDiagnosticRedactors.Safe"/> is the redactor the library has itself. The object that events
-/// are written to, which calls a redactor, is not built yet.
+/// In <see cref="NavigationDiagnosticDataMode.Safe"/> mode, <see cref="NavigationDiagnostics"/> applies
+/// <see cref="NavigationDiagnosticRedactors.Safe"/> before and after the app's redactor. In either mode, if the
+/// app's redactor throws, returns <see langword="null"/> or changes anything outside the data, subscribers
+/// receive the original event with all data removed.
 /// </para>
 /// </remarks>
 public interface INavigationDiagnosticRedactor
