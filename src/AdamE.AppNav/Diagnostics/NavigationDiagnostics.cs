@@ -163,7 +163,7 @@ public sealed class NavigationDiagnostics
                 NavigationDiagnosticEventKind.DiagnosticObserverFailed,
                 diagnosticEvent.OperationId,
                 "A diagnostic observer threw an exception.",
-                DateTimeOffset.UtcNow,
+                TimeProvider.System.GetUtcNow(),
                 LogLevel.Error,
                 new Dictionary<string, object?> { [NavigationDiagnosticDataKeys.OriginalKind] = diagnosticEvent.Kind });
 
