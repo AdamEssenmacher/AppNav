@@ -509,3 +509,7 @@ AdamE.AppNav.Planning.StackRouteRecipeBuilder<TRoute>.PushesWithParent() -> Adam
 AdamE.AppNav.Planning.StackRouteRecipeBuilder<TRoute>.ResetsStack() -> AdamE.AppNav.Planning.StackRouteRecipeBuilder<TRoute!>!
 AdamE.AppNav.Planning.StackRouteRecipeBuilder<TRoute>.Scope(System.Func<TRoute!, string?>! scope) -> AdamE.AppNav.Planning.StackRouteRecipeBuilder<TRoute!>!
 AdamE.AppNav.Planning.StackRouteRecipeBuilder<TRoute>.Slot(System.Func<TRoute!, string?>! slot) -> AdamE.AppNav.Planning.StackRouteRecipeBuilder<TRoute!>!
+AdamE.AppNav.Diagnostics.NavigationDiagnostics
+AdamE.AppNav.Diagnostics.NavigationDiagnostics.DataMode.get -> AdamE.AppNav.Diagnostics.NavigationDiagnosticDataMode
+AdamE.AppNav.Diagnostics.NavigationDiagnostics.NavigationDiagnostics(AdamE.AppNav.Diagnostics.NavigationDiagnosticDataMode dataMode = AdamE.AppNav.Diagnostics.NavigationDiagnosticDataMode.Safe, AdamE.AppNav.Diagnostics.INavigationDiagnosticRedactor? redactor = null) -> void
+AdamE.AppNav.Diagnostics.NavigationDiagnostics.Subscribe(System.Action<AdamE.AppNav.Diagnostics.NavigationDiagnosticEvent!>! observer) -> System.IDisposable!

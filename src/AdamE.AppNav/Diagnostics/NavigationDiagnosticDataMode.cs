@@ -4,8 +4,8 @@ namespace AdamE.AppNav.Diagnostics;
 /// How much of the data of a diagnostic event is written.
 /// </summary>
 /// <remarks>
-/// The numbers of the values are fixed once released; code that stores a value should store its name. The object
-/// that events are written to, which takes a mode, is not built yet.
+/// The numbers of the values are fixed once released. Code that stores a value should store its name.
+/// <see cref="NavigationDiagnostics"/> takes a mode and an optional redactor that can further limit the data.
 /// </remarks>
 public enum NavigationDiagnosticDataMode
 {

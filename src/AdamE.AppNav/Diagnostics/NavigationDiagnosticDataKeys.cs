@@ -5,7 +5,7 @@ namespace AdamE.AppNav.Diagnostics;
 /// </summary>
 /// <remarks>
 /// The data of an event is a dictionary from a name to a value. These are the names the core library uses for
-/// what it writes, each with the kind of value it stands for; nothing in the library writes events yet. Code that
+/// what it writes, each with the kind of value it stands for. Code that
 /// writes events of its own can use other names. The names are compared ordinally and case-sensitively, and are
 /// fixed once released.
 /// </remarks>
