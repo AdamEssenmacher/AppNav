@@ -56,7 +56,7 @@ flowchart TD
 
 A successful navigation returns a `NavigationResult` with the final route, the applied plan and the committed state. Every navigation failure throws instead: an unmatched URI, a URI that matches a template but carries an invalid value, an exception from matching a URI, the application's create functions, constraints and codecs included, a redirect beyond the limit, a redirect loop, an exception from a transformer, policy, planner or presenter, or from a route's own `Equals` or `GetHashCode` where the router compares targets, or from the `Equals` of a route or of a metadata value where the context of a policy or of the planner is made, a transformer or a policy that returns no request or a request whose source, time or provenance is not equal to the given request's, a planner that returns no plan or a plan that is not for a navigation, or cancellation. A cancellation is such a failure, and throws `OperationCanceledException`, whichever step observed it. One that is asked for too late is not: once the presenter's task has completed successfully, the router commits the target state and the operation succeeds, although its token is cancelled. A policy that sends a request somewhere else does not fail the navigation, which goes on to the other target and succeeds if nothing else stops it; a policy that refuses a request throws, which is one of the failures above. A navigation that fails at any step leaves state and history unchanged.
 
-The pipeline emits structured diagnostic events, correlated by an operation ID, to observers, `ILogger` and an `ActivitySource`; the [diagnostics guide](diagnostics.md) describes the event and what is written of it.
+The pipeline writes structured diagnostic events with the same operation ID for one navigation. `NavigationDiagnostics` redacts each event once for observers, an optional `ILogger` and the operation's activity. The [diagnostics guide](diagnostics.md#logging-and-tracing) describes the fields in the log and trace.
 
 ## Other operations
 
@@ -80,7 +80,7 @@ The core library's layers, in the order they are built; each builds mainly on th
 | Planner contracts and policies | `NavigationPlan`, `IAppNavigationPlanner`, request transformers and policies, the access gate |
 | Navigation models | Stack and branch-host models, route recipes, the standard planner |
 | Presenter contract and topology | `INavigationPresenter`, presentation context, reconciliation, `NavigationTopology` |
-| Diagnostics | Diagnostic events, data redaction, logging and activity sources |
+| Diagnostics | Diagnostic events, data redaction, observers, logging and an activity source |
 | The router | `IRouterNavigator` and its factory: the pipeline, results, fallback routes, history, serialized operations, redirect-loop protection, reconciliation, refresh |
 | Back navigation | `IBackNavigator`, the default back navigator, Back policies, the router's Back operation |
 | Deferred navigation | Metadata lifetimes, the versioned request serializer and the replayer |

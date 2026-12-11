@@ -1,28 +1,41 @@
 using System.Collections.Immutable;
+using System.Diagnostics;
 using Microsoft.Extensions.Logging;
 
 namespace AdamE.AppNav.Diagnostics;
 
 /// <summary>
-/// Redacts diagnostic events and delivers them synchronously to subscribers.
+/// Redacts diagnostic events and delivers them synchronously to logs, traces and subscribers.
 /// </summary>
 /// <remarks>
 /// <para>
-/// Each write takes a snapshot of the subscriptions in registration order before redaction. With no subscribers
-/// it skips redaction. Otherwise every subscriber in the snapshot receives the same redacted event. Neither the
-/// redactor nor an observer runs under the subscription lock. Writes on different threads can overlap, so both
-/// must be safe to call concurrently. A nested write to this instance on the same thread is ignored.
+/// Each write takes a snapshot of the subscriptions in registration order before checking the logger or redacting
+/// the event. Redaction runs once for all outputs and is skipped when none needs the event. Each output runs
+/// outside the subscription lock. Writes on different threads can overlap, so callbacks must be safe to call
+/// concurrently. A nested write to this instance on the same thread is ignored.
 /// </para>
 /// <para>
 /// If an observer throws, delivery continues. After everyone has had the event, each subscription that returned
 /// normally receives one <see cref="NavigationDiagnosticEventKind.DiagnosticObserverFailed"/> event for each
 /// subscription that threw. Before redaction, each report carries the same operation id and the
 /// <see cref="NavigationDiagnosticDataKeys.OriginalKind"/> of the event, without exception details.
-/// Reports go through the same redaction. Exceptions while delivering a failure report are ignored.
+/// Reports go through the same redaction, logging and tracing even when every observer threw. Exceptions while
+/// delivering a failure report are ignored. Exceptions from logging or tracing do not generate reports.
 /// </para>
 /// </remarks>
-public sealed class NavigationDiagnostics
+public sealed partial class NavigationDiagnostics
 {
+    /// <summary>
+    /// The name of the shared <see cref="ActivitySource"/> for navigation operations.
+    /// </summary>
+    /// <remarks>
+    /// Each sampled operation starts an internal activity named <c>AppNav.Navigation</c>. When the listener
+    /// requests all data, the activity carries the <c>OperationId</c> tag. Each event for that operation has
+    /// its kind as its name and the same fields as the <see cref="Logger"/> state as tags. If a listener throws
+    /// while the shared source is being constructed, tracing remains unavailable for this load of the library.
+    /// </remarks>
+    public const string ActivitySourceName = "AdamE.AppNav";
+
     // Keep all active instances on this thread so that a write through another instance cannot loop back.
     [ThreadStatic]
     private static HashSet<NavigationDiagnostics>? s_writing;
@@ -65,6 +78,18 @@ public sealed class NavigationDiagnostics
     public NavigationDiagnosticDataMode DataMode { get; }
 
     /// <summary>
+    /// Gets or initializes the optional logger for redacted events. The default is <see langword="null"/>.
+    /// </summary>
+    /// <remarks>
+    /// An enabled event uses its severity as the log level and its kind's number and name as the event id.
+    /// The formatter returns the fixed message. No exception is passed. The structured state contains
+    /// <c>OperationId</c>, <c>Kind</c>, <c>Phase</c>, <c>Severity</c> and <c>Message</c> as strings,
+    /// <c>Timestamp</c> as a <see cref="DateTimeOffset"/> and each remaining data value under its name
+    /// prefixed with <c>data.</c>. In full mode a provider can receive and format objects containing user input.
+    /// </remarks>
+    public ILogger? Logger { get; init; }
+
+    /// <summary>
     /// Registers an observer to receive events on the writing thread.
     /// </summary>
     /// <param name="observer">
@@ -91,25 +116,49 @@ public sealed class NavigationDiagnostics
         return new Subscription(registration);
     }
 
-    internal void Write(NavigationDiagnosticEvent diagnosticEvent)
+    internal void Write(NavigationDiagnosticEvent diagnosticEvent) => Write(diagnosticEvent, null);
+
+    private bool TryEnter() => (s_writing ??= []).Add(this);
+
+    private void Exit() => s_writing!.Remove(this);
+
+    private void Write(NavigationDiagnosticEvent diagnosticEvent, Activity? activity)
     {
         ArgumentNullException.ThrowIfNull(diagnosticEvent);
-
-        ImmutableArray<Registration> snapshot;
-        lock (_gate)
-            snapshot = _registrations;
-
-        if (snapshot.IsEmpty || !(s_writing ??= []).Add(this))
+        if (!TryEnter())
             return;
 
         try
         {
-            Deliver(Redact(diagnosticEvent), snapshot);
+            ImmutableArray<Registration> snapshot;
+            lock (_gate)
+                snapshot = _registrations;
+
+            NavigationDiagnosticEvent? redacted = Publish(diagnosticEvent, activity, !snapshot.IsEmpty);
+            if (redacted is not null && !snapshot.IsEmpty)
+                Deliver(redacted, snapshot, activity);
         }
         finally
         {
-            s_writing.Remove(this);
+            Exit();
         }
+    }
+
+    private NavigationDiagnosticEvent? Publish(NavigationDiagnosticEvent diagnosticEvent, Activity? activity,
+        bool hasObservers)
+    {
+        ILogger? logger = EnabledLogger(diagnosticEvent.Severity);
+        if (activity is not { IsAllDataRequested: true, IsStopped: false })
+            activity = null;
+
+        if (logger is null && activity is null && !hasObservers)
+            return null;
+
+        NavigationDiagnosticEvent redacted = Redact(diagnosticEvent);
+        if (logger is not null || activity is not null)
+            WriteOutputs(redacted, logger, activity);
+
+        return redacted;
     }
 
     private NavigationDiagnosticEvent Redact(NavigationDiagnosticEvent original)
@@ -140,7 +189,8 @@ public sealed class NavigationDiagnostics
         return safe ? NavigationDiagnosticRedactors.Safe.Redact(result) : result;
     }
 
-    private void Deliver(NavigationDiagnosticEvent diagnosticEvent, ImmutableArray<Registration> snapshot)
+    private void Deliver(NavigationDiagnosticEvent diagnosticEvent, ImmutableArray<Registration> snapshot,
+        Activity? activity)
     {
         // Until the first failure every earlier registration succeeded. Only then do we need a separate list.
         List<Registration>? recipients = null;
@@ -152,8 +202,7 @@ public sealed class NavigationDiagnostics
                 recipients ??= [.. snapshot.AsSpan(0, i)];
         }
 
-        if (recipients is null || recipients.Count == 0 ||
-            diagnosticEvent.Kind == NavigationDiagnosticEventKind.DiagnosticObserverFailed)
+        if (recipients is null || diagnosticEvent.Kind == NavigationDiagnosticEventKind.DiagnosticObserverFailed)
             return;
 
         int failureCount = snapshot.Length - recipients.Count;
@@ -167,7 +216,10 @@ public sealed class NavigationDiagnostics
                 LogLevel.Error,
                 new Dictionary<string, object?> { [NavigationDiagnosticDataKeys.OriginalKind] = diagnosticEvent.Kind });
 
-            NavigationDiagnosticEvent redacted = Redact(report);
+            NavigationDiagnosticEvent? redacted = Publish(report, activity, recipients.Count != 0);
+            if (redacted is null)
+                continue;
+
             foreach (Registration registration in recipients)
                 registration.TryNotify(redacted);
         }
