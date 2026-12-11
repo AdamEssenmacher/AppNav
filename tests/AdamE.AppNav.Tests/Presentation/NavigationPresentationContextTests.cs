@@ -38,23 +38,40 @@ public sealed class NavigationPresentationContextTests
         Assert.Null(new NavigationPresentationContext(state, "operation-1").Reconciliation);
     }
 
-    // The checks of the constructor that takes a reconciliation are those of the other, in the same order.
+    [Fact]
+    public void AnEqualButDistinctBaseStateIsRejected()
+    {
+        NavigationState state = Home();
+        var reconciliation = new NavigationReconciliation(
+            Home(), NavigationState.Empty, NavigationReconciliationSource.Unknown);
+
+        Assert.Equal(state, reconciliation.BaseState);
+        Assert.NotSame(state, reconciliation.BaseState);
+        ArgumentException exception = Assert.Throws<ArgumentException>(
+            () => new NavigationPresentationContext(state, "operation-1", reconciliation));
+
+        Assert.Equal("reconciliation", exception.ParamName);
+    }
+
     [Fact]
     public void TheArgumentsAreCheckedInOrderWithAReconciliation()
     {
         NavigationState state = Home();
+        var reconciliation = new NavigationReconciliation(
+            NavigationState.Empty, state, NavigationReconciliationSource.Unknown);
 
         Assert.Equal(
             "currentState",
             Assert.Throws<ArgumentNullException>(
-                () => new NavigationPresentationContext(null!, " ", null)).ParamName);
+                () => new NavigationPresentationContext(null!, " ", reconciliation)).ParamName);
         Assert.Equal(
             "operationId",
             Assert.Throws<ArgumentNullException>(
-                () => new NavigationPresentationContext(state, null!, null)).ParamName);
+                () => new NavigationPresentationContext(state, null!, reconciliation)).ParamName);
         Assert.Equal(
             "operationId",
-            Assert.Throws<ArgumentException>(() => new NavigationPresentationContext(state, " ", null)).ParamName);
+            Assert.Throws<ArgumentException>(
+                () => new NavigationPresentationContext(state, " ", reconciliation)).ParamName);
     }
 
     [Fact]
@@ -144,7 +161,17 @@ public sealed class NavigationPresentationContextTests
             () => new NavigationPresentationContext(state, null!));
         ArgumentNullException noState = Assert.Throws<ArgumentNullException>(
             () => new NavigationPresentationContext(null!, Secret));
+        const string baseId = "private-base-9a1c";
+        var baseState = new NavigationState(
+            [new WindowNode(baseId, new StackNode("root", [new RouteEntry("home", new HomeRoute())]))]);
+        var reconciliation = new NavigationReconciliation(
+            baseState, state, NavigationReconciliationSource.Unknown, Secret);
+        ArgumentException wrongBase = Assert.Throws<ArgumentException>(
+            () => new NavigationPresentationContext(state, Secret, reconciliation));
 
+        Assert.Equal("reconciliation", wrongBase.ParamName);
+        Assert.DoesNotContain(baseId, wrongBase.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain(Secret, wrongBase.Message, StringComparison.Ordinal);
         Assert.DoesNotContain(Secret, blank.Message, StringComparison.Ordinal);
         Assert.DoesNotContain(Secret, noId.Message, StringComparison.Ordinal);
         Assert.DoesNotContain(Secret, noState.Message, StringComparison.Ordinal);

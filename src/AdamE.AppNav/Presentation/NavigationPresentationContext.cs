@@ -65,12 +65,14 @@ public sealed class NavigationPresentationContext
     /// </param>
     /// <param name="reconciliation">
     /// The reconciliation the plan carries out, or <see langword="null"/> for a plan that carries out none.
+    /// Its <see cref="NavigationReconciliation.BaseState"/> must be the same instance as <paramref name="currentState"/>.
     /// </param>
     /// <exception cref="ArgumentNullException">
     /// <paramref name="currentState"/> or <paramref name="operationId"/> is <see langword="null"/>.
     /// </exception>
     /// <exception cref="ArgumentException">
-    /// <paramref name="operationId"/> is empty or only white space. The state is checked first.
+    /// <paramref name="operationId"/> is empty or only white space, or <paramref name="reconciliation"/> has a
+    /// different base state instance. The arguments are checked in order.
     /// </exception>
     public NavigationPresentationContext(
         NavigationState currentState,
@@ -79,6 +81,12 @@ public sealed class NavigationPresentationContext
     {
         ArgumentNullException.ThrowIfNull(currentState);
         ArgumentException.ThrowIfNullOrWhiteSpace(operationId);
+        if (reconciliation is not null && !ReferenceEquals(currentState, reconciliation.BaseState))
+        {
+            throw new ArgumentException(
+                "The base state of the reconciliation must be the same instance as the current state.",
+                nameof(reconciliation));
+        }
 
         CurrentState = currentState;
         OperationId = operationId;
