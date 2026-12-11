@@ -252,6 +252,7 @@ The example prints only `Safe`. Making an event, as in the examples above, does 
 - **The list of observers is taken before checking the logger or redacting the event.** The observers get the same redacted event in the order they subscribed. Subscribing or disposing a subscription in a logger, redactor or observer leaves that list unchanged for both the event and [any reports of observer failures](#when-an-observer-throws). For example, an observer that disposes its own subscription and returns successfully still receives those reports.
 - **An observer must be synchronous.** Do not pass an `async void` method or an `async` lambda to `Subscribe`. It takes an `Action<NavigationDiagnosticEvent>`, so an `async` lambda also returns `void`. Exceptions from either bypass the caller, so `NavigationDiagnostics` cannot catch or report them.
 - **Observers run on the thread that writes the event.** Keep the work short. Two threads can write events at once, so the same observer can run on both at once. If a redactor, logger, activity listener or observer causes another event to be written to the same `NavigationDiagnostics` on the same thread before the first call returns, that event is ignored.
+- **An operation started synchronously in one of those callbacks goes untraced** if it starts on the same thread and uses the same `NavigationDiagnostics`. For example, if an observer starts a fallback navigation this way, the fallback gets no activity for its entire lifetime. Once the outer call returns, later events of the fallback can reach observers and the logger, but they still produce no trace events.
 
 ### When an observer throws
 
@@ -316,7 +317,7 @@ using var listener = new ActivityListener
 ActivitySource.AddActivityListener(listener);
 ```
 
-At the start of an operation, AppNav asks the source to start one activity named `AppNav.Navigation` of kind `Internal`. The current activity, if any, is its parent. AppNav stops its own activity when the operation ends.
+AppNav asks the source for one activity named `AppNav.Navigation` of kind `Internal` per operation. It skips this step for [an operation started synchronously by a diagnostics callback](#observing-events) on the same thread and the same `NavigationDiagnostics`. When an activity starts, its parent is the activity that was current when the operation began, if any. AppNav stops its own activity when the operation ends.
 
 - **Sampling determines what is collected.** Without a listener, no activity is started. Sampling only for propagation collects no event data. When the activity requests all data, it gets the operation id in the `OperationId` tag.
 - **An event belongs to its operation.** AppNav records it only on the active operation's own activity, while that activity is collecting data and the operation ids match. If the activity is absent or stopped, AppNav never writes the event to an unrelated `Activity.Current`. Observers and logging work independently of sampling.

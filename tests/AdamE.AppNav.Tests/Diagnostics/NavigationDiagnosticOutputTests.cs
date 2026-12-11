@@ -302,6 +302,99 @@ public sealed class NavigationDiagnosticOutputTests
         Assert.Same(parent, Activity.Current);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void AnActivityStartedListenerCannotLeaveItsChildCurrent(bool stopOwned)
+    {
+        using var parent = new Activity("foreign").Start();
+        var child = new Activity("listener");
+        Activity? owned = null;
+        using var listener = new ActivityListener
+        {
+            ShouldListenTo = source => source.Name == NavigationDiagnostics.ActivitySourceName,
+            Sample = (ref ActivityCreationOptions<ActivityContext> _) => ActivitySamplingResult.AllData,
+            ActivityStarted = activity =>
+            {
+                owned = activity;
+                if (stopOwned)
+                    activity.Stop();
+                child.Start();
+            },
+        };
+        ActivitySource.AddActivityListener(listener);
+        var diagnostics = new NavigationDiagnostics();
+
+        try
+        {
+            using (var operation = diagnostics.BeginOperation("op"))
+            {
+                Assert.NotNull(owned);
+                Assert.Same(parent, owned.Parent);
+                Assert.Equal(stopOwned, owned.IsStopped);
+                Assert.Same(stopOwned ? parent : owned, child.Parent);
+                Assert.Same(stopOwned ? parent : owned, Activity.Current);
+                operation.Write(Event());
+                if (stopOwned)
+                    Assert.Empty(owned.Events);
+                else
+                    Assert.Single(owned.Events);
+                Assert.Empty(child.Events);
+                Assert.Empty(parent.Events);
+            }
+            Assert.Same(parent, Activity.Current);
+        }
+        finally
+        {
+            child.Dispose();
+            Activity.Current = parent;
+        }
+    }
+
+    [Fact]
+    public void AnOperationStartedByAnObserverRemainsUntracedButCanWriteAfterTheCallback()
+    {
+        using var parent = new Activity("foreign").Start();
+        List<Activity> started = [];
+        using var listener = new ActivityListener
+        {
+            ShouldListenTo = source => source.Name == NavigationDiagnostics.ActivitySourceName,
+            Sample = (ref ActivityCreationOptions<ActivityContext> _) => ActivitySamplingResult.AllData,
+            ActivityStarted = started.Add,
+        };
+        ActivitySource.AddActivityListener(listener);
+        var logger = new Logger();
+        var diagnostics = new NavigationDiagnostics { Logger = logger };
+        List<NavigationDiagnosticEvent> received = [];
+        NavigationDiagnostics.Operation? nested = null;
+        using var subscription = diagnostics.Subscribe(e =>
+        {
+            received.Add(e);
+            if (e.OperationId == "outer")
+            {
+                nested = diagnostics.BeginOperation("nested");
+                nested.Write(Event("nested"));
+            }
+        });
+
+        diagnostics.Write(Event("outer"));
+        using (nested)
+        {
+            Assert.NotNull(nested);
+            Assert.Single(received);
+            Assert.Single(logger.Entries);
+            nested.Write(Event("nested", LogLevel.Warning));
+        }
+
+        Assert.Empty(started);
+        Assert.Empty(parent.Events);
+        Assert.Same(parent, Activity.Current);
+        Assert.Equal(["outer", "nested"], received.Select(e => e.OperationId));
+        Assert.Equal(LogLevel.Warning, received[1].Severity);
+        Assert.Equal(2, logger.Entries.Count);
+        AssertLog(received[1], logger.Entries[1]);
+    }
+
     [Fact]
     public void DisposingTheOuterOperationFirstKeepsTheInnerActiveThenRestoresTheHost()
     {

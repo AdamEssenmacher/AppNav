@@ -12,7 +12,10 @@ namespace AdamE.AppNav.Diagnostics;
 /// Each write takes a snapshot of the subscriptions in registration order before checking the logger or redacting
 /// the event. Redaction runs once for all outputs and is skipped when none needs the event. Each output runs
 /// outside the subscription lock. Writes on different threads can overlap, so callbacks must be safe to call
-/// concurrently. A nested write to this instance on the same thread is ignored.
+/// concurrently. A nested write to this instance on the same thread is ignored. If a redactor, logger,
+/// observer or activity listener synchronously starts another operation on this instance, that operation
+/// has no activity for its entire lifetime. After the enclosing callback and delivery finish, later events
+/// from that operation can still reach the logger and observers.
 /// </para>
 /// <para>
 /// If an observer throws, delivery continues. After everyone has had the event, each subscription that returned

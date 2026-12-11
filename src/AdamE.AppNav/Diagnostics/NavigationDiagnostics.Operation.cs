@@ -23,6 +23,8 @@ public sealed partial class NavigationDiagnostics
         {
             _owner = owner;
             _operationId = operationId;
+            // Starting a trace here could invoke the same listener recursively. Keep this operation untraced
+            // for its lifetime. Later writes can still reach the logger and observers after the callback returns.
             if (!owner.TryEnter())
                 return;
 
@@ -34,11 +36,16 @@ public sealed partial class NavigationDiagnostics
                 RestoreCurrent(_previous);
                 _activity = source?.CreateActivity("AppNav.Navigation", ActivityKind.Internal);
                 RestoreCurrent(_previous);
-                if (_activity is { IsAllDataRequested: true })
+                if (_activity is null)
+                    return;
+
+                if (_activity.IsAllDataRequested)
                     _activity.SetTag("OperationId", operationId);
 
                 // Keep a reference before Start, which can set Current and then throw in a listener.
-                _activity?.Start();
+                _activity.Start();
+                // ActivityStarted can leave a child current or stop the navigation activity itself.
+                RestoreCurrent(_activity.IsStopped ? _previous : _activity);
             }
             catch (Exception)
             {
