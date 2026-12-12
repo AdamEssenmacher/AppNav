@@ -14,8 +14,9 @@ internal sealed class NavigationSurfaceAttachment : IAsyncDisposable
 
     /// <summary>
     /// Reports a completed user change from the given render. The presenter reads the entire surface.
-    /// Never call for programmatic changes or transition previews. A report during rendering interrupts the write.
-    /// Completion means the report was processed by the presenter. The router handles reconciliation separately.
+    /// Never call for programmatic changes or transition previews. During a write, callbacks complete immediately.
+    /// Only the previous or pending frame can interrupt the write before commit or rollback starts. After
+    /// the write, completion means the presenter processed the report. The router handles reconciliation separately.
     /// </summary>
     public ValueTask ReportChangeAsync(NavigationSurfaceFrame frame)
     {

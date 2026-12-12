@@ -81,7 +81,9 @@ public sealed partial class NavigationSurfacePresenterTests
             return ValueTask.CompletedTask;
         };
         surface.RollingBack = () => Assert.False(opened!.IsRetired);
+        surface.CompletingRollback = () => Assert.False(opened!.IsRetired);
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => NavigateAsync(router, stop.Token));
+        Assert.Equal(1, surface.CompletedRollbacks);
         Assert.True(opened!.IsRetired);
         Assert.Same(before, surface.Shown);
         Assert.Same(initial, router.CurrentState);
@@ -138,6 +140,7 @@ public sealed partial class NavigationSurfacePresenterTests
         await using var router = Router(presenter, Stack("home"));
         var errors = await Assert.ThrowsAsync<AggregateException>(() => router.RefreshAsync(Token));
         Assert.Equal([failure, rollback], errors.InnerExceptions);
+        Assert.Equal(0, surface.CompletedRollbacks);
         await Assert.ThrowsAsync<InvalidOperationException>(() => router.RefreshAsync(Token));
         var replacement = new Surface();
         await using var next = await presenter.AttachAsync(replacement);

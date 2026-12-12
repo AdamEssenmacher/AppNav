@@ -9,15 +9,14 @@ internal sealed class SurfaceWrite(
 {
     private const int Rendering = 0;
     private const int Interrupted = 1;
-    private const int Settling = 2;
+    private const int Committing = 2;
+    private const int RollingBack = 3;
     private int _state = Rendering;
 
-    public bool TryInterrupt(NavigationSurfaceAttachment source, NavigationSurfaceFrame frame)
+    public void Observe(NavigationSurfaceAttachment source, NavigationSurfaceFrame frame)
     {
-        if (source != attachment || (frame != next && frame != previous))
-            return false;
-
-        return Interlocked.CompareExchange(ref _state, Interrupted, Rendering) != Settling;
+        if (source == attachment && (frame == next || frame == previous))
+            Interlocked.CompareExchange(ref _state, Interrupted, Rendering);
     }
 
     public async ValueTask ExecuteAsync(
@@ -31,12 +30,15 @@ internal sealed class SurfaceWrite(
         try
         {
             token.ThrowIfCancellationRequested();
+            if (Volatile.Read(ref _state) == Interrupted)
+                throw new InvalidOperationException("The user changed the surface during preparation.");
+
             await transaction.ApplyAsync(token);
             if (!matches(surface.Read()))
                 throw new InvalidOperationException("The surface did not show the requested frame.");
 
             token.ThrowIfCancellationRequested();
-            if (Interlocked.Exchange(ref _state, Settling) == Interrupted)
+            if (Interlocked.CompareExchange(ref _state, Committing, Rendering) != Rendering)
                 throw new InvalidOperationException("The user changed the surface during presentation.");
 
             transaction.Commit();
@@ -45,10 +47,13 @@ internal sealed class SurfaceWrite(
         {
             try
             {
+                Interlocked.Exchange(ref _state, RollingBack);
                 await transaction.RollbackAsync();
                 var restored = surface.Read();
                 if (before is null ? restored is not null : !before.Matches(restored))
                     throw new InvalidOperationException("Rollback did not restore the original frame.");
+
+                transaction.CompleteRollback();
             }
             catch (Exception rollback)
             {

@@ -21,9 +21,19 @@ The presenter serializes surface changes with attachment, detachment and observa
 3. The transaction's `ApplyAsync` waits for the native host to acknowledge the requested frame. Associate native keys with the exact frame and mounted entries. Read observations from what the host mounted. Copying the request directly into the observation would make verification meaningless.
 4. The presenter reads the surface again and compares the frame, every stack id and the modal entry id. It checks cancellation and interruptions before calling `Commit`. This synchronous callback releases superseded mounts when safe and must not throw. The router publishes its state after the presenter succeeds, even if cancellation arrives during commit.
 
-Keep input disabled throughout the transaction. A completed user change reported during rendering interrupts the write even if the target later reappears. The callback signals the interruption immediately, so it can return while the renderer is waiting. The renderer must still finish or fail its pending work.
+### Callbacks during a write
 
-If a prepared write fails, the presenter awaits `RollbackAsync` without cancellation and verifies the original observation. Successful rollback guarantees that staged screens are no longer in use. The router then abandons new leases. A failed rollback, including a mismatched observation, detaches the surface and preserves both failures in an `AggregateException`. Keep any mounts the failed host still uses alive until teardown. Attach a replacement and refresh to recover.
+Keep input disabled from the initial read through commit or rollback. Every gesture callback received while the write owns the surface returns immediately, even on another execution context. A renderer waiting for such a callback can finish its work without waiting on its own presentation turn.
+
+- During preparation, rendering and target verification, a callback from the current attachment for the previous or pending frame interrupts the write. An interruption during preparation skips rendering once preparation succeeds. An interruption during rendering still requires the renderer to finish or fail its pending work. The presenter rolls back even if the target later reappears.
+- An obsolete attachment or older frame has no effect. Once the presenter enters commit or rollback, it ignores further callbacks through the last synchronous host call. The host must keep the navigation state stable during commit.
+- Once the write ends, new gestures go through normal serialized observation. They can queue while the dispatcher finishes returning the previous turn.
+
+### Restore before releasing mounts
+
+If a prepared write fails, the presenter awaits `RollbackAsync` without cancellation. The host restores the previous frame and keeps both sets of mounts alive. The presenter then reads the surface and compares it with the original observation, including frame identity. Only a match allows the synchronous, nonthrowing `CompleteRollback` callback to release staged mounts. The router then abandons new leases.
+
+A failed restoration, a failed read or a mismatched observation skips `CompleteRollback`. The presenter detaches the surface and preserves both failures in an `AggregateException`. Keep both sets of mounts and their lease attachments alive until native teardown. Attach a replacement and refresh to recover.
 
 ## Adopt a native change
 

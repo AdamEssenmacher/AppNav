@@ -146,8 +146,13 @@ internal sealed class NavigationSurfacePresenter : INavigationPresenter
 
     internal ValueTask ReportChangeAsync(NavigationSurfaceAttachment attachment, NavigationSurfaceFrame frame)
     {
-        if (_write?.TryInterrupt(attachment, frame) == true)
+        // A write owns all callbacks through its last host call, including those from stale frames.
+        // None may wait for that same turn, even on a thread with a different execution context.
+        if (_write is { } write)
+        {
+            write.Observe(attachment, frame);
             return ValueTask.CompletedTask;
+        }
 
         return _turns.RunAsync(() =>
         {

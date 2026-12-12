@@ -9,10 +9,14 @@ internal sealed class Surface : INavigationSurface
     public List<NavigationPlanKind> Plans { get; } = [];
     public int Commits { get; private set; }
     public int Rollbacks { get; private set; }
+    public int CompletedRollbacks { get; private set; }
+    public Action? Reading { get; set; }
+    public Action? CompletingRollback { get; set; }
     public Action? CheckAccess { get; set; }
     public Action<NavigationPresentationContext>? Preparing { get; set; }
     public Func<CancellationToken, ValueTask>? Applying { get; set; }
     public bool SkipRestore { get; set; }
+    public Func<ValueTask>? Restoring { get; set; }
     public Action? RollingBack { get; set; }
     public Action? Committing { get; set; }
 
@@ -27,6 +31,7 @@ internal sealed class Surface : INavigationSurface
     public NavigationSurfaceSnapshot? Read()
     {
         CheckAccess?.Invoke();
+        Reading?.Invoke();
         return Shown;
     }
 
@@ -55,14 +60,22 @@ internal sealed class Surface : INavigationSurface
             return surface.Applying?.Invoke(cancellationToken) ?? ValueTask.CompletedTask;
         }
 
-        public ValueTask RollbackAsync()
+        public async ValueTask RollbackAsync()
         {
             surface.CheckAccess?.Invoke();
             surface.Rollbacks++;
             surface.RollingBack?.Invoke();
+            if (surface.Restoring is { } restore)
+                await restore();
             if (!surface.SkipRestore)
                 surface.Shown = before;
-            return ValueTask.CompletedTask;
+        }
+
+        public void CompleteRollback()
+        {
+            surface.CheckAccess?.Invoke();
+            surface.CompletedRollbacks++;
+            surface.CompletingRollback?.Invoke();
         }
 
         public void Commit()

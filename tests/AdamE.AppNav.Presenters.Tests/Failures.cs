@@ -7,6 +7,28 @@ namespace AdamE.AppNav.Presenters.Tests;
 public sealed partial class NavigationSurfacePresenterTests
 {
     [Fact]
+    public async Task UnreadableRestorationKeepsStagedMountsForHostTeardown()
+    {
+        var presenter = Presenter();
+        var surface = new Surface();
+        await using var attachment = await presenter.AttachAsync(surface);
+        await using var router = Router(presenter, Stack("home"));
+        await router.RefreshAsync(Token);
+        var failure = new Exception();
+        var read = new Exception();
+        surface.Applying = _ => throw failure;
+        surface.RollingBack = () => surface.Reading = () => throw read;
+        var errors = await Assert.ThrowsAsync<AggregateException>(() => router.RefreshAsync(Token));
+        Assert.Equal([failure, read], errors.InnerExceptions);
+        Assert.Equal(0, surface.CompletedRollbacks);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => router.RefreshAsync(Token));
+        var replacement = new Surface();
+        await using var next = await presenter.AttachAsync(replacement);
+        await router.RefreshAsync(Token);
+        Assert.Single(replacement.Plans);
+    }
+
+    [Fact]
     public async Task AReportedRollbackSuccessIsVerifiedBeforeReusingTheHost()
     {
         var presenter = Presenter();
@@ -17,6 +39,7 @@ public sealed partial class NavigationSurfacePresenterTests
         var errors = await Assert.ThrowsAsync<AggregateException>(() => router.RefreshAsync(Token));
         Assert.Same(failure, errors.InnerExceptions[0]);
         Assert.IsType<InvalidOperationException>(errors.InnerExceptions[1]);
+        Assert.Equal(0, surface.CompletedRollbacks);
         await Assert.ThrowsAsync<InvalidOperationException>(() => router.RefreshAsync(Token));
         Assert.Single(surface.Plans);
     }
