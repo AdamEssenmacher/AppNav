@@ -63,6 +63,57 @@ public sealed class RouterOperationQueueTests
     }
 
     [Fact(Timeout = 30_000)]
+    public async Task AReportSupersededAfterItsTurnIsGrantedSkipsItsCallbackAndReleasesTheTurn()
+    {
+        CancellationToken timeout = TestContext.Current.CancellationToken;
+        RouterOperationQueue queue = new();
+        ConcurrentQueue<string> order = new();
+        Task<bool>? newer = null;
+
+        // An idle queue grants the turn synchronously. Restoring the captured context
+        // runs this notification before the continuation checks for a newer report.
+        int submitted = 0;
+        AsyncLocal<bool> selectedContext = new(change =>
+        {
+            if (!change.ThreadContextChanged || !change.CurrentValue || Interlocked.Exchange(ref submitted, 1) != 0)
+                return;
+
+            newer = queue.RunReportAsync(() =>
+            {
+                order.Enqueue("newer");
+                return ValueTask.CompletedTask;
+            });
+        });
+
+        Task<bool> selected;
+        selectedContext.Value = true;
+        try
+        {
+            selected = queue.RunReportAsync(() =>
+            {
+                order.Enqueue("selected");
+                return ValueTask.CompletedTask;
+            });
+        }
+        finally
+        {
+            selectedContext.Value = false;
+        }
+
+        Task<int> following = queue.RunAsync(_ =>
+        {
+            order.Enqueue("following");
+            return ValueTask.FromResult(42);
+        }, timeout);
+
+        Assert.False(await selected.WaitAsync(timeout));
+        Assert.NotNull(newer);
+        Assert.True(await newer.WaitAsync(timeout));
+        Assert.Equal(42, await following.WaitAsync(timeout));
+        Assert.Equal(["newer", "following"], order);
+    }
+
+    [Fact(Timeout = 30_000)]
     public async Task CancellationBeforeSubmissionOrWhileWaitingSkipsTheOperationWithoutWaitingForTheRouter()
     {
         CancellationToken timeout = TestContext.Current.CancellationToken;
