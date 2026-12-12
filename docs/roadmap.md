@@ -57,6 +57,7 @@ The core is the `AdamE.AppNav` package. Its milestones are the layers in the [ar
 Presenter milestones follow the core. They are less settled than the core and may change before they start; each is planned in small pull requests the same way.
 
 - [ ] **13. Presentation transactions.** A UI-independent presenter layer, shared by the native presenters below, that applies plans to a replaceable navigation surface and reconciles native gestures into navigation state.
+  - [x] Implement and test [internal presentation transactions](presentation-transactions.md) for the existing stack and modal topology.
 - [ ] **14. Screen hosting.** Hosting that mounts each route's screen on the navigation surface, backed by its route-entry lease, shared by the native presenters below.
 - [ ] **15. SwiftUI.** iOS scene hosting and SwiftUI rendering. Adds iOS builds to continuous integration.
 - [ ] **16. Jetpack Compose.** Android activity hosting for a Navigation 3 surface. Adds Android builds to continuous integration.

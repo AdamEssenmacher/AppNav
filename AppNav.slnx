@@ -1,8 +1,10 @@
 <Solution>
   <Folder Name="/src/">
+    <Project Path="src/AdamE.AppNav.Presenters/AdamE.AppNav.Presenters.csproj" />
     <Project Path="src/AdamE.AppNav/AdamE.AppNav.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/AdamE.AppNav.Presenters.Tests/AdamE.AppNav.Presenters.Tests.csproj" />
     <Project Path="tests/AdamE.AppNav.Tests/AdamE.AppNav.Tests.csproj" />
     <Project Path="tests/AdamE.AppNav.Tests.OtherAssembly/AdamE.AppNav.Tests.OtherAssembly.csproj" />
   </Folder>
