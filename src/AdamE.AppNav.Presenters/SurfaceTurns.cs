@@ -7,11 +7,15 @@ internal sealed class SurfaceTurns(Func<Func<ValueTask>, ValueTask> dispatch)
     private readonly SemaphoreSlim _gate = new(1, 1);
     private readonly AsyncLocal<Callback?> _callback = new();
 
-    public async ValueTask RunAsync(Func<ValueTask> work, CancellationToken token = default)
+    public void ThrowIfNested()
     {
         if (_callback.Value is { Running: true })
             throw new InvalidOperationException("A surface callback cannot start a nested presentation turn.");
+    }
 
+    public async ValueTask RunAsync(Func<ValueTask> work, CancellationToken token = default)
+    {
+        ThrowIfNested();
         await _gate.WaitAsync(token).ConfigureAwait(false);
         try
         {

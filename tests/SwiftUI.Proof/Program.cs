@@ -34,12 +34,13 @@ public sealed class ProofScene : UIWindowSceneDelegate
     }
 }
 
-internal sealed class Scenario : IAppNavigationPlanner
+internal sealed partial class Scenario : IAppNavigationPlanner
 {
     private sealed record Page(string Name) : AppRoute;
     private readonly List<Screen> _screens = [];
     private readonly List<NavigationReconciliationSource> _reports = [];
     private NavigationState _target = NavigationState.Empty;
+    private Action? _onMount;
     private Action? _onAppearance;
     private Action? _onWillAppear;
 
@@ -48,8 +49,10 @@ internal sealed class Scenario : IAppNavigationPlanner
 
     public async Task RunAsync(UIWindow window)
     {
+        await CheckRetryAsync(window);
         var host = new SwiftUIHost<RouteEntryLease>(
-            new NavigationTopology("main", "pages").WithModal("sheet", NavigationModalPlacement.OverAnyEntry),
+            new NavigationTopology("main", "pages").WithModal("sheet", NavigationModalPlacement.OverAnyEntry)
+                .WithOwnedModal("owned", _ => "Detail"),
             new NavigationTopologySupport(4), lease => lease, Mount);
         host.Presenter.ReconciliationRequested += (_, args) => _reports.Add(args.Reconciliation.Source);
         await using var router = RouterNavigatorFactory.Create(new RouteTableBuilder().Build(), this, host.Presenter);
@@ -100,8 +103,16 @@ internal sealed class Scenario : IAppNavigationPlanner
                 await _screens[^1].Lease.Released.WaitAsync(TimeSpan.FromSeconds(5));
             }
 
+            // Async work started by a mount inherits the current presentation turn.
+            // Reject it without closing the scene, even after it yields to the UI thread.
+            Task? nested = null;
+            _onMount = () => nested = CheckNestedAsync(first);
             await NavigateAsync(detail);
-            var original = _screens[^1];
+            await (nested ?? throw new InvalidOperationException("Missing mount callback"));
+            Visible(_screens[^1], first);
+            await CheckMovesAsync(router, first);
+            var original = Active("Detail");
+            Visible(original, first);
             var changed = home.WithWindow(new WindowNode("main", new StackNode("pages", [
                 new RouteEntry("Home", new Page("Home")), new RouteEntry("Detail", new Page("Changed"))
             ])));
@@ -124,6 +135,11 @@ internal sealed class Scenario : IAppNavigationPlanner
             previous = _screens[^1];
             Visible(previous, first);
             Check(item.Released && item.Lease == previous.Lease, "Refresh did not reuse the lease");
+
+            var closing = first.DisposeAsync().AsTask();
+            await Task.WhenAll(closing, first.DisposeAsync().AsTask()).WaitAsync(TimeSpan.FromSeconds(5));
+            Check(window.RootViewController is null && _screens.All(screen => screen.Released),
+                "Teardown after a rejected nested callback");
         }
 
         Check(previous.Released && !previous.Lease.Released.IsCompleted, "Scene disposal retired the model");
@@ -182,12 +198,30 @@ internal sealed class Scenario : IAppNavigationPlanner
         Check(window.WindowScene is not null && window.RootViewController is null &&
             _screens.All(screen => screen.Released), "Terminal teardown");
 
-        async Task NavigateAsync(NavigationState state, CancellationToken token = default)
+        async Task CheckNestedAsync(SwiftUIScene scene)
         {
-            _target = state;
-            await router.NavigateAsync(RouterNavigationRequest.FromRoute(new Page("Go"),
-                NavigationRequestSource.InAppCommand), token);
+            await Task.Yield();
+            Check(NSThread.IsMain, "Nested callback thread");
+            await ExpectRejectionAsync(() => scene.DisposeAsync().AsTask());
+            await ExpectRejectionAsync(() => host.AttachAsync(window));
+            Check(window.RootViewController == scene.Root, "Rejected teardown replaced the root");
         }
+
+        static async Task ExpectRejectionAsync(Func<Task> operation)
+        {
+            try
+            {
+                await operation();
+            }
+            catch (InvalidOperationException)
+            {
+                return;
+            }
+            throw new InvalidOperationException("A nested lifecycle request succeeded.");
+        }
+
+        Task NavigateAsync(NavigationState state, CancellationToken token = default) =>
+            NavigateToAsync(router, state, token);
 
         async Task WaitForAsync(NavigationState expected)
         {
@@ -197,6 +231,40 @@ internal sealed class Scenario : IAppNavigationPlanner
         }
     }
 
+    private static async Task CheckRetryAsync(UIWindow window)
+    {
+        // Simulate a native close that fails once. Overlapping callers share its failure.
+        using var root = new UIViewController();
+        var failed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        int attempts = 0;
+        int releases = 0;
+        var scene = new SwiftUIScene(window, root, () => { },
+            () => ++attempts == 1 ? failed.Task : Task.CompletedTask, root, _ => releases++);
+        var first = scene.DisposeAsync().AsTask();
+        var second = scene.DisposeAsync().AsTask();
+        failed.SetException(new TimeoutException());
+        try
+        {
+            await Task.WhenAll(first, second);
+            throw new InvalidOperationException("Close failure was lost.");
+        }
+        catch (TimeoutException)
+        {
+            Check(first.IsFaulted && second.IsFaulted && attempts == 1 && releases == 0, "Shared close failure");
+        }
+
+        await scene.DisposeAsync();
+        await scene.DisposeAsync();
+        Check(attempts == 2 && releases == 1, "Close retry");
+    }
+
+    private Task NavigateToAsync(IRouterNavigator router, NavigationState state, CancellationToken token)
+    {
+        _target = state;
+        return router.NavigateAsync(RouterNavigationRequest.FromRoute(new Page("Go"),
+            NavigationRequestSource.InAppCommand), token);
+    }
+
     private static NavigationState Stack(params string[] ids) => new([
         new WindowNode("main", new StackNode("pages", ids.Select(id => new RouteEntry(id, new Page(id)))))
     ]);
@@ -204,6 +272,8 @@ internal sealed class Scenario : IAppNavigationPlanner
     private Screen Mount(RouteEntry entry, RouteEntryLease lease)
     {
         Check(NSThread.IsMain, "Mount thread");
+        _onMount?.Invoke();
+        _onMount = null;
         var screen = new Screen(lease, _onAppearance, _onWillAppear)
         {
             Title = entry.Id,
