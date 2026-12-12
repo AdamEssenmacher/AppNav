@@ -7,7 +7,7 @@ namespace AdamE.AppNav.Diagnostics;
 /// <para>
 /// A kind belongs to one <see cref="NavigationDiagnosticPhase"/>, which the summary of each kind names. These are
 /// the kinds for the steps of a navigation that the library has so far; the kinds for a redirect,
-/// a Back, a reconciliation, a refresh and deferred navigation come with the code that reports them.
+/// a Back, a reconciliation and deferred navigation come with the code that reports them.
 /// No kind has the number 0, so that a kind that was never set is not taken for one.
 /// </para>
 /// <para>
@@ -133,6 +133,21 @@ public enum NavigationDiagnosticEventKind
     /// An operation failed, including by cancellation. Its phase is <see cref="NavigationDiagnosticPhase.Operation"/>.
     /// </summary>
     OperationFailed = 602,
+
+    /// <summary>
+    /// The router is about to reapply its current state. Its phase is <see cref="NavigationDiagnosticPhase.Refresh"/>.
+    /// </summary>
+    RefreshStarted = 900,
+
+    /// <summary>
+    /// The presenter reapplied the current state. Its phase is <see cref="NavigationDiagnosticPhase.Refresh"/>.
+    /// </summary>
+    RefreshCompleted = 901,
+
+    /// <summary>
+    /// A refresh failed, including by cancellation. Its phase is <see cref="NavigationDiagnosticPhase.Refresh"/>.
+    /// </summary>
+    RefreshFailed = 902,
 
     /// <summary>
     /// An observer of diagnostic events threw while it was given an event. Its phase is

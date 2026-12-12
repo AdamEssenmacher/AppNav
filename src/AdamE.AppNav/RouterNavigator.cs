@@ -9,7 +9,7 @@ using Keys = AdamE.AppNav.Diagnostics.NavigationDiagnosticDataKeys;
 
 namespace AdamE.AppNav;
 
-internal sealed class RouterNavigator(
+internal sealed partial class RouterNavigator(
     IAppNavigationPlanner planner,
     INavigationPresenter presenter,
     NavigationRequestPipeline pipeline,
@@ -51,24 +51,8 @@ internal sealed class RouterNavigator(
             cancellationToken.ThrowIfCancellationRequested();
             var prepared = await PlanAsync(operation, context, resolved, cancellationToken).ConfigureAwait(false);
             var presentation = new NavigationPresentationContext(current, operation.OperationId);
-            cancellationToken.ThrowIfCancellationRequested();
-
             NavigationPlan plan = prepared.Result.Plan;
-            Write(operation, PresentationStarted, "Applying the plan.", LogLevel.Debug, plan: plan);
-            try
-            {
-                await presenter.ApplyAsync(plan, presentation, cancellationToken).ConfigureAwait(false);
-            }
-            catch (Exception exception)
-            {
-                Write(operation, PresentationFailed, "Presentation failed.", LogLevel.Error,
-                    plan: plan, exception: exception);
-                throw;
-            }
-
-            // A successful presentation wins even over late cancellation. Publish before notifying observers.
-            prepared.Publish();
-            Write(operation, PresentationCompleted, "The presenter applied the plan.", LogLevel.Information, plan: plan);
+            await PresentAsync(operation, plan, presentation, prepared, cancellationToken).ConfigureAwait(false);
             Write(operation, OperationCompleted, "Navigation committed.", LogLevel.Information, plan: plan);
             return prepared.Result;
         }
@@ -102,6 +86,32 @@ internal sealed class RouterNavigator(
         Write(operation, PlanningCompleted, "The planner returned a plan.", LogLevel.Information,
             route: context.Route, plan: prepared.Result.Plan);
         return prepared;
+    }
+
+    private async ValueTask PresentAsync(
+        NavigationDiagnostics.Operation operation,
+        NavigationPlan plan,
+        NavigationPresentationContext presentation,
+        RouterCommitStore.PreparedCommit? prepared,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        Write(operation, PresentationStarted, "Applying the plan.", LogLevel.Debug, plan: plan);
+        try
+        {
+            await presenter.ApplyAsync(plan, presentation, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception exception)
+        {
+            Write(operation, PresentationFailed, "Presentation failed.", LogLevel.Error,
+                plan: plan, exception: exception);
+            throw;
+        }
+
+        // A successful presentation wins even over late cancellation. Publish before notifying observers.
+        prepared?.Publish();
+        Write(operation, PresentationCompleted, "The presenter applied the plan.", LogLevel.Information, plan: plan);
     }
 
     private static void Write(
