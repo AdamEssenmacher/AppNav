@@ -516,3 +516,16 @@ AdamE.AppNav.Diagnostics.NavigationDiagnostics.Subscribe(System.Action<AdamE.App
 const AdamE.AppNav.Diagnostics.NavigationDiagnostics.ActivitySourceName = "AdamE.AppNav" -> string!
 AdamE.AppNav.Diagnostics.NavigationDiagnostics.Logger.get -> Microsoft.Extensions.Logging.ILogger?
 AdamE.AppNav.Diagnostics.NavigationDiagnostics.Logger.init -> void
+AdamE.AppNav.NavigationHistoryEntry
+AdamE.AppNav.NavigationHistoryEntry.ContextualFallback.get -> bool
+AdamE.AppNav.NavigationHistoryEntry.Kind.get -> AdamE.AppNav.Planning.NavigationPlanKind
+AdamE.AppNav.NavigationHistoryEntry.OperationId.get -> string!
+AdamE.AppNav.NavigationHistoryEntry.Source.get -> AdamE.AppNav.Requests.NavigationRequestSource
+AdamE.AppNav.NavigationHistoryEntry.UsedFallback.get -> bool
+AdamE.AppNav.NavigationResult
+AdamE.AppNav.NavigationResult.CommittedState.get -> AdamE.AppNav.State.NavigationState!
+AdamE.AppNav.NavigationResult.OperationId.get -> string!
+AdamE.AppNav.NavigationResult.Plan.get -> AdamE.AppNav.Planning.NavigationPlan!
+AdamE.AppNav.NavigationResult.Presented.get -> bool
+AdamE.AppNav.NavigationResult.ResolvedRoute.get -> AdamE.AppNav.AppRoute?
+AdamE.AppNav.NavigationResult.UsedFallback.get -> bool
