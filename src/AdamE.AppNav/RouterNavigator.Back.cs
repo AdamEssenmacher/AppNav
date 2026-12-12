@@ -1,7 +1,6 @@
 using AdamE.AppNav.Back;
 using AdamE.AppNav.Diagnostics;
 using AdamE.AppNav.Planning;
-using AdamE.AppNav.Presentation;
 using AdamE.AppNav.Requests;
 using Microsoft.Extensions.Logging;
 using static AdamE.AppNav.Diagnostics.NavigationDiagnosticEventKind;
@@ -96,8 +95,7 @@ internal sealed partial class RouterNavigator
 
         var prepared = commits.PrepareBack(context, plan);
         var result = new BackNavigationResult(context.OperationId, BackNavigationStatus.Completed, prepared.Result);
-        var presentation = new NavigationPresentationContext(context.CurrentState, context.OperationId);
-        await PresentAsync(operation, plan, presentation, prepared, cancellationToken).ConfigureAwait(false);
+        await PresentAsync(operation, plan, prepared, cancellationToken).ConfigureAwait(false);
         Write(operation, BackCompleted, "Back committed.", LogLevel.Information, plan: plan);
         return result;
     }

@@ -12,6 +12,9 @@ namespace AdamE.AppNav;
 /// The router accepts concurrent calls. Each property returns an immutable snapshot, but a commit can fall
 /// between two reads. Disposing the router closes it to new requests and waits for accepted operations,
 /// including those still queued, without cancelling them. Repeated disposal waits for the same work.
+/// After the queue drains, disposal retires and waits for all route-entry leases, including earlier retirements.
+/// Release native attachments before awaiting disposal or in response to retirement. Disposal propagates the
+/// first failed lease's error, combined in an <see cref="AggregateException"/> with any unsubscribe error.
 /// The router listens for presenter reports until disposal starts. The latest waiting report takes priority
 /// over queued requests. Failures are reported through diagnostics and leave the committed state unchanged.
 /// State and history remain readable. The host retains ownership of all supplied dependencies.

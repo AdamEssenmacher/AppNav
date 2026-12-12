@@ -1,10 +1,11 @@
+using AdamE.AppNav.Leases;
 using AdamE.AppNav.State;
 
 namespace AdamE.AppNav.Presentation;
 
 /// <summary>
 /// What a presenter is given with a plan: the committed state, the id of the operation and, for a plan that carries
-/// out a reconciliation, that reconciliation.
+/// out a reconciliation, that reconciliation. A router also supplies access to leases for the target entries.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -92,6 +93,20 @@ public sealed class NavigationPresentationContext
         OperationId = operationId;
         Reconciliation = reconciliation;
     }
+
+    internal NavigationPresentationContext(NavigationState currentState, string operationId,
+        NavigationReconciliation? reconciliation, RouteEntryLeases leases)
+        : this(currentState, operationId, reconciliation)
+    {
+        Leases = leases;
+    }
+
+    /// <summary>
+    /// Gets access to the target entries' leases during <see cref="INavigationPresenter.ApplyAsync"/>.
+    /// The router supplies a fresh scope for each call. A context made with either public constructor has
+    /// <see langword="null"/> here. Keep attachments for artifacts that outlive the call.
+    /// </summary>
+    public RouteEntryLeases? Leases { get; }
 
     /// <summary>
     /// Gets the committed state: the state the app is in until the plan has been carried out. It can be

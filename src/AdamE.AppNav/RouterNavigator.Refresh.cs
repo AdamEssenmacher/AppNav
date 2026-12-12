@@ -1,5 +1,4 @@
 using AdamE.AppNav.Planning;
-using AdamE.AppNav.Presentation;
 using Microsoft.Extensions.Logging;
 using static AdamE.AppNav.Diagnostics.NavigationDiagnosticEventKind;
 
@@ -19,8 +18,7 @@ internal sealed partial class RouterNavigator
         Write(operation, RefreshStarted, "Reapplying the current state.", LogLevel.Debug, plan: plan);
         try
         {
-            var presentation = new NavigationPresentationContext(current, operation.OperationId);
-            await PresentAsync(operation, plan, presentation, prepared: null, cancellationToken).ConfigureAwait(false);
+            await PresentAsync(operation, plan, prepared: null, cancellationToken).ConfigureAwait(false);
             Write(operation, RefreshCompleted, "The surface shows the current state.", LogLevel.Information, plan: plan);
             Write(operation, OperationCompleted, "Refresh succeeded.", LogLevel.Information, plan: plan);
             return true;

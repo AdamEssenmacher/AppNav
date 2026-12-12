@@ -1,3 +1,4 @@
+using AdamE.AppNav.Planning;
 using AdamE.AppNav.State;
 
 namespace AdamE.AppNav.Leases;
@@ -12,16 +13,46 @@ public sealed class RouteEntryLeases
 {
     private readonly Lock _gate;
     private RouteEntryLeaseRegistry? _registry;
+    private NavigationState? _target;
     private Dictionary<string, RouteEntry>? _entries;
     private Dictionary<string, RouteEntryLease>? _leases;
 
-    internal RouteEntryLeases(RouteEntryLeaseRegistry registry, Dictionary<string, RouteEntry> entries,
-        Dictionary<string, RouteEntryLease> leases)
+    internal RouteEntryLeases(RouteEntryLeaseRegistry registry, NavigationState target)
     {
         _gate = registry.Gate;
         _registry = registry;
-        _entries = entries;
-        _leases = leases;
+        _target = target;
+        _leases = new(StringComparer.Ordinal);
+    }
+
+    // Before presentation, outside the gate. Entry equality can invoke application code.
+    internal void Retain(Dictionary<string, RouteEntryLease> current)
+    {
+        foreach ((string id, RouteEntryLease lease) in current)
+        {
+            if (Entries.TryGetValue(id, out RouteEntry? entry) && lease.Entry.Equals(entry))
+                _leases!.Add(id, lease);
+        }
+    }
+
+    // Skip traversal entirely when the presenter never uses leases.
+    private Dictionary<string, RouteEntry> Entries
+    {
+        get
+        {
+            if (_entries is null)
+            {
+                List<RouteEntry> entries = [];
+                foreach (WindowNode window in _target!.Windows)
+                    StateEntries.AddEntries(window, entries);
+
+                _entries = new(entries.Count, StringComparer.Ordinal);
+                foreach (RouteEntry entry in entries)
+                    _entries.Add(entry.Id, entry);
+            }
+
+            return _entries;
+        }
     }
 
     /// <summary>Gets the lease for a target entry or opens it on first use.</summary>
@@ -51,7 +82,7 @@ public sealed class RouteEntryLeases
         {
             if (_registry is null)
                 throw new InvalidOperationException("The presentation has ended.");
-            if (!_entries!.TryGetValue(entryId, out RouteEntry? entry))
+            if (!Entries.TryGetValue(entryId, out RouteEntry? entry))
                 throw new ArgumentException("The entry is outside the target state.", nameof(entryId));
             if (parent is not null && (!_leases!.TryGetValue(parent.Entry.Id, out var match) || match != parent))
                 throw new ArgumentException("The parent is outside the target state.", nameof(parent));
@@ -89,6 +120,7 @@ public sealed class RouteEntryLeases
 
             _registry.Finish(this, _leases!, commit);
             _registry = null;
+            _target = null;
             _entries = null;
             _leases = null;
         }

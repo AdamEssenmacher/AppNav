@@ -15,6 +15,7 @@ public sealed class NavigationPresentationContextTests
 
         var context = new NavigationPresentationContext(state, "operation-1");
 
+        Assert.Null(context.Leases);
         Assert.Same(state, context.CurrentState);
         Assert.Equal("operation-1", context.OperationId);
     }
@@ -31,6 +32,7 @@ public sealed class NavigationPresentationContextTests
         var with = new NavigationPresentationContext(state, "operation-1", reconciliation);
         var without = new NavigationPresentationContext(state, "operation-1", null);
 
+        Assert.Null(with.Leases);
         Assert.Same(reconciliation, with.Reconciliation);
         Assert.Same(state, with.CurrentState);
         Assert.Equal("operation-1", with.OperationId);
