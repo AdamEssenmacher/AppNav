@@ -2,7 +2,7 @@
 
 Diagnostics report what happens while an operation is carried out, as a series of events that tests, logs and tracing can read. [The path of one navigation](architecture.md#the-path-of-one-navigation) says where they come from. This page describes [the event](#the-event), its [kinds and phases](#kinds-and-phases), the names of its [data](#data), [what is written of an event](#what-is-written-of-an-event), [how to observe events](#observing-events) and [logging and tracing](#logging-and-tracing). The types are in the `AdamE.AppNav.Diagnostics` namespace.
 
-An app can subscribe to events on a `NavigationDiagnostics`, give it a logger and listen to AppNav's activity source. The internal request resolver writes [route matching events](#route-matching-events). The public router is still to come. There is no public way to start an operation or write an event on a `NavigationDiagnostics`, so the examples below set up logging and tracing without producing any navigation events.
+An app can subscribe to events on a `NavigationDiagnostics`, give it a logger and listen to AppNav's activity source. The internal request pipeline writes [transformer and policy events](#transformer-and-policy-events) and the resolver writes [route matching events](#route-matching-events). The public router is still to come. There is no public way to start an operation or write an event on a `NavigationDiagnostics`, so the examples below set up logging and tracing without producing any navigation events.
 
 ## The event
 
@@ -111,6 +111,19 @@ The data of an event is a dictionary from a name to a value. `NavigationDiagnost
 - **Some values are texts the app chose:** a reason and the id of a window. A reason is to be fixed words, which is a rule for the code that writes it, and nothing checks it.
 - **The others hold no value of a route:** the names of types, a template, a code, a duration, a flag and the values of the library's own enums.
 - The names are compared ordinally and case-sensitively, and are fixed once released.
+
+### Transformer and policy events
+
+For each [transformer](transformers.md) or [policy](policies.md) call, the pipeline tries to write a start event followed by a completion or failure event. Delivery is best effort. Subscriptions and log filters can differ between events. Redirects can cause several calls to the same transformer or policy, all under the same operation id.
+
+| Call | Start (`Debug`) | Valid return (`Information`) | Failure (`Error`) | Data key on both events |
+| --- | --- | --- | --- | --- |
+| `TransformAsync` | `RequestTransformStarted` | `RequestTransformCompleted` | `RequestTransformFailed` | `RequestTransformerType` |
+| `ApplyAsync` | `RequestPolicyStarted` | `RequestPolicyCompleted` | `RequestPolicyFailed` | `PolicyType` |
+
+The pipeline builds the context before writing the start event. If an observer cancels the operation during that event, the callback still receives the cancelled token. If the call throws, including for cancellation, the failure event adds `ExceptionType`. Returning `null` or changing the source, the instant the request arrived or its provenance also produces a failure event with `InvalidOperationException` as the exception type.
+
+A completion event means the returned request passed those checks. The pipeline can still stop for cancellation, a redirect loop or the redirect limit. It can also stop if a route's `Equals` throws while comparing targets or its `GetHashCode` throws while checking a redirect for a loop. None of these outcomes produces a failure event for the completed call.
 
 ### Route matching events
 
