@@ -7,6 +7,10 @@
     <ItemGroup>
         <PackageVersion Include="Microsoft.CodeAnalysis.PublicApiAnalyzers" Version="5.6.0" />
         <PackageVersion Include="xunit.v3" Version="4.0.3" />
+        <PackageVersion Include="Xamarin.AndroidX.Activity.Compose" Version="1.13.0.1" />
+        <PackageVersion Include="Xamarin.AndroidX.Compose.Animation" Version="1.11.3.1" />
+        <PackageVersion Include="Xamarin.AndroidX.SavedState.SavedState.Compose" Version="1.5.0.1" />
+        <PackageVersion Include="Xamarin.KotlinX.Serialization.Core" Version="1.11.0.1" />
     </ItemGroup>
 
 </Project>

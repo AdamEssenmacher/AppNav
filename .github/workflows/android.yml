@@ -1,0 +1,61 @@
+name: Android
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  compose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+
+      - name: Select JDK 21 and install Android dependencies
+        run: |
+          echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
+          echo "$JAVA_HOME_21_X64/bin" >> "$GITHUB_PATH"
+          sdkmanager "platforms;android-36" "platforms;android-37.0" "build-tools;36.0.0"
+          dotnet workload install android --version 11.0.100.1
+
+      - uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5
+        with:
+          gradle-version: "9.9.2"
+
+      - name: Pack presenter and build consuming app
+        run: |
+          version="0.0.0-ci.$GITHUB_RUN_ID.$GITHUB_RUN_ATTEMPT"
+          for project in AdamE.AppNav AdamE.AppNav.Presenters AdamE.AppNav.Compose; do
+            dotnet pack "src/$project" -c Release -o artifacts/compose -p:IsPackable=true -p:Version="$version"
+          done
+          dotnet build tests/AdamE.AppNav.Compose.Tests -p:EmbedAssembliesIntoApk=true -r android-x64 -p:ComposeTestVersion="$version"
+
+      - name: Enable hardware acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Exercise Navigation 3 and the managed host
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
+        with:
+          api-level: 36
+          arch: x86_64
+          script: |
+            gradle -p src/AdamE.AppNav.Compose/native connectedDebugAndroidTest
+            bash tests/AdamE.AppNav.Compose.Tests/smoke.sh

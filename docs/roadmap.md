@@ -63,6 +63,7 @@ Presenter milestones follow the core. They are less settled than the core and ma
 - [ ] **15. SwiftUI.** iOS scene hosting and SwiftUI rendering. Adds iOS builds to continuous integration.
   - [x] Build and exercise the [internal SwiftUI scene host](swiftui.md) for the existing stack and modal topology on an iOS simulator.
 - [ ] **16. Jetpack Compose.** Android activity hosting for a Navigation 3 surface. Adds Android builds to continuous integration.
+  - [x] Build and test the [internal Android host](compose-hosting.md) with Navigation 3, a modal, Back and activity recreation.
 
 ## Not scheduled
 
