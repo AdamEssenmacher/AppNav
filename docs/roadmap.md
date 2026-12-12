@@ -49,7 +49,7 @@ The core is the `AdamE.AppNav` package. Its milestones are the layers in the [ar
   - [x] [Replay a lease through the app's navigation callback](requests.md#keeping-requests-for-later). A deterministic test covers a clear between admission and navigation, including an equivalent request enqueued after the clear. [#96](https://github.com/AdamEssenmacher/AppNav/issues/96)
   - [x] [Serialize versioned snapshots](requests.md#durable-request-snapshots) with canonical targets, selected metadata and provider-only provenance.
   - [x] [Replay through the router after a restart](requests.md#replay-through-the-router-after-a-restart), checking access again and retaining requests through a new deferral or failed presentation.
-- [ ] **11. Route-entry leases.** `RouteEntryLease`, which owns what a route entry borrows and is retired and released as its entry leaves the committed state; the lease registry; and the leases' part in the router's commit.
+- [x] **11. [Route-entry leases](route-entry-leases.md).** `RouteEntryLease`, which owns what a route entry borrows and is retired and released as its entry leaves the committed state; the lease registry; and the leases' part in the router's commit.
 - [ ] **12. Core release gate.** Allocation budgets, package inspection, a clean consumer build from the packed package, the release workflow, and the first preview package of `AdamE.AppNav`.
 
 ## Presenters

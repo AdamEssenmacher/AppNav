@@ -62,7 +62,16 @@ internal sealed partial class RouterNavigator
 
         // Even a failing remove accessor must not let the host tear down a surface still in use.
         await drain.ConfigureAwait(false);
-        await _detached.Task.ConfigureAwait(false);
+        var shutdown = _leases.ShutdownAsync();
+        var detached = _detached.Task;
+        try
+        {
+            await Task.WhenAll(detached, shutdown).ConfigureAwait(false);
+        }
+        catch when (detached.IsFaulted && shutdown.IsFaulted)
+        {
+            throw new AggregateException(detached.Exception.InnerException!, shutdown.Exception.InnerException!);
+        }
     }
 
     private void OnReconciliationRequested(NavigationReconciliationRequestedEventArgs arguments)
@@ -96,9 +105,8 @@ internal sealed partial class RouterNavigator
                 throw new InvalidOperationException("The report is for an earlier state.");
 
             var plan = new NavigationPlan(report.TargetState, NavigationPlanKind.Reconcile, false, report.Reason);
-            var context = new NavigationPresentationContext(current, operation.OperationId, report);
             var prepared = commits.PrepareReconciliation(operation.OperationId, plan);
-            await PresentAsync(operation, plan, context, prepared, CancellationToken.None).ConfigureAwait(false);
+            await PresentAsync(operation, plan, prepared, CancellationToken.None, report).ConfigureAwait(false);
             Write(operation, ReconciliationCompleted, "Adopted the reported state.", LogLevel.Information,
                 plan: plan, report: report);
             Write(operation, OperationCompleted, "Reconciliation committed.", LogLevel.Information, plan: plan);

@@ -1,4 +1,3 @@
-using AdamE.AppNav.Planning;
 using AdamE.AppNav.State;
 
 namespace AdamE.AppNav.Leases;
@@ -28,24 +27,12 @@ internal sealed class RouteEntryLeaseRegistry
 
         // Only the writer changes _current. Run application equality outside the gate, before publishing
         // the scope. If it throws there is nothing to unwind.
-        List<RouteEntry> entries = [];
-        foreach (WindowNode window in target.Windows)
-            StateEntries.AddEntries(window, entries);
+        var scope = new RouteEntryLeases(this, target);
+        if (_current.Count != 0)
+            scope.Retain(_current);
 
-        var next = new Dictionary<string, RouteEntryLease>(StringComparer.Ordinal);
-        var byId = new Dictionary<string, RouteEntry>(entries.Count, StringComparer.Ordinal);
-        foreach (RouteEntry entry in entries)
-        {
-            byId.Add(entry.Id, entry);
-            if (_current.TryGetValue(entry.Id, out RouteEntryLease? previous) && previous.Entry.Equals(entry))
-                next.Add(entry.Id, previous);
-        }
-
-        lock (Gate)
-        {
-            _active = new RouteEntryLeases(this, byId, next);
-            return _active;
-        }
+        _active = scope;
+        return scope;
     }
 
     internal void Add(RouteEntryLease lease)

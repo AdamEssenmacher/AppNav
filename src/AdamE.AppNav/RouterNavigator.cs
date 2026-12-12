@@ -1,5 +1,6 @@
 using AdamE.AppNav.Back;
 using AdamE.AppNav.Diagnostics;
+using AdamE.AppNav.Leases;
 using AdamE.AppNav.Planning;
 using AdamE.AppNav.Presentation;
 using AdamE.AppNav.Requests;
@@ -20,6 +21,7 @@ internal sealed partial class RouterNavigator(
     NavigationDiagnostics diagnostics) : IRouterNavigator
 {
     private readonly RouterOperationQueue _queue = new();
+    private readonly RouteEntryLeaseRegistry _leases = new();
 
     public NavigationState CurrentState => commits.Current.State;
 
@@ -51,9 +53,8 @@ internal sealed partial class RouterNavigator(
             // Constructing the context can invoke application equality code.
             cancellationToken.ThrowIfCancellationRequested();
             var prepared = await PlanAsync(operation, context, resolved, cancellationToken).ConfigureAwait(false);
-            var presentation = new NavigationPresentationContext(current, operation.OperationId);
             NavigationPlan plan = prepared.Result.Plan;
-            await PresentAsync(operation, plan, presentation, prepared, cancellationToken).ConfigureAwait(false);
+            await PresentAsync(operation, plan, prepared, cancellationToken).ConfigureAwait(false);
             Write(operation, OperationCompleted, "Navigation committed.", LogLevel.Information, plan: plan);
             return prepared.Result;
         }
@@ -92,26 +93,40 @@ internal sealed partial class RouterNavigator(
     private async ValueTask PresentAsync(
         NavigationDiagnostics.Operation operation,
         NavigationPlan plan,
-        NavigationPresentationContext presentation,
         RouterCommitStore.PreparedCommit? prepared,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        NavigationReconciliation? report = null)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        var leases = _leases.Prepare(plan.TargetState);
+        // Entry equality during preparation can run application code.
+        if (cancellationToken.IsCancellationRequested)
+        {
+            leases.Abandon();
+            cancellationToken.ThrowIfCancellationRequested();
+        }
 
-        Write(operation, PresentationStarted, "Applying the plan.", LogLevel.Debug, plan: plan);
         try
         {
+            var presentation = new NavigationPresentationContext(CurrentState, operation.OperationId, report, leases);
+            Write(operation, PresentationStarted, "Applying the plan.", LogLevel.Debug, plan: plan);
             await presenter.ApplyAsync(plan, presentation, cancellationToken).ConfigureAwait(false);
         }
         catch (Exception exception)
         {
+            leases.Abandon();
             Write(operation, PresentationFailed, "Presentation failed.", LogLevel.Error,
                 plan: plan, exception: exception);
             throw;
         }
 
         // A successful presentation wins even over late cancellation. Publish before notifying observers.
-        prepared?.Publish();
+        lock (_leases.Gate)
+        {
+            prepared?.Publish();
+            leases.Commit();
+        }
+
         Write(operation, PresentationCompleted, "The presenter applied the plan.", LogLevel.Information, plan: plan);
     }
 

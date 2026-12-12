@@ -108,6 +108,8 @@ Cancellation before or during the wait for a turn prevents the request from runn
 
 Use `await using` or await `DisposeAsync()` when the host finishes with the surface. Disposal immediately closes the queue to new requests, which fail with `ObjectDisposedException`. It also removes the presenter subscription and ignores late reports, including those delivered through a previously captured event delegate. It waits for running and waiting operations to finish without cancelling them. Repeat calls wait for the same work. The host must keep the surface and supplied dependencies available until disposal finishes and remains responsible for disposing them. State and history remain readable afterwards.
 
+After the last turn the router retires its [route-entry leases](route-entry-leases.md) and waits for every release, including those from failed presentations. Arrange native teardown before awaiting disposal or in response to retirement. Otherwise an attachment can keep disposal waiting indefinitely. Disposal propagates the first failed lease’s error. If unsubscribing also fails, both errors are reported in an `AggregateException`.
+
 Callbacks can run on any thread. The presenter handles UI dispatch. A callback, including a diagnostics observer, must never wait for disposal or another operation on the same router. Both would wait for that callback to return.
 
 Call [`BackAsync`](back.md#run-a-back) for an app command or system Back. It shares the queue with navigation and refresh. A waiting presenter report takes priority over all three.

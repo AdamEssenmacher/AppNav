@@ -77,6 +77,8 @@ History contains one `NavigationHistoryEntry` per retained commit, oldest first.
 
 The internal `RouterCommitStore` prepares a result and a new snapshot of state and history before presentation. During one [queue turn](#operation-queue), the writer discards that preparation on failure or publishes it in one write after success, without checking cancellation, allocating or calling application code. Readers holding an earlier snapshot keep seeing it unchanged. A commit can fall between separate reads of `CurrentState` and `History`.
 
+The router compares leased entries to the target before calling the presenter. After publishing the snapshot it retires removed and replaced leases before reporting success. On failure it retires only leases opened during that presentation. Neither path waits for resource cleanup.
+
 ## Other operations
 
 Back, reconciliation and refresh also go through `ApplyAsync`, each as a plan of its own [kind](planning.md#kinds): Back with the plan its back navigator made; reconciliation with a plan the router makes from the state the presenter reported, which the host already shows unless the user has changed the surface again since, so that the presenter can confirm it matches the navigation surface and adopt it rather than navigate (the result reports `Presented` as false); refresh with a plan the router makes from the current state, unchanged.
@@ -97,7 +99,7 @@ Cancellation before queuing or while waiting prevents an ordinary operation's ca
 
 ## Layers
 
-The table lists the core library’s layers in build order. Each builds mainly on the layers above it. [Back navigation](back.md) extends the router with `BackAsync`. Route-entry leases will also extend the router. The [roadmap](roadmap.md) follows this order.
+The table lists the core library’s layers in build order. Each builds mainly on the layers above it. [Back navigation](back.md) extends the router with `BackAsync`. [Route-entry leases](route-entry-leases.md) let presenters keep resources across changes to the surface. The [roadmap](roadmap.md) follows this order.
 
 | Layer | Owns |
 | --- | --- |
