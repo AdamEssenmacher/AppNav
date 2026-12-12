@@ -285,8 +285,7 @@ public sealed class NavigationModelPlannerTests
         Assert.Equal(contextual ? DeclinedReason : CanonicalReason, declined.Reason);
     }
 
-    // The source does not change a disposition that a request names: each means the same from any source, the
-    // sources of the requests a router makes itself included.
+    // An explicit disposition means the same from any source, including reserved host sources.
     [Theory]
     [InlineData(NavigationRequestSource.AppLink)]
     [InlineData(NavigationRequestSource.Unknown)]
@@ -314,12 +313,11 @@ public sealed class NavigationModelPlannerTests
         Assert.Equal(["Maps", "Canonical"], canonical.Calls);
     }
 
-    // The requests a router makes itself are not planned from a disposition, so one with Auto cannot be planned. The
-    // model is asked whether it maps the route, and for no state.
+    // Model lookup precedes the rejection of Auto for a reserved host source.
     [Theory]
     [InlineData(NavigationRequestSource.HostReconciliation)]
     [InlineData(NavigationRequestSource.HostBack)]
-    public async Task AnAutoRequestThatARouterMakesItselfIsRefused(NavigationRequestSource source)
+    public async Task AutoWithAReservedHostSourceIsRefused(NavigationRequestSource source)
     {
         var model = new RecordingModel { Contextual = Other() };
         var planner = new NavigationModelPlanner(model);
@@ -330,8 +328,7 @@ public sealed class NavigationModelPlannerTests
                 TestContext.Current.CancellationToken));
 
         Assert.Equal(
-            "A request that a router makes itself, for a reconciliation or a host Back, is not planned from a " +
-            "disposition: this planner cannot take its disposition Auto as one.",
+            "Auto cannot select a disposition for a source reserved for reconciliation or host Back.",
             exception.Message);
         Assert.Equal(["Maps"], model.Calls);
     }

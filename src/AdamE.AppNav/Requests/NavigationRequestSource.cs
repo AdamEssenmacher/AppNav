@@ -1,8 +1,7 @@
 namespace AdamE.AppNav.Requests;
 
 /// <summary>
-/// Says where a navigation request came from: the app's own code, a link or a notification from outside it, a test,
-/// or the host of the navigation surface.
+/// Identifies the origin of a navigation request or a host operation.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -13,7 +12,8 @@ namespace AdamE.AppNav.Requests;
 /// </para>
 /// <para>
 /// The app names the source of each request it makes. <see cref="HostReconciliation"/> and <see cref="HostBack"/>
-/// are for the requests the router makes itself, for a change that started on the navigation surface.
+/// are reserved for recording host operations. Neither operation creates a <see cref="RouterNavigationRequest"/>.
+/// <see cref="IRouterNavigator.NavigateAsync"/> rejects requests with either source.
 /// </para>
 /// <para>
 /// The numbers of these values are not a storage format: nothing in the library stores a source by its number, and
@@ -55,16 +55,13 @@ public enum NavigationRequestSource
     Test = 5,
 
     /// <summary>
-    /// The router made the request to take in a change the user made directly on the navigation surface, such as a
-    /// swipe back or the selection of a tab, which the host already shows. Such a request comes with the state it
-    /// leads to, so it is neither a command from inside the app nor a request from outside it.
+    /// The presenter reported a change the surface already shows, such as a swipe back or a tab selection.
+    /// The router uses this source in diagnostics and history for reconciliation.
     /// </summary>
     HostReconciliation = 6,
 
     /// <summary>
-    /// The router made the request for a Back that the host started, such as a system Back gesture or button. A
-    /// Back is planned from the current state, so it is neither a command from inside the app nor a request from
-    /// outside it.
+    /// The host asked for a Back to be planned from the current state, for example after a system Back button press.
     /// </summary>
     HostBack = 7,
 }

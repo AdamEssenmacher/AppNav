@@ -364,7 +364,7 @@ public sealed partial class RouterNavigatorTests
     {
         public EventHandler<NavigationReconciliationRequestedEventArgs>? Subscribers { get; private set; }
         public int Removals { get; private set; }
-        public bool ThrowOnAdd { get; init; }
+        public Action? OnAdd { get; set; }
         public bool ThrowOnRemove { get; set; }
 
         public event EventHandler<NavigationReconciliationRequestedEventArgs>? ReconciliationRequested
@@ -372,8 +372,7 @@ public sealed partial class RouterNavigatorTests
             add
             {
                 Subscribers += value;
-                if (ThrowOnAdd)
-                    throw new InvalidOperationException();
+                OnAdd?.Invoke();
             }
             remove
             {

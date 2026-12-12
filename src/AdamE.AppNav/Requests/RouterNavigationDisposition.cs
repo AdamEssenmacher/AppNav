@@ -21,8 +21,8 @@ public enum RouterNavigationDisposition
     /// The planner chooses. It is the default value. A planner that follows the request's
     /// <see cref="NavigationRequestSource"/> takes <see cref="Contextual"/> for a request from inside the app or a
     /// test, which continues from where the user is, and <see cref="Canonical"/> for one from outside, of an unknown
-    /// source, a link, a notification or a QR code, which cannot rely on where the user is. The sources of the
-    /// requests the router makes itself do not come into it: those requests are not planned from a disposition.
+    /// source, a link, a notification or a QR code, which cannot rely on where the user is. Host Back and
+    /// reconciliation use no disposition.
     /// </summary>
     Auto = 0,
 

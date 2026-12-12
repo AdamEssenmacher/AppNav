@@ -13,7 +13,7 @@ public static class RouterNavigatorFactory
 {
     /// <summary>
     /// Creates a router with its own operation queue, state and history. Creation runs no navigation.
-    /// The router subscribes to presenter reports until disposal begins.
+    /// The router accepts presenter reports once subscription succeeds and until disposal begins.
     /// </summary>
     /// <param name="routes">The table for URI requests. An empty table suffices for typed routes.</param>
     /// <param name="planner">The planner for resolved requests.</param>

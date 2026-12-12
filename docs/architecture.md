@@ -55,7 +55,7 @@ flowchart TD
    | `Contextual` | Push onto a compatible current stack |
    | `ReplaceCurrent` | Replace the top entry of the current stack |
    | `Canonical` | Build the route's declared shape, whatever the current state |
-   | `Auto` | The standard planner treats it as `Contextual` for in-app and test requests and as `Canonical` for requests from outside the app, whose source is unknown, an app link, a push notification or a QR code; a hand-written planner receives `Auto` as is. The requests the router makes itself, for a reconciliation or a host Back, are not planned from a disposition |
+   | `Auto` | The standard planner treats it as `Contextual` for in-app and test requests and as `Canonical` for requests from outside the app, whose source is unknown, an app link, a push notification or a QR code; a hand-written planner receives `Auto` as is. Reconciliation and host Back use no route request or disposition |
 
    When a request that asks for a contextual state cannot be satisfied, including when it targets a window that is not active, the standard planner asks the model for the canonical state instead and marks the plan as a fallback. That holds for `Contextual`, for `ReplaceCurrent`, and for an `Auto` that the planner took as `Contextual`; [The fallback](navigation-models.md#the-fallback) gives the rules.
 

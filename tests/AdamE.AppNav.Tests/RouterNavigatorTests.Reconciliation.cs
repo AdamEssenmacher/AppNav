@@ -199,9 +199,56 @@ public sealed partial class RouterNavigatorTests
     }
 
     [Fact]
+    public async Task AReportDuringRegistrationIsIgnoredEvenWhenRegistrationSucceeds()
+    {
+        var report = new NavigationReconciliation(NavigationState.Empty, NavigationState.Empty,
+            NavigationReconciliationSource.HostBack);
+        _presenter.OnAdd = () => _presenter.Report(report);
+        var router = RouterNavigatorFactory.Create(Routes, new Planner(), _presenter);
+        await router.DisposeAsync();
+
+        Assert.Empty(_presenter.Calls);
+        Assert.Empty(router.History);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AFailedRegistrationNeverActivatesTheCapturedHandler(bool cleanupFails)
+    {
+        // Retain the otherwise unreachable router so we can drain every turn before asserting no calls.
+        var pipeline = new NavigationRequestPipeline(new NavigationRequestResolver(Routes, null), [], [], 0);
+        var router = new RouterNavigator(new Planner(), _presenter, pipeline,
+            new RouterCommitStore(NavigationState.Empty, 1), _diagnostics);
+        using var subscription = _diagnostics.Subscribe(_events.Add);
+        var report = new NavigationReconciliation(NavigationState.Empty, NavigationState.Empty,
+            NavigationReconciliationSource.HostBack);
+        var failure = new InvalidOperationException();
+        EventHandler<NavigationReconciliationRequestedEventArgs>? captured = null;
+        _presenter.ThrowOnRemove = cleanupFails;
+        _presenter.OnAdd = () =>
+        {
+            captured = _presenter.Subscribers;
+            _presenter.Report(report);
+            throw failure;
+        };
+
+        Assert.Same(failure, Assert.Throws<InvalidOperationException>(router.AttachPresenter));
+        Assert.Equal(1, _presenter.Removals);
+        Assert.NotNull(captured);
+        NavigationReconciliationRequestedEventArgs.Raise(_presenter, captured, report);
+        _presenter.ThrowOnRemove = false;
+        await router.DisposeAsync();
+
+        Assert.Empty(_presenter.Calls);
+        Assert.Empty(router.History);
+        Assert.Empty(_events);
+    }
+
+    [Fact]
     public void AFailedSubscriptionDoesNotLeaveTheRouterAttached()
     {
-        var presenter = new Presenter { ThrowOnAdd = true };
+        var presenter = new Presenter { OnAdd = () => throw new InvalidOperationException() };
         Assert.Throws<InvalidOperationException>(() => RouterNavigatorFactory.Create(Routes, new Planner(), presenter));
         Assert.Null(presenter.Subscribers);
     }

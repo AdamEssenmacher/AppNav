@@ -8,20 +8,38 @@ namespace AdamE.AppNav;
 internal sealed partial class RouterNavigator
 {
     private readonly TaskCompletionSource _detached = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private readonly PresenterSubscription _subscription = new();
     private int _detaching;
+
+    // A custom event accessor can save the delegate even if adding or removing it fails.
+    // Keep that delegate inert and free of router references outside a successful subscription.
+    private sealed class PresenterSubscription
+    {
+        public volatile RouterNavigator? Router;
+
+        public void Handle(object? sender, NavigationReconciliationRequestedEventArgs arguments) =>
+            Router?.OnReconciliationRequested(arguments);
+    }
 
     internal void AttachPresenter()
     {
         try
         {
-            presenter.ReconciliationRequested += OnReconciliationRequested;
+            presenter.ReconciliationRequested += _subscription.Handle;
         }
         catch
         {
-            // A custom add accessor may have stored the handler before throwing.
-            presenter.ReconciliationRequested -= OnReconciliationRequested;
+            try
+            {
+                presenter.ReconciliationRequested -= _subscription.Handle;
+            }
+            catch (Exception)
+            {
+                // The handler remains inert. Preserve the original registration failure.
+            }
             throw;
         }
+        _subscription.Router = this;
     }
 
     public async ValueTask DisposeAsync()
@@ -30,9 +48,10 @@ internal sealed partial class RouterNavigator
         var drain = _queue.CloseAsync();
         if (Interlocked.Exchange(ref _detaching, 1) == 0)
         {
+            _subscription.Router = null;
             try
             {
-                presenter.ReconciliationRequested -= OnReconciliationRequested;
+                presenter.ReconciliationRequested -= _subscription.Handle;
                 _detached.SetResult();
             }
             catch (Exception exception)
@@ -46,7 +65,7 @@ internal sealed partial class RouterNavigator
         await _detached.Task.ConfigureAwait(false);
     }
 
-    private void OnReconciliationRequested(object? sender, NavigationReconciliationRequestedEventArgs arguments)
+    private void OnReconciliationRequested(NavigationReconciliationRequestedEventArgs arguments)
     {
         // Reserve synchronously, before the next subscriber runs. The queue awaits the entire invocation.
         _ = ObserveReportAsync(_queue.RunReportAsync(arguments, () => ReconcileAsync(arguments.Reconciliation)));

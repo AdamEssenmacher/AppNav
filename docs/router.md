@@ -92,7 +92,7 @@ A refresh never changes `CurrentState` or `History`. If presentation fails or ob
 
 ## Presenter reports
 
-The factory subscribes to the presenter's [`ReconciliationRequested` event](presenters.md#reporting-a-change). If the user swipes back twice while a request is running, the presenter reports the whole surface after each swipe. The router gives only the latest waiting report back to the presenter, ahead of queued requests. A report that loses its turn produces no diagnostic event. A new report cannot interrupt an operation already running.
+The factory subscribes to the presenter's [`ReconciliationRequested` event](presenters.md#reporting-a-change). The router ignores reports until the event subscription succeeds. If registration fails, even a saved copy of the handler remains inactive. If the user swipes back twice while a request is running, the presenter reports the whole surface after each swipe. The router gives only the latest waiting report back to the presenter, ahead of queued requests. A report that loses its turn produces no diagnostic event. A new report cannot interrupt an operation already running.
 
 At the start of that turn, the report's `BaseState` must be the same instance as `CurrentState`. The router makes a `Reconcile` plan with the exact target and reason from the report and gives the original report to the presenter in the context. No transformer, resolver, policy or planner runs. The presenter confirms that the surface still shows that state and adopts it. Only then does the router commit it and record a history entry with source `HostReconciliation` if history is enabled.
 
