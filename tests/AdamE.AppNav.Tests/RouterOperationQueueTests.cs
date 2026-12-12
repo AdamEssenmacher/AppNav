@@ -1,4 +1,6 @@
 using System.Collections.Concurrent;
+using AdamE.AppNav.Presentation;
+using AdamE.AppNav.Tests.Presentation;
 using Xunit;
 
 namespace AdamE.AppNav.Tests;
@@ -22,10 +24,10 @@ public sealed class RouterOperationQueueTests
         await navigation.Started;
 
         Task<int> back = queue.RunAsync(_ => Record("back"), timeout);
-        Task<bool> first = queue.RunReportAsync(() => Report("first"));
+        Task<bool> first = queue.RunReportAsync(CompletedReport(), () => Report("first"));
         Task<int> refresh = queue.RunAsync(_ => Record("refresh"), timeout);
-        Task<bool> second = queue.RunReportAsync(() => Report("second"));
-        Task<bool> latest = queue.RunReportAsync(async () =>
+        Task<bool> second = queue.RunReportAsync(CompletedReport(), () => Report("second"));
+        Task<bool> latest = queue.RunReportAsync(CompletedReport(), async () =>
         {
             await report.PauseAsync();
             order.Enqueue("latest");
@@ -38,7 +40,7 @@ public sealed class RouterOperationQueueTests
         await report.Started;
 
         // A newer report can take the next turn but cannot replace one already running.
-        Task<bool> next = queue.RunReportAsync(() => Report("next"));
+        Task<bool> next = queue.RunReportAsync(CompletedReport(), () => Report("next"));
         Assert.False(latest.IsCompleted);
         Assert.Equal(["navigation"], order);
         report.Resume();
@@ -62,6 +64,74 @@ public sealed class RouterOperationQueueTests
         }
     }
 
+    [Theory(Timeout = 30_000)]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AReportHoldsItsTurnUntilTheLastHandlerUnwinds(bool throws)
+    {
+        CancellationToken timeout = TestContext.Current.CancellationToken;
+        RouterOperationQueue queue = new();
+        ReportingPresenter presenter = new();
+        ConcurrentQueue<string> order = new();
+        TaskCompletionSource entered = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        using ManualResetEventSlim resume = new();
+        var failure = new InvalidOperationException();
+        Task<bool>? report = null;
+        presenter.ReconciliationRequested += (_, arguments) =>
+            report = queue.RunReportAsync(arguments, () =>
+            {
+                Assert.True(arguments.HandlersCompleted.IsCompletedSuccessfully);
+                order.Enqueue("report");
+                return ValueTask.CompletedTask;
+            });
+        presenter.ReconciliationRequested += (_, arguments) =>
+        {
+            entered.SetResult();
+            try
+            {
+                resume.Wait(timeout);
+                Assert.False(arguments.HandlersCompleted.IsCompleted);
+                if (throws)
+                    throw failure;
+            }
+            finally
+            {
+                order.Enqueue("unwound");
+            }
+        };
+        presenter.ReconciliationRequested += (_, _) => order.Enqueue("last");
+
+        Task raise = Task.Run(presenter.Report, timeout);
+        await entered.Task.WaitAsync(timeout);
+        Task<int> following = queue.RunAsync(_ =>
+        {
+            order.Enqueue("following");
+            return ValueTask.FromResult(42);
+        }, timeout);
+        try
+        {
+            Assert.NotNull(report);
+            Assert.False(report.IsCompleted);
+            Assert.False(following.IsCompleted);
+            Assert.Empty(order);
+        }
+        finally
+        {
+            resume.Set();
+        }
+
+        if (throws)
+            Assert.Same(failure, await Assert.ThrowsAsync<InvalidOperationException>(() => raise.WaitAsync(timeout)));
+        else
+            await raise.WaitAsync(timeout);
+        Assert.True(await report.WaitAsync(timeout));
+        Assert.Equal(42, await following.WaitAsync(timeout));
+        if (throws)
+            Assert.Equal(["unwound", "report", "following"], order);
+        else
+            Assert.Equal(["unwound", "last", "report", "following"], order);
+    }
+
     [Fact(Timeout = 30_000)]
     public async Task AReportSupersededAfterItsTurnIsGrantedSkipsItsCallbackAndReleasesTheTurn()
     {
@@ -70,35 +140,26 @@ public sealed class RouterOperationQueueTests
         ConcurrentQueue<string> order = new();
         Task<bool>? newer = null;
 
-        // An idle queue grants the turn synchronously. Restoring the captured context
-        // runs this notification before the continuation checks for a newer report.
-        int submitted = 0;
-        AsyncLocal<bool> selectedContext = new(change =>
-        {
-            if (!change.ThreadContextChanged || !change.CurrentValue || Interlocked.Exchange(ref submitted, 1) != 0)
-                return;
-
-            newer = queue.RunReportAsync(() =>
-            {
-                order.Enqueue("newer");
-                return ValueTask.CompletedTask;
-            });
-        });
-
-        Task<bool> selected;
-        selectedContext.Value = true;
-        try
-        {
-            selected = queue.RunReportAsync(() =>
+        // Hold the selected report at its event boundary and submit a newer report before admission.
+        ReportingPresenter presenter = new();
+        Task<bool>? selected = null;
+        presenter.ReconciliationRequested += (_, arguments) =>
+            selected = queue.RunReportAsync(arguments, () =>
             {
                 order.Enqueue("selected");
                 return ValueTask.CompletedTask;
             });
-        }
-        finally
+        presenter.ReconciliationRequested += (_, arguments) =>
         {
-            selectedContext.Value = false;
-        }
+            Assert.False(arguments.HandlersCompleted.IsCompleted);
+            newer = queue.RunReportAsync(CompletedReport(), () =>
+            {
+                order.Enqueue("newer");
+                return ValueTask.CompletedTask;
+            });
+        };
+        presenter.Report();
+        Assert.NotNull(selected);
 
         Task<int> following = queue.RunAsync(_ =>
         {
@@ -119,7 +180,7 @@ public sealed class RouterOperationQueueTests
         CancellationToken timeout = TestContext.Current.CancellationToken;
         RouterOperationQueue queue = new();
         Gate gate = new();
-        Task<bool> active = queue.RunReportAsync(gate.PauseAsync);
+        Task<bool> active = queue.RunReportAsync(CompletedReport(), gate.PauseAsync);
         await gate.Started;
         using var cancellation = new CancellationTokenSource();
         int calls = 0;
@@ -153,12 +214,12 @@ public sealed class RouterOperationQueueTests
             return token;
         }, cancellation.Token);
         await gate.Started;
-        Task<bool> next = queue.RunReportAsync(() => ValueTask.CompletedTask);
+        Task<bool> next = queue.RunReportAsync(CompletedReport(), () => ValueTask.CompletedTask);
         cancellation.Cancel();
 
         // A different router can run while this one is still busy.
         RouterOperationQueue other = new();
-        Assert.True(await other.RunReportAsync(() => ValueTask.CompletedTask).WaitAsync(timeout));
+        Assert.True(await other.RunReportAsync(CompletedReport(), () => ValueTask.CompletedTask).WaitAsync(timeout));
         Assert.False(active.IsCompleted);
         Assert.False(next.IsCompleted);
         gate.Resume();
@@ -180,7 +241,7 @@ public sealed class RouterOperationQueueTests
         }, timeout);
         await gate.Started;
         var reportFailure = new ArgumentException();
-        Task<bool> report = queue.RunReportAsync(() => throw reportFailure);
+        Task<bool> report = queue.RunReportAsync(CompletedReport(), () => throw reportFailure);
         CancellationToken cancelled = new(canceled: true);
         Task<int> interrupted = queue.RunAsync(_ => ValueTask.FromCanceled<int>(cancelled), timeout);
         Task<int> following = queue.RunAsync(_ => ValueTask.FromResult(42), timeout);
@@ -190,8 +251,8 @@ public sealed class RouterOperationQueueTests
         Assert.Same(reportFailure, await Assert.ThrowsAsync<ArgumentException>(() => report.WaitAsync(timeout)));
         await AssertCancelled(interrupted, cancelled);
         Assert.Equal(42, await following.WaitAsync(timeout));
-        await AssertCancelled(queue.RunReportAsync(() => ValueTask.FromCanceled(cancelled)), cancelled);
-        Assert.True(await queue.RunReportAsync(() => ValueTask.CompletedTask).WaitAsync(timeout));
+        await AssertCancelled(queue.RunReportAsync(CompletedReport(), () => ValueTask.FromCanceled(cancelled)), cancelled);
+        Assert.True(await queue.RunReportAsync(CompletedReport(), () => ValueTask.CompletedTask).WaitAsync(timeout));
     }
 
     [Fact(Timeout = 30_000)]
@@ -204,7 +265,7 @@ public sealed class RouterOperationQueueTests
             using var cancellation = new CancellationTokenSource();
             Gate gate = new();
             int calls = 0;
-            Task<bool> active = queue.RunReportAsync(gate.PauseAsync);
+            Task<bool> active = queue.RunReportAsync(CompletedReport(), gate.PauseAsync);
             await gate.Started;
             Task<int> racing = queue.RunAsync(_ => ValueTask.FromResult(Interlocked.Increment(ref calls)),
                 cancellation.Token);
@@ -247,7 +308,7 @@ public sealed class RouterOperationQueueTests
         {
             SynchronizationContext.SetSynchronizationContext(context);
             submitting.Value = true;
-            idleReport = new RouterOperationQueue().RunReportAsync(() =>
+            idleReport = new RouterOperationQueue().RunReportAsync(CompletedReport(), () =>
             {
                 Assert.False(submitting.Value);
                 Assert.NotSame(context, SynchronizationContext.Current);
@@ -263,7 +324,7 @@ public sealed class RouterOperationQueueTests
             caller.Value = "waiting";
             waiting = queue.RunAsync(_ => ValueTask.FromResult(caller.Value), timeout);
             caller.Value = "report";
-            report = queue.RunReportAsync(() =>
+            report = queue.RunReportAsync(CompletedReport(), () =>
             {
                 Assert.NotSame(context, SynchronizationContext.Current);
                 Assert.Equal("report", caller.Value);
@@ -283,6 +344,16 @@ public sealed class RouterOperationQueueTests
         Assert.True(await report.WaitAsync(timeout));
         Assert.Equal("waiting", await waiting.WaitAsync(timeout));
         Assert.False(context.Posted);
+    }
+
+    private static NavigationReconciliationRequestedEventArgs CompletedReport()
+    {
+        ReportingPresenter presenter = new();
+        NavigationReconciliationRequestedEventArgs? report = null;
+        presenter.ReconciliationRequested += (_, arguments) => report = arguments;
+        presenter.Report();
+        Assert.NotNull(report);
+        return report;
     }
 
     private sealed class RecordingContext : SynchronizationContext

@@ -1,3 +1,5 @@
+using AdamE.AppNav.Presentation;
+
 namespace AdamE.AppNav;
 
 internal sealed class RouterOperationQueue
@@ -38,8 +40,11 @@ internal sealed class RouterOperationQueue
     }
 
     // A superseded report returns false without calling the presenter.
-    public async Task<bool> RunReportAsync(Func<ValueTask> report)
+    public async Task<bool> RunReportAsync(
+        NavigationReconciliationRequestedEventArgs arguments,
+        Func<ValueTask> report)
     {
+        ArgumentNullException.ThrowIfNull(arguments);
         ArgumentNullException.ThrowIfNull(report);
 
         Task<bool> turn;
@@ -58,11 +63,14 @@ internal sealed class RouterOperationQueue
             }
         }
 
-        if (!await turn.ConfigureAwait(ConfigureAwaitOptions.ForceYielding))
+        if (!await turn.ConfigureAwait(false))
             return false;
 
         try
         {
+            // Reserve the turn in the handler, but let every synchronous subscriber unwind before admission.
+            await arguments.HandlersCompleted.ConfigureAwait(ConfigureAwaitOptions.ForceYielding);
+
             // A newer report may have arrived between granting this turn and resuming here.
             lock (_gate)
             {

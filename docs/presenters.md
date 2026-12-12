@@ -229,7 +229,7 @@ public sealed class LinesPresenter : INavigationPresenter
         NavigationState after = before.WithWindow(
             window.WithRoot(stack.WithEntries(stack.Entries.Take(_lines.Count))));
         _lastReported = new NavigationReconciliation(before, after, NavigationReconciliationSource.HostBack);
-        handler(this, new NavigationReconciliationRequestedEventArgs(_lastReported));
+        NavigationReconciliationRequestedEventArgs.Raise(this, handler, _lastReported);
     }
 
     public ValueTask ApplyAsync(
@@ -267,10 +267,11 @@ public sealed record PageRoute(string Name) : AppRoute;
 
 ### Reporting a change
 
-- **A presenter raises `ReconciliationRequested` once the surface shows the user's change.** The sender is the presenter, and the arguments hold the reconciliation.
+- **A presenter raises `ReconciliationRequested` once the surface shows the user's change.** Call `NavigationReconciliationRequestedEventArgs.Raise(this, ReconciliationRequested, reconciliation)` once with the whole event delegate. Each call gives all subscribers the same fresh arguments, with the presenter as sender and the reconciliation itself in the arguments.
 - **A presenter reports a change of the user only,** never what it changed itself while it carried out a plan.
 - **A presenter raises its reports one at a time, in the order of the changes,** from whichever thread it works on.
-- **A handler takes note of the reconciliation and returns.** A router does not carry a reconciliation out before its handler returns, and its handler does not throw for one that it cannot carry out: a presenter that raises an event has nothing to do with such an exception.
+- **A handler takes note of the reconciliation and returns.** The router reserves a turn in its handler. It can start reconciling on another thread as soon as the synchronous invocation of the whole delegate ends, even before `Raise` returns. Work after an asynchronous handler yields falls outside that guarantee. Never wait synchronously for work on the router in a handler. That work may be waiting for the handler to return.
+- **A subscriber exception propagates to the presenter.** Later subscribers are skipped. A router that already received the report can still act on it. The router's own handler does not throw for a reconciliation the router cannot carry out.
 - **A router that takes a reconciliation gives it back as a plan of the kind `Reconcile`,** whose target state is the one that was reported and whose reason is the reconciliation's, with a context that has the reconciliation itself, the same one. The presenter [makes sure that the surface shows it](#what-a-presenter-does-for-each-kind-of-plan), and changes nothing. The plan's target state is then the state the next change is reported from.
 - **A router gives the reconciliations of its presenter back in the order in which they were raised,** and gives none back that was raised before one it has already given back. So once the plan of a report has come, the plan of an earlier report does not come any more. A presenter relies on that: after it has carried out the plan of its last report it has no report outstanding, and could not tell a late plan for an earlier report, with a target state the surface shows, from a reconciliation it did not report.
 - **A presenter is not told of a reconciliation that a router does not take.** The surface goes on showing what the user made it show, and the presenter still reports from the last plan it carried out. The next plan that comes, of whatever kind, is carried out from what the surface shows, as every plan is.
@@ -301,7 +302,7 @@ public sealed record PageRoute(string Name) : AppRoute;
 - `new NavigationReconciliation(baseState, targetState, source)` has no reason, and `new NavigationReconciliation(baseState, targetState, source, reason)` gives every part. A `null` state throws `ArgumentNullException` whose `ParamName` is `baseState` or `targetState`, and a source that is not a value of `NavigationReconciliationSource` throws `ArgumentOutOfRangeException` whose `ParamName` is `source`. The arguments are checked in order: the base state, the target state, the source, the reason.
 - A reconciliation is compared by reference: two reconciliations made from the same parts are different reconciliations. Its `ToString` prints only its full type name, and the messages of the exceptions its constructors raise contain neither the reason nor any part of a state; the one for a source that is not a source gives the number that was passed.
 - A reconciliation is a class, not a record, so there is no `with` expression to copy it. It is immutable and safe to share across threads as far as its states are.
-- `new NavigationReconciliationRequestedEventArgs(reconciliation)` makes the arguments of the event. A `null` reconciliation throws `ArgumentNullException` whose `ParamName` is `reconciliation`.
+- `NavigationReconciliationRequestedEventArgs.Raise(sender, handler, reconciliation)` accepts a `null` handler when nobody listens. It still checks `sender` and `reconciliation` in order. A `null` value throws `ArgumentNullException` with the corresponding parameter name.
 
 ### Sources
 

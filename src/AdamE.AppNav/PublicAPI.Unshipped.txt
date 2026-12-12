@@ -244,7 +244,7 @@ AdamE.AppNav.Presentation.NavigationReconciliation.Reason.get -> string?
 AdamE.AppNav.Presentation.NavigationReconciliation.Source.get -> AdamE.AppNav.Presentation.NavigationReconciliationSource
 AdamE.AppNav.Presentation.NavigationReconciliation.TargetState.get -> AdamE.AppNav.State.NavigationState!
 AdamE.AppNav.Presentation.NavigationReconciliationRequestedEventArgs
-AdamE.AppNav.Presentation.NavigationReconciliationRequestedEventArgs.NavigationReconciliationRequestedEventArgs(AdamE.AppNav.Presentation.NavigationReconciliation! reconciliation) -> void
+static AdamE.AppNav.Presentation.NavigationReconciliationRequestedEventArgs.Raise(AdamE.AppNav.Presentation.INavigationPresenter! sender, System.EventHandler<AdamE.AppNav.Presentation.NavigationReconciliationRequestedEventArgs!>? handler, AdamE.AppNav.Presentation.NavigationReconciliation! reconciliation) -> void
 AdamE.AppNav.Presentation.NavigationReconciliationRequestedEventArgs.Reconciliation.get -> AdamE.AppNav.Presentation.NavigationReconciliation!
 AdamE.AppNav.Presentation.NavigationReconciliationSource
 AdamE.AppNav.Presentation.NavigationReconciliationSource.BranchChanged = 3 -> AdamE.AppNav.Presentation.NavigationReconciliationSource

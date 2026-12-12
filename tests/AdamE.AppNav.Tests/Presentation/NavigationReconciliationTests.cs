@@ -157,18 +157,39 @@ public sealed class NavigationReconciliationTests
     }
 
     [Fact]
-    public void TheArgumentsOfTheEventKeepTheReconciliation()
+    public void EachRaiseGivesAllHandlersTheSameFreshArguments()
     {
+        var presenter = new ReportingPresenter();
         var reconciliation = new NavigationReconciliation(
             Stack("home", "item-1"), Stack("home"), NavigationReconciliationSource.HostBack);
+        List<NavigationReconciliationRequestedEventArgs> received = [];
+        EventHandler<NavigationReconciliationRequestedEventArgs> handler = (sender, arguments) =>
+        {
+            Assert.Same(presenter, sender);
+            Assert.Same(reconciliation, arguments.Reconciliation);
+            Assert.False(arguments.HandlersCompleted.IsCompleted);
+            received.Add(arguments);
+        };
+        handler += (_, arguments) => Assert.Same(received[^1], arguments);
 
-        var arguments = new NavigationReconciliationRequestedEventArgs(reconciliation);
+        NavigationReconciliationRequestedEventArgs.Raise(presenter, handler, reconciliation);
+        NavigationReconciliationRequestedEventArgs.Raise(presenter, handler, reconciliation);
 
-        Assert.Same(reconciliation, arguments.Reconciliation);
-        Assert.Equal(
-            "reconciliation",
-            Assert.Throws<ArgumentNullException>(
-                () => new NavigationReconciliationRequestedEventArgs(null!)).ParamName);
+        Assert.Equal(2, received.Count);
+        Assert.NotSame(received[0], received[1]);
+        Assert.All(received, arguments => Assert.True(arguments.HandlersCompleted.IsCompletedSuccessfully));
+    }
+
+    [Fact]
+    public void RaiseChecksTheSenderAndReconciliationEvenWithoutListeners()
+    {
+        var presenter = new ReportingPresenter();
+        presenter.Report();
+
+        Assert.Equal("sender", Assert.Throws<ArgumentNullException>(
+            () => NavigationReconciliationRequestedEventArgs.Raise(null!, null, null!)).ParamName);
+        Assert.Equal("reconciliation", Assert.Throws<ArgumentNullException>(
+            () => NavigationReconciliationRequestedEventArgs.Raise(presenter, null, null!)).ParamName);
     }
 
     private static NavigationState Stack(params string[] ids)

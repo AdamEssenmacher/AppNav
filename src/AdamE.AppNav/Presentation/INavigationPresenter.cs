@@ -76,7 +76,8 @@ public interface INavigationPresenter
     /// state of the last plan the presenter carried out, and the whole state the surface now shows. It raises it for
     /// a change of the user only, never for what it changed itself while it carried out a plan. It raises its
     /// reports one at a time, in the order of the changes, from whichever thread it works on. The sender is the
-    /// presenter, and the arguments are never <see langword="null"/>.
+    /// presenter, and the arguments are never <see langword="null"/>. The presenter must call
+    /// <see cref="NavigationReconciliationRequestedEventArgs.Raise"/> once with the whole event delegate.
     /// </para>
     /// <para>
     /// A presenter raises no report while it carries out a plan. In that time the surface is the presenter's: it
@@ -87,9 +88,10 @@ public interface INavigationPresenter
     /// user's change as well, and throws.
     /// </para>
     /// <para>
-    /// A router listens to the event of its presenter. Its handler takes note of the reconciliation and returns: it
-    /// does not carry the reconciliation out before it returns, and does not throw for one that it cannot carry
-    /// out, since a presenter that raises an event has nothing to do with such an exception. A router that takes a
+    /// A router listens to the event of its presenter. Its handler queues the reconciliation and returns without
+    /// throwing for one that it cannot carry out. The router waits until the synchronous invocation of the event
+    /// has ended before carrying out that report, even on another thread. Handlers must not synchronously wait
+    /// for work on the router, since the report can already hold the next turn. A router that takes a
     /// reconciliation gives it back to the presenter as a plan of the kind
     /// <see cref="Planning.NavigationPlanKind.Reconcile"/>, whose target state is the one that was reported, with a
     /// context that has the reconciliation itself, the same one. A presenter is not told of a reconciliation that a
