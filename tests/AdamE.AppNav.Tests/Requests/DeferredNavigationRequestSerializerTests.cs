@@ -235,7 +235,8 @@ public sealed class DeferredNavigationRequestSerializerTests
     {
         var error = Assert.Throws<FormatException>(() => Serializer.Deserialize(Snapshot.Replace(oldText, newText)));
         Assert.Null(error.InnerException);
-        Assert.DoesNotContain("private", error.ToString());
+        // ToString() includes stack trace paths that can contain "private" even for a sanitized error.
+        Assert.DoesNotContain("private", error.Message, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]
