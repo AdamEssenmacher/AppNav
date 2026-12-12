@@ -1,0 +1,109 @@
+namespace AdamE.AppNav;
+
+internal sealed class RouterOperationQueue
+{
+    private readonly Lock _gate = new();
+    private readonly LinkedList<TaskCompletionSource> _waiting = new();
+    private TaskCompletionSource<bool>? _pendingReport;
+    private bool _busy;
+
+    public async Task<TResult> RunAsync<TResult>(
+        Func<CancellationToken, ValueTask<TResult>> operation,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(operation);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        LinkedListNode<TaskCompletionSource>? node = null;
+        lock (_gate)
+        {
+            if (_busy)
+                node = _waiting.AddLast(new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously));
+            else
+                _busy = true;
+        }
+
+        try
+        {
+            // Even an idle queue runs the callback asynchronously in the caller's execution context.
+            Task turn = node?.Value.Task ?? Task.CompletedTask;
+            await turn.WaitAsync(cancellationToken).ConfigureAwait(ConfigureAwaitOptions.ForceYielding);
+            cancellationToken.ThrowIfCancellationRequested();
+            return await operation(cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            Release(node);
+        }
+    }
+
+    // A superseded report returns false without calling the presenter.
+    public async Task<bool> RunReportAsync(Func<ValueTask> report)
+    {
+        ArgumentNullException.ThrowIfNull(report);
+
+        Task<bool> turn;
+        lock (_gate)
+        {
+            if (_busy)
+            {
+                _pendingReport?.SetResult(false);
+                _pendingReport = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+                turn = _pendingReport.Task;
+            }
+            else
+            {
+                _busy = true;
+                turn = Task.FromResult(true);
+            }
+        }
+
+        if (!await turn.ConfigureAwait(ConfigureAwaitOptions.ForceYielding))
+            return false;
+
+        try
+        {
+            // A newer report may have arrived between granting this turn and resuming here.
+            lock (_gate)
+            {
+                if (_pendingReport is not null)
+                    return false;
+            }
+
+            await report().ConfigureAwait(false);
+            return true;
+        }
+        finally
+        {
+            Release(null);
+        }
+    }
+
+    private void Release(LinkedListNode<TaskCompletionSource>? node)
+    {
+        lock (_gate)
+        {
+            // Cancellation removes a waiter. Once detached, it owns the turn even if WaitAsync threw.
+            if (node?.List is not null)
+            {
+                _waiting.Remove(node);
+                return;
+            }
+
+            if (_pendingReport is { } report)
+            {
+                _pendingReport = null;
+                report.SetResult(true);
+            }
+            else if (_waiting.First is { } next)
+            {
+                _waiting.RemoveFirst();
+                next.Value.SetResult();
+            }
+            else
+            {
+                _busy = false;
+            }
+        }
+    }
+}

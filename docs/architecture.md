@@ -77,6 +77,14 @@ Back, reconciliation and refresh also go through `ApplyAsync`, each as a plan of
 
 Request transformers and request policies run for none of these: the router resolves no request to a route for them.
 
+## Operation queue
+
+The internal `RouterOperationQueue` runs one operation at a time per router. It schedules callbacks asynchronously, even when idle. A callback can start on another thread before the caller returns. When the router connects to the presenter, it must therefore ensure that [its event handler returns before reconciliation begins](presenters.md#reporting-a-change). The queue waits for the callback to finish before starting the next operation.
+
+Ordinary operations (navigation, Back and refresh) run in the order queued. A waiting [presenter report](presenters.md#what-the-user-changes) takes the next turn even ahead of ordinary operations queued earlier, because the surface already shows the change. If a report is waiting at the end of every turn, ordinary operations can wait indefinitely. Each new report replaces any waiting report. The queue also skips a selected report if a newer one is waiting at the final check before its callback starts. For each skipped report, `RunReportAsync` returns `false` without running its callback or reporting a failure. A new report never interrupts a running operation.
+
+Cancellation before queuing or while waiting prevents an ordinary operation's callback from running. The queue checks the token again when the operation gets its turn. Once the callback starts, it decides how to handle cancellation. The queue preserves a successful result even if the token was cancelled.
+
 ## Layers
 
 The core library's layers, in the order they are built; each builds mainly on those above it. Back navigation and route-entry leases are the exception: they come after the router and extend it, and the router gains its Back operation and its lease handling when they land. The [roadmap](roadmap.md) follows this order.
