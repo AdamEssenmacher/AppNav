@@ -4,6 +4,8 @@ Diagnostics report what happens while an operation is carried out, as a series o
 
 An app can subscribe to events on a `NavigationDiagnostics`, give it a logger and listen to AppNav's activity source. The internal request pipeline writes [transformer and policy events](#transformer-and-policy-events) and [redirect events](#redirect-events). The resolver writes [route matching events](#route-matching-events). The [router example](router.md#navigate-to-a-route-or-a-link) shows how to receive events during a navigation.
 
+[Replaying through the router](requests.md#replay-through-the-router-after-a-restart) starts a separate navigation for each call to `NavigateAsync`. Its events include the policy calls and any redirects. An operation can complete after a redirect to sign-in, so completion alone cannot tell you whether the store still holds the request. The standalone replayer emits no events for leases or acknowledgements.
+
 ## The event
 
 A `NavigationDiagnosticEvent` is one thing that happened. It says what happened with its kind, which operation it belongs to with its operation id, and how much it matters with its severity.
@@ -55,7 +57,7 @@ Console.WriteLine(planned);          // AdamE.AppNav.Diagnostics.NavigationDiagn
 
 ## Kinds and phases
 
-A `NavigationDiagnosticEventKind` says what an event reports, and belongs to one `NavigationDiagnosticPhase`. These are the kinds for the steps of a navigation that the library has so far.
+A `NavigationDiagnosticEventKind` says what an event reports, and belongs to one `NavigationDiagnosticPhase`. The table lists the kinds the library reports.
 
 | Kind | Number | Phase | The event reports that |
 | --- | --- | --- | --- |

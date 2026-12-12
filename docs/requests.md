@@ -233,6 +233,32 @@ The first colon separates the type from the case-sensitive key name. Version 1 s
 
 `Deserialize` throws `FormatException` for unsupported versions, missing, extra or duplicate fields, invalid selected values and targets that are no longer canonical. Application route functions can also throw. Use trusted storage, protect its contents from disclosure or modification and bound the input size before reading. Deserialization runs application route functions and restores the recorded request source. Recheck access on replay and clear pending requests when the user changes.
 
+### Replay through the router after a restart
+
+Use the same store for the [access gate](access-gate.md) and replay. For a durable queue, have the store call `Serialize` inside `EnqueueAsync` and commit the entry before returning. Waiting until shutdown to save an in-memory queue would lose requests on a crash. On restart, call `Deserialize` with the current route table and key selection to supply the requests of a lease in queue order. If a snapshot is invalid, handle it in the store before replay, for example by setting it aside for migration.
+
+The host supplies `store`, `evaluator`, `routes`, `planner` and `presenter`. Keep the [router](router.md) alive for the surface's lifetime. Start replay after the current user's access is known, outside any operation the router is running.
+
+```csharp
+using AdamE.AppNav;
+using AdamE.AppNav.Policies;
+using AdamE.AppNav.Requests;
+
+var gate = new AccessGateNavigationPolicy(evaluator, store);
+await using var router = RouterNavigatorFactory.Create(routes, planner, presenter,
+    new RouterNavigatorFactoryOptions { RequestPolicies = [gate] });
+
+await DeferredNavigationRequestReplayer.ReplayAsync(store, async (request, token) =>
+{
+    await router.NavigateAsync(request, token);
+    return true;
+}, cancellationToken);
+```
+
+The router matches the restored URI and checks access again. A successful redirect to sign-in also returns `true` here. For `DeferAndRedirect`, the gate has already queued a new deferral. Give that entry a fresh identity even when it replaces an equivalent request in place. Acknowledge only the identity held by the lease, so the replacement survives. With a plain `Redirect` there is no replacement.
+
+If presentation fails, the exception stops replay and the entry stays queued. Retry when the surface is ready. A crash after presentation but before acknowledgement can also lead to a retry, so make repeated navigation safe.
+
 ## The numbers of the values
 
 `Unknown` and `Auto` are zero, so a request whose maker says nothing has them. The numbers of these values are not a storage format: nothing in the library stores a source or a disposition by its number, and code that stores one should store its name. The numbers are still fixed once released, because a value is compiled into the code that uses it: a new value takes a number that none has had, and none is renumbered.
