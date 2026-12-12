@@ -12,6 +12,7 @@ public sealed class RouterNavigatorFactoryOptions
     /// <summary>
     /// Gets or initializes the state the first navigation starts from. The default is
     /// <see cref="NavigationState.Empty"/>. Creating the router neither presents this state nor records it in history.
+    /// Call <see cref="IRouterNavigator.RefreshAsync"/> once the surface is ready to show it.
     /// </summary>
     public NavigationState InitialState { get; init; } = NavigationState.Empty;
 

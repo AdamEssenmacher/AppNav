@@ -33,6 +33,10 @@ internal static class NavigationDiagnosticPhases
             NavigationDiagnosticEventKind.OperationCompleted or
             NavigationDiagnosticEventKind.OperationFailed =>
                 NavigationDiagnosticPhase.Operation,
+            NavigationDiagnosticEventKind.RefreshStarted or
+            NavigationDiagnosticEventKind.RefreshCompleted or
+            NavigationDiagnosticEventKind.RefreshFailed =>
+                NavigationDiagnosticPhase.Refresh,
             NavigationDiagnosticEventKind.DiagnosticObserverFailed =>
                 NavigationDiagnosticPhase.Diagnostics,
             _ => null,

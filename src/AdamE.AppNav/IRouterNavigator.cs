@@ -44,4 +44,20 @@ public interface IRouterNavigator : IAsyncDisposable
     /// request or plan.
     /// </exception>
     Task<NavigationResult> NavigateAsync(RouterNavigationRequest request, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Queues presentation of the entire state current when the turn begins. Call this after attaching
+    /// or recreating a surface to show the initial or latest state. No request or planner runs.
+    /// </summary>
+    /// <remarks>
+    /// State and history remain unchanged. On failure the presenter restores what the surface showed
+    /// before the call, which can be empty or stale. The host decides when to retry.
+    /// </remarks>
+    /// <param name="cancellationToken">
+    /// Cancels the wait and is passed to the presenter. Successful presentation wins over late cancellation.
+    /// </param>
+    /// <returns>A task that completes when presentation succeeds or propagates the failure.</returns>
+    /// <exception cref="ObjectDisposedException">The router has started disposal.</exception>
+    /// <exception cref="OperationCanceledException">The operation observed cancellation.</exception>
+    Task RefreshAsync(CancellationToken cancellationToken = default);
 }

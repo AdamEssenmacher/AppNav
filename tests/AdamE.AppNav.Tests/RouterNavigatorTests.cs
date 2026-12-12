@@ -12,7 +12,7 @@ using Keys = AdamE.AppNav.Diagnostics.NavigationDiagnosticDataKeys;
 
 namespace AdamE.AppNav.Tests;
 
-public sealed class RouterNavigatorTests
+public sealed partial class RouterNavigatorTests
 {
     private static readonly RouteMetadataKey<int> Step = new("step");
     private static readonly RouteTable Routes = new RouteTableBuilder()

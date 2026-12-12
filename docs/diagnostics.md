@@ -55,7 +55,7 @@ Console.WriteLine(planned);          // AdamE.AppNav.Diagnostics.NavigationDiagn
 
 ## Kinds and phases
 
-A `NavigationDiagnosticEventKind` says what an event reports, and belongs to one `NavigationDiagnosticPhase`. These are the kinds for the steps of a navigation that the library has so far. The kinds for a redirect, a Back, a reconciliation, a refresh and deferred navigation come with the code that reports them.
+A `NavigationDiagnosticEventKind` says what an event reports, and belongs to one `NavigationDiagnosticPhase`. These are the kinds for the steps of a navigation that the library has so far. The kinds for a redirect, a Back, a reconciliation and deferred navigation come with the code that reports them.
 
 | Kind | Number | Phase | The event reports that |
 | --- | --- | --- | --- |
@@ -79,10 +79,13 @@ A `NavigationDiagnosticEventKind` says what an event reports, and belongs to one
 | `OperationStarted` | 600 | `Operation` | a queued operation began its turn |
 | `OperationCompleted` | 601 | `Operation` | an operation succeeded |
 | `OperationFailed` | 602 | `Operation` | an operation failed, including by cancellation |
+| `RefreshStarted` | 900 | `Refresh` | the router is about to reapply its current state |
+| `RefreshCompleted` | 901 | `Refresh` | the presenter reapplied the current state |
+| `RefreshFailed` | 902 | `Refresh` | a refresh failed, including by cancellation |
 | `DiagnosticObserverFailed` | 1000 | `Diagnostics` | an observer of diagnostic events threw while it was given an event |
 
 - **No kind has the number 0,** so that a kind that was never set is not taken for one: an event cannot be made with it.
-- **The phases are** `RequestTransformation` 1, `RouteMatching` 2, `RequestPolicy` 3, `Planning` 4, `Presentation` 5, `Operation` 6 and `Diagnostics` 10. No phase has the number 0 either.
+- **The phases are** `RequestTransformation` 1, `RouteMatching` 2, `RequestPolicy` 3, `Planning` 4, `Presentation` 5, `Operation` 6, `Refresh` 9 and `Diagnostics` 10. No phase has the number 0 either.
 - **A failure of a step includes a cancellation.** A step that stops because the operation was cancelled throws, and is reported as failed.
 - **The presentation kinds are for a plan of whatever kind:** a navigation, a Back, a reconciliation or a refresh.
 - The numbers of the kinds and of the phases are fixed once released; code that stores one should store its name. A kind that is added takes a number that none has had.
@@ -117,15 +120,18 @@ The data of an event is a dictionary from a name to a value. `NavigationDiagnost
 
 ### Router events
 
-The router starts a diagnostic operation when the [queue](architecture.md#operation-queue) runs the request. A request rejected before queuing or cancelled before its callback starts has no operation events or activity because the router ran no work for it. Every event in a turn shares the same opaque operation id, also available on the planning and presentation contexts and, on success, on the result and history entry.
+The router starts a diagnostic operation when the [queue](architecture.md#operation-queue) runs the request. A request rejected before queuing or cancelled before its callback starts has no operation events or activity because the router ran no work for it. Every event in a turn shares the same opaque operation id, also available on the contexts passed to callbacks and, for a commit, on the result and any retained history entry.
 
 | Step | Start (`Debug`) | Success (`Information`) | Failure (`Error`) |
 | --- | --- | --- | --- |
-| Navigation | `OperationStarted` | `OperationCompleted` | `OperationFailed` |
+| Operation | `OperationStarted` | `OperationCompleted` | `OperationFailed` |
+| Refresh | `RefreshStarted` | `RefreshCompleted` | `RefreshFailed` |
 | Planning | `PlanningStarted` | `PlanningCompleted` | `PlanningFailed` |
 | Presentation | `PresentationStarted` | `PresentationCompleted` | `PresentationFailed` |
 
-`OperationStarted` includes the original request source and disposition. Planning events include the resolved route type. Planning completion, all presentation events and operation completion include the plan kind and contextual fallback flag. Failures include the exception type. The router publishes state and history before either completion event for presentation or the operation.
+For a [refresh](router.md#show-the-current-state), the router emits `OperationStarted` and `RefreshStarted` before presentation, followed on success by `RefreshCompleted` and `OperationCompleted` after the presentation events. All six events for a successful refresh carry the plan kind `Refresh` and a false contextual fallback flag. There is no request, planning event or commit. Failure events include the exception type.
+
+For navigation, `OperationStarted` includes the original request source and disposition. Planning events include the resolved route type. Planning completion, all presentation events and operation completion include the plan kind and contextual fallback flag. Failures include the exception type. The router publishes state and history before either completion event for presentation or the operation.
 
 The router checks for cancellation after constructing each context and before the start event for that call. If an observer cancels during that event, the callback receives the cancelled token. An invalid plan counts as a planning failure. A cancellation between calls or an exception constructing a context fails the operation without reporting a failure for a call that never started.
 

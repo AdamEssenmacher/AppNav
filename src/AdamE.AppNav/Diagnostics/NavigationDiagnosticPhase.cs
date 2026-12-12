@@ -43,6 +43,11 @@ public enum NavigationDiagnosticPhase
     Operation = 6,
 
     /// <summary>
+    /// Reapplying the entire current state to the navigation surface.
+    /// </summary>
+    Refresh = 9,
+
+    /// <summary>
     /// The diagnostics themselves, as an observer that failed.
     /// </summary>
     Diagnostics = 10,

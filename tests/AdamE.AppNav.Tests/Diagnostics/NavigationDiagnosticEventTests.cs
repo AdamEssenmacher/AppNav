@@ -234,6 +234,9 @@ public sealed class NavigationDiagnosticEventTests
     [InlineData(NavigationDiagnosticEventKind.OperationStarted, 600, NavigationDiagnosticPhase.Operation)]
     [InlineData(NavigationDiagnosticEventKind.OperationCompleted, 601, NavigationDiagnosticPhase.Operation)]
     [InlineData(NavigationDiagnosticEventKind.OperationFailed, 602, NavigationDiagnosticPhase.Operation)]
+    [InlineData(NavigationDiagnosticEventKind.RefreshStarted, 900, NavigationDiagnosticPhase.Refresh)]
+    [InlineData(NavigationDiagnosticEventKind.RefreshCompleted, 901, NavigationDiagnosticPhase.Refresh)]
+    [InlineData(NavigationDiagnosticEventKind.RefreshFailed, 902, NavigationDiagnosticPhase.Refresh)]
     [InlineData(NavigationDiagnosticEventKind.DiagnosticObserverFailed, 1000, NavigationDiagnosticPhase.Diagnostics)]
     public void EveryKindHasItsNumberAndItsPhase(
         NavigationDiagnosticEventKind kind, int number, NavigationDiagnosticPhase phase)
@@ -252,7 +255,7 @@ public sealed class NavigationDiagnosticEventTests
     {
         NavigationDiagnosticEventKind[] kinds = Enum.GetValues<NavigationDiagnosticEventKind>();
 
-        Assert.Equal(21, kinds.Length);
+        Assert.Equal(24, kinds.Length);
         Assert.All(
             kinds,
             kind => Assert.Equal(
@@ -288,6 +291,7 @@ public sealed class NavigationDiagnosticEventTests
     [InlineData(NavigationDiagnosticPhase.Planning, 4)]
     [InlineData(NavigationDiagnosticPhase.Presentation, 5)]
     [InlineData(NavigationDiagnosticPhase.Operation, 6)]
+    [InlineData(NavigationDiagnosticPhase.Refresh, 9)]
     [InlineData(NavigationDiagnosticPhase.Diagnostics, 10)]
     public void TheNumbersOfThePhasesAreFixed(NavigationDiagnosticPhase phase, int number)
     {
@@ -296,9 +300,9 @@ public sealed class NavigationDiagnosticEventTests
     }
 
     [Fact]
-    public void ThereAreSevenPhases()
+    public void ThereAreEightPhases()
     {
-        Assert.Equal(7, Enum.GetValues<NavigationDiagnosticPhase>().Length);
+        Assert.Equal(8, Enum.GetValues<NavigationDiagnosticPhase>().Length);
     }
 
     // The names of the data keys are fixed, and no two keys have the same name.

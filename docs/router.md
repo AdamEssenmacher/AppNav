@@ -78,6 +78,18 @@ Omit the options argument to use the defaults. The factory copies each list in o
 | `MaxHistoryEntries` | 128 | Number of recent commits to retain. Zero disables history. |
 | `Diagnostics` | A new instance with safe redaction | Supply an instance to [subscribe to events or configure logging](diagnostics.md). |
 
+## Show the current state
+
+Creating a router leaves the surface alone. To show `InitialState` before any navigation, call `RefreshAsync` after the host attaches the surface.
+
+```csharp
+await router.RefreshAsync();
+```
+
+Call it again whenever the host recreates the surface. A refresh waits its turn alongside navigations and uses the state committed when that turn begins. The router passes the same state instance as both the target of a `Refresh` plan and the current state in the presentation context. The presenter shows the entire state anew, even on an empty surface. No transformer, matcher, policy or planner runs.
+
+A refresh never changes `CurrentState` or `History`. If presentation fails or observes cancellation, the presenter restores what was on the surface when it started. **A recreated surface can therefore remain blank or stale.** The failure reaches the host, which decides when to retry. For example, show an error with a retry action that calls `RefreshAsync` once the surface is ready. The router never retries automatically. A retry takes a new turn and shows any intervening commit. If the presenter succeeds despite cancellation, the refresh succeeds.
+
 ## Outcomes and lifetime
 
 `NavigateAsync` returns a [result](architecture.md#results-and-history) only on success. The planner receives the final resolved route and metadata. The presenter receives the plan and the state as it was before the operation. Once the presenter succeeds, the router publishes the plan's target state and the new history together, even if the token has since been cancelled. Each read of `CurrentState` or `History` gives an immutable snapshot. A commit can fall between separate reads. Use `result.CommittedState` for the outcome of a particular operation.
@@ -88,4 +100,4 @@ Use `await using` or await `DisposeAsync()` when the host finishes with the surf
 
 Callbacks can run on any thread. The presenter handles UI dispatch. A callback, including a diagnostics observer, must never wait for disposal or another operation on the same router. Both would wait for that callback to return.
 
-The public router currently handles navigation requests. Refresh, presenter reports and Back are [planned separately](roadmap.md).
+Presenter reports and Back are [planned separately](roadmap.md).
