@@ -9,6 +9,7 @@ AppNav is under construction, and nothing is published yet. Guides and API docum
 - [Navigation state](navigation-state.md): route entries, the leaves of the state, each one occurrence of a route with its metadata and an id, stacks of them, branch hosts, such as tabs, split layouts of two columns, modals and windows, the state that holds them, with the rules that make a state valid, and how to make a changed copy of each.
 - [Planning](planning.md): the navigation plan, which holds the state an operation is to lead to, and the planner that makes one, with what it is given.
 - [Presentation transactions](presentation-transactions.md) describes the internal engine for attaching a surface, verifying a render, rolling back and handling native gestures.
+- [Screen hosting](screen-hosting.md) describes how the internal host shares models across native screens and releases each mount safely.
 - [Presenters](presenters.md): the presenter, which shows navigation state on the navigation surface of a host, what it does for each kind of plan, what it is given, and how it reports what the user changes on the surface directly.
 - [Request policies](policies.md): the policy, which lets a request go on, as it is or with a part changed, sends it somewhere else or refuses it, once its route is known, with what it is given.
 - [Request transformers](transformers.md): the transformer, which changes a request before it is matched to a route, with what it is given.
