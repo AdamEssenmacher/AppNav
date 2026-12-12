@@ -8,7 +8,7 @@ An `AccessGateNavigationPolicy` is made from an `INavigationAccessEvaluator`, wh
 
 This evaluator sends every request to the sign-in screen while no user is signed in. A request from outside the app, such as a link, is kept, so that it can be replayed once the user has signed in, and a request from inside the app is dropped. The sources are grouped [as the requests guide groups them](requests.md#sources).
 
-The example exercises the policy only: it calls the gate itself, as a router does in an app, and carries out no navigation. In an app the replay gives each request of the lease to the router, which runs the gate, and [acknowledges the request only when that navigation succeeds](requests.md#keeping-requests-for-later). A request that is not acknowledged stays in the store and is replayed again. The example acknowledges the link where an app would, after the navigation.
+For a host that uses the router, see [replay after a restart](requests.md#replay-through-the-router-after-a-restart). The example below exercises the policy only: it calls the gate itself, as a router does in an app, and carries out no navigation. In an app the replay gives each request of the lease to the router, which runs the gate, and [acknowledges the request only when that navigation succeeds](requests.md#keeping-requests-for-later). A request that is not acknowledged stays in the store and is replayed again. The example acknowledges the link where an app would, after the navigation.
 
 ```csharp
 using AdamE.AppNav;
