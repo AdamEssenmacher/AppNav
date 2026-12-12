@@ -616,3 +616,15 @@ AdamE.AppNav.RouterNavigatorFactoryOptions.BackNavigator.get -> AdamE.AppNav.Bac
 AdamE.AppNav.RouterNavigatorFactoryOptions.BackNavigator.init -> void
 AdamE.AppNav.RouterNavigatorFactoryOptions.BackPolicies.get -> System.Collections.Generic.IReadOnlyList<AdamE.AppNav.Back.IBackPolicy!>!
 AdamE.AppNav.RouterNavigatorFactoryOptions.BackPolicies.init -> void
+AdamE.AppNav.Leases.RouteEntryLease
+AdamE.AppNav.Leases.RouteEntryLease.Close() -> void
+AdamE.AppNav.Leases.RouteEntryLease.Entry.get -> AdamE.AppNav.State.RouteEntry!
+AdamE.AppNav.Leases.RouteEntryLease.IsRetired.get -> bool
+AdamE.AppNav.Leases.RouteEntryLease.Own(System.Func<System.Threading.Tasks.ValueTask>! release) -> void
+AdamE.AppNav.Leases.RouteEntryLease.Released.get -> System.Threading.Tasks.Task!
+AdamE.AppNav.Leases.RouteEntryLease.Retire() -> void
+AdamE.AppNav.Leases.RouteEntryLease.RetiredToken.get -> System.Threading.CancellationToken
+AdamE.AppNav.Leases.RouteEntryLease.Track(System.Threading.Tasks.Task! work) -> void
+AdamE.AppNav.Leases.RouteEntryLease.TryAttach(out System.IDisposable? attachment) -> bool
+AdamE.AppNav.Leases.RouteEntryLeases
+AdamE.AppNav.Leases.RouteEntryLeases.GetOrOpen(string! entryId, out bool opened, AdamE.AppNav.Leases.RouteEntryLease? parent = null) -> AdamE.AppNav.Leases.RouteEntryLease!

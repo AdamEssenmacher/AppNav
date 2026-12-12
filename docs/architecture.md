@@ -121,7 +121,7 @@ If cancellation, navigation or acknowledgement ends replay with an exception, la
 
 A request deferred again during replay can still navigate successfully if the [access gate](access-gate.md) redirects it to another route. The store then keeps the request the gate enqueued during the replay. Where that is the replayed request as it was kept, it takes that one's place, and acknowledging removes nothing. Where a transformer or a policy before the gate made it another request to the store, acknowledging removes the original, and the changed request stays queued.
 
-A **route-entry lease** (`RouteEntryLease`) owns what one route entry borrows, such as a view model, a dependency-injection scope or a subscription, for as long as that entry is part of the state. The core retires a lease when its entry leaves: a commit drops the entry, the navigation that introduced it ends without committing, the application or a parent lease retires it, or the router shuts down. It releases the lease only once the code that opened it has closed it and no native artifact, child lease or tracked work still holds it.
+A [**route-entry lease**](route-entry-leases.md) (`RouteEntryLease`) owns what one route entry borrows, such as a view model, a dependency-injection scope or a subscription, for as long as that entry is part of the state. The core retires a lease when its entry leaves: a commit drops the entry, the navigation that introduced it ends without committing, the application or a parent lease retires it, or the router shuts down. It releases the lease only once the code that opened it has closed it and no native artifact, child lease or tracked work still holds it.
 
 ## Packages
 
