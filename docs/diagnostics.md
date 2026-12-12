@@ -2,7 +2,7 @@
 
 Diagnostics report what happens while an operation is carried out, as a series of events that tests, logs and tracing can read. [The path of one navigation](architecture.md#the-path-of-one-navigation) says where they come from. This page describes [the event](#the-event), its [kinds and phases](#kinds-and-phases), the names of its [data](#data), [what is written of an event](#what-is-written-of-an-event), [how to observe events](#observing-events) and [logging and tracing](#logging-and-tracing). The types are in the `AdamE.AppNav.Diagnostics` namespace.
 
-An app can subscribe to events on a `NavigationDiagnostics`, give it a logger and listen to AppNav's activity source. The router that will start operations and write events is still to come. There is no public way to start an operation or write an event on a `NavigationDiagnostics`, so the examples below set up logging and tracing without producing any navigation events.
+An app can subscribe to events on a `NavigationDiagnostics`, give it a logger and listen to AppNav's activity source. The internal request resolver writes [route matching events](#route-matching-events). The public router is still to come. There is no public way to start an operation or write an event on a `NavigationDiagnostics`, so the examples below set up logging and tracing without producing any navigation events.
 
 ## The event
 
@@ -111,6 +111,20 @@ The data of an event is a dictionary from a name to a value. `NavigationDiagnost
 - **Some values are texts the app chose:** a reason and the id of a window. A reason is to be fixed words, which is a rule for the code that writes it, and nothing checks it.
 - **The others hold no value of a route:** the names of types, a template, a code, a duration, a flag and the values of the library's own enums.
 - The names are compared ordinally and case-sensitively, and are fixed once released.
+
+### Route matching events
+
+The internal resolver writes `RouteMatchingStarted` with the transformed request's `Uri.OriginalString` under `Uri`, which [safe mode](#what-is-written-of-an-event) removes. One event follows for the [result of matching](routing.md#when-a-match-fails).
+
+| Outcome | Event | Data keys |
+| --- | --- | --- |
+| A route matched | `RouteMatched` | `RouteTemplate`, `RouteType` |
+| No template matched and a fallback was supplied | `RouteFallbackSelected` | `RouteDiagnosticCode`, `RouteType` |
+| No template matched and there was no fallback | `RouteNotMatched` | `RouteDiagnosticCode` |
+| A value was invalid | `RouteMatchingFailed` | `RouteDiagnosticCode`, `RouteTemplate` |
+| Matching threw | `RouteMatchingFailed` | `ExceptionType` |
+
+A typed target skips matching. A [policy](policies.md#the-policy) that keeps the target causes no further matching events.
 
 ## What is written of an event
 

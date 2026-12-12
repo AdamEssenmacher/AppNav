@@ -58,6 +58,21 @@ public sealed partial class NavigationDiagnostics
             }
         }
 
+        internal string OperationId => _operationId;
+
+        internal bool MayHaveOutputs
+        {
+            get
+            {
+                // Only publication calls Logger.IsEnabled, once and under the guard against recursive writes.
+                if (_owner.Logger is not null || _activity is { IsAllDataRequested: true, IsStopped: false })
+                    return true;
+
+                lock (_owner._gate)
+                    return !_owner._registrations.IsEmpty;
+            }
+        }
+
         internal void Write(NavigationDiagnosticEvent diagnosticEvent)
         {
             ArgumentNullException.ThrowIfNull(diagnosticEvent);
