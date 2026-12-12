@@ -80,9 +80,9 @@ A link, a route and metadata can carry values that are private to the user. So a
 
 ## Sources
 
-A `NavigationRequestSource` says where a request came from.
+A `NavigationRequestSource` identifies the origin of a navigation request or a host operation.
 
-| Source | The request came from |
+| Source | Origin |
 | --- | --- |
 | `Unknown` | somewhere the caller did not name. It is the default value |
 | `InAppCommand` | the app's own code or UI, as when the user taps a button |
@@ -90,12 +90,12 @@ A `NavigationRequestSource` says where a request came from.
 | `Push` | the user acting on a push notification |
 | `QrCode` | a scanned QR code |
 | `Test` | a test or a test helper |
-| `HostReconciliation` | the router, taking in a change the user made directly on the navigation surface, such as a swipe back, which the host already shows |
-| `HostBack` | the router, for a Back that the host started, such as a system Back gesture |
+| `HostReconciliation` | a [presenter report](router.md#presenter-reports) of a change the surface already shows, such as a swipe back |
+| `HostBack` | a Back the host asks the router to plan from the current state |
 
-- The app names the source of each request it makes. `HostReconciliation` and `HostBack` are for the requests the router makes itself.
+- The app names the source of each request it makes. The router reserves `HostReconciliation` and `HostBack` for recording host operations. Neither operation creates a `RouterNavigationRequest`. Supplying either source to `NavigateAsync` throws `ArgumentException`.
 - The source is for the code that decides what to do with a request. A policy can treat a link from outside the app differently from a command inside it, and diagnostics and history record it.
-- The sources fall into three groups. `InAppCommand` and `Test` are inside the app: such a request continues from where the user is. `Unknown`, `AppLink`, `Push` and `QrCode` are outside it, where nothing can be assumed about what the app shows. `HostReconciliation` and `HostBack` are neither: the router makes those requests for an operation that already has its state, the one the host shows or the one a Back is planned from, so code that tells inside from outside should leave them out of both.
+- The sources fall into three groups. `InAppCommand` and `Test` are inside the app: such a request continues from where the user is. `Unknown`, `AppLink`, `Push` and `QrCode` are outside it, where nothing can be assumed about what the app shows. Leave the two host sources out of both groups.
 
 ## Dispositions
 
@@ -108,7 +108,7 @@ A `RouterNavigationDisposition` says how a request's destination relates to wher
 | `Canonical` | shown in the shape declared for its route, whatever the app shows now |
 | `ReplaceCurrent` | put in place of what is on top, so that going back does not return to what was replaced |
 
-- A planner that follows the source takes `Auto` as `Contextual` for a request from inside the app, `InAppCommand` or `Test`, and as `Canonical` for one from outside, `Unknown`, `AppLink`, `Push` or `QrCode`. So a button in the app pushes, and a link from outside opens its destination the same way whatever the user was looking at. The requests the router makes itself are not planned from a disposition.
+- A planner that follows the source takes `Auto` as `Contextual` for a request from inside the app, `InAppCommand` or `Test`, and as `Canonical` for one from outside, `Unknown`, `AppLink`, `Push` or `QrCode`. So a button in the app pushes, and a link from outside opens its destination the same way whatever the user was looking at. Reconciliation and host Back use no disposition.
 - The source does not change a disposition that a request names: `Contextual`, `Canonical` and `ReplaceCurrent` mean the same from any source. A planner can still fall back. The standard planner asks for the canonical state, and marks the plan as a fallback, when a request that asks for a contextual state cannot be carried out so, as when it targets a window that is not the active one. That holds for `Contextual`, for `ReplaceCurrent`, and for an `Auto` that the planner took as `Contextual`; [The fallback](navigation-models.md#the-fallback) describes it, and [Contextual fallback](planning.md#contextual-fallback) how a plan says so.
 
 ## Provenance

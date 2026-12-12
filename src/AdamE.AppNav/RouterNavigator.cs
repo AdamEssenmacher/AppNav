@@ -33,8 +33,6 @@ internal sealed partial class RouterNavigator(
         return _queue.RunAsync(token => NavigateCoreAsync(request, token), cancellationToken);
     }
 
-    public ValueTask DisposeAsync() => _queue.CloseAsync();
-
     private async ValueTask<NavigationResult> NavigateCoreAsync(
         RouterNavigationRequest request, CancellationToken cancellationToken)
     {
@@ -122,7 +120,8 @@ internal sealed partial class RouterNavigator(
         RouterNavigationRequest? request = null,
         AppRoute? route = null,
         NavigationPlan? plan = null,
-        Exception? exception = null)
+        Exception? exception = null,
+        NavigationReconciliation? report = null)
     {
         try
         {
@@ -134,6 +133,13 @@ internal sealed partial class RouterNavigator(
             {
                 data[Keys.RequestSource] = request.Source;
                 data[Keys.RequestDisposition] = request.Disposition;
+            }
+            if (report is not null)
+            {
+                data[Keys.RequestSource] = NavigationRequestSource.HostReconciliation;
+                data[Keys.ReconciliationSource] = report.Source;
+                if (report.Reason is not null)
+                    data[Keys.Reason] = report.Reason;
             }
             if (route is not null)
                 data[Keys.RouteType] = route.GetType().FullName;

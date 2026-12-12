@@ -1,6 +1,7 @@
 using System.Reflection;
 using AdamE.AppNav.Diagnostics;
 using AdamE.AppNav.Planning;
+using AdamE.AppNav.Presentation;
 using AdamE.AppNav.Requests;
 using Microsoft.Extensions.Logging;
 using Xunit;
@@ -22,6 +23,7 @@ public sealed class NavigationDiagnosticRedactorsTests
         { NavigationDiagnosticDataKeys.ExceptionType, "System.InvalidOperationException" },
         { NavigationDiagnosticDataKeys.Reason, "Canonical state" },
         { NavigationDiagnosticDataKeys.RequestSource, NavigationRequestSource.AppLink },
+        { NavigationDiagnosticDataKeys.ReconciliationSource, NavigationReconciliationSource.HostBack },
         { NavigationDiagnosticDataKeys.RequestDisposition, RouterNavigationDisposition.Canonical },
         { NavigationDiagnosticDataKeys.RouteType, "MyApp.Routes.ItemRoute" },
         { NavigationDiagnosticDataKeys.RouteTemplate, "/items/{id}" },
@@ -70,6 +72,7 @@ public sealed class NavigationDiagnosticRedactorsTests
     [InlineData(NavigationDiagnosticDataKeys.DurationMs, 2f)]
     [InlineData(NavigationDiagnosticDataKeys.ContextualFallback, "true")]
     [InlineData(NavigationDiagnosticDataKeys.RequestSource, 2)]
+    [InlineData(NavigationDiagnosticDataKeys.ReconciliationSource, NavigationRequestSource.HostBack)]
     [InlineData(NavigationDiagnosticDataKeys.RequestSource, RouterNavigationDisposition.Canonical)]
     [InlineData(NavigationDiagnosticDataKeys.RequestDisposition, NavigationRequestSource.AppLink)]
     [InlineData(NavigationDiagnosticDataKeys.PlanKind, "Navigate")]
@@ -144,6 +147,7 @@ public sealed class NavigationDiagnosticRedactorsTests
         NavigationDiagnosticEvent safe = Safe.Redact(Event(new()
         {
             [NavigationDiagnosticDataKeys.RequestSource] = (NavigationRequestSource)999,
+            [NavigationDiagnosticDataKeys.ReconciliationSource] = (NavigationReconciliationSource)999,
             [NavigationDiagnosticDataKeys.RequestDisposition] = (RouterNavigationDisposition)999,
             [NavigationDiagnosticDataKeys.PlanKind] = (NavigationPlanKind)999,
             [NavigationDiagnosticDataKeys.OriginalKind] = (NavigationDiagnosticEventKind)0,

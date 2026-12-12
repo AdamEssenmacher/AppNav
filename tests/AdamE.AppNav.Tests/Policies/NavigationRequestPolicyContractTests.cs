@@ -337,8 +337,7 @@ public sealed class NavigationRequestPolicyContractTests
             request, route, RouteMetadata.Empty, NavigationState.Empty, "operation-1");
     }
 
-    // Whether a source is outside the app, as the requests guide groups them. The requests the router makes itself are
-    // neither inside nor outside.
+    // The requests guide excludes both reserved host sources from the inside and outside groups.
     private static bool IsFromOutside(NavigationRequestSource source)
     {
         return source is NavigationRequestSource.Unknown

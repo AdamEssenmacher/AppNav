@@ -707,7 +707,7 @@ The planner reads where the navigation goes from the `Route` and `Metadata` of [
 
 - **`Auto` is taken by the [source](requests.md#sources) of the request.** From `InAppCommand` and `Test` it is taken as `Contextual`, and from `Unknown`, `AppLink`, `Push` and `QrCode` as `Canonical`. So a button in the app pushes, and a link opens its destination the same way whatever the user was looking at.
 - **The source does not change a disposition that a request names.** `Contextual`, `Canonical` and `ReplaceCurrent` mean the same from any source.
-- **A request that a router makes itself is not planned from `Auto`.** Its source is `HostReconciliation` or `HostBack`, and a router does not ask a planner for it. A planner that is given one with `Auto` all the same throws `InvalidOperationException`, after it has found the model of the route. One that names its disposition is planned as from any other source.
+- **Host operations bypass the route planner.** Reconciliation uses the reported state and host Back starts from the current state. If a caller passes a request with source `HostReconciliation` or `HostBack` directly to the standard planner, `Auto` throws `InvalidOperationException` after model lookup. An explicit disposition works as for any other source.
 - **For the canonical state the model is given the window id of the request,** which is `null` for the active window. What the model does with a window that the state does not have is [the model's to decide](#the-canonical-state).
 
 ### The fallback

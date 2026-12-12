@@ -28,11 +28,10 @@ namespace AdamE.AppNav.Planning;
 /// <see cref="RouterNavigationDisposition.Canonical"/> from <see cref="NavigationRequestSource.Unknown"/>,
 /// <see cref="NavigationRequestSource.AppLink"/>, <see cref="NavigationRequestSource.Push"/> and
 /// <see cref="NavigationRequestSource.QrCode"/>. The source does not change a disposition that a request names:
-/// the planner carries out a named disposition from any source. A router does not ask a planner for the requests
-/// it makes itself, whose source is <see cref="NavigationRequestSource.HostReconciliation"/> or
-/// <see cref="NavigationRequestSource.HostBack"/>, so the planner has no meaning for
-/// <see cref="RouterNavigationDisposition.Auto"/> from those two sources: given such a request all the same, it
-/// throws <see cref="InvalidOperationException"/>.
+/// the planner carries out a named disposition from any source. Host operations bypass the route planner.
+/// Given a request with source <see cref="NavigationRequestSource.HostReconciliation"/> or
+/// <see cref="NavigationRequestSource.HostBack"/> and disposition <see cref="RouterNavigationDisposition.Auto"/>,
+/// the planner throws <see cref="InvalidOperationException"/>.
 /// </para>
 /// <para>
 /// <b>The canonical state.</b> The planner asks the model for
@@ -206,8 +205,7 @@ public sealed class NavigationModelPlanner : IAppNavigationPlanner
             case NavigationRequestSource.HostReconciliation:
             case NavigationRequestSource.HostBack:
                 throw new InvalidOperationException(
-                    "A request that a router makes itself, for a reconciliation or a host Back, is not planned " +
-                    "from a disposition: this planner cannot take its disposition Auto as one.");
+                    "Auto cannot select a disposition for a source reserved for reconciliation or host Back.");
             default:
                 return null;
         }

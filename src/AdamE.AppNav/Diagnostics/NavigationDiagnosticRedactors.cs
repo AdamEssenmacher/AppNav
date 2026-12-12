@@ -29,6 +29,8 @@ public static class NavigationDiagnosticRedactors
     /// <see cref="NavigationDiagnosticDataKeys.RequestTransformerType"/> with a <see cref="string"/>, whatever
     /// text it is; <see cref="NavigationDiagnosticDataKeys.RequestSource"/> with a value of
     /// <see cref="Requests.NavigationRequestSource"/>;
+    /// <see cref="NavigationDiagnosticDataKeys.ReconciliationSource"/> with a value of
+    /// <see cref="Presentation.NavigationReconciliationSource"/>;
     /// <see cref="NavigationDiagnosticDataKeys.RequestDisposition"/> with a value of
     /// <see cref="Requests.RouterNavigationDisposition"/>;
     /// <see cref="NavigationDiagnosticDataKeys.PlanKind"/> with a value of

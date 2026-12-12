@@ -2,7 +2,7 @@
 
 A presenter shows navigation state on the navigation surface of a host: the part of the native UI that the presenter alone drives. [The path of one navigation](architecture.md#the-path-of-one-navigation) describes where it comes in, and [Packages](architecture.md#packages) what a presenter package is. This page describes [the presenter](#the-presenter), [what a presenter is given](#what-a-presenter-is-given) and how a presenter reports [what the user changes](#what-the-user-changes) on the surface. The types are in the `AdamE.AppNav.Presentation` namespace.
 
-The [router](router.md) calls a presenter for navigation requests and [explicit refreshes](router.md#show-the-current-state). The contract below also covers the planned support for presenter reports and Back.
+The [router](router.md) calls a presenter for navigation requests, [presenter reports](router.md#presenter-reports) and [explicit refreshes](router.md#show-the-current-state). The contract below also covers the planned support for Back.
 
 ## The presenter
 
@@ -283,7 +283,7 @@ public sealed record PageRoute(string Name) : AppRoute;
 - **With nobody listening, a presenter has nobody to report to.** It raises nothing, and the surface goes on showing what the user made it show. The next report gives the whole state the surface shows then, with the change that was not reported.
 - **A presenter that has not carried out a plan has no state to report from,** and reports nothing.
 
-[Other operations](architecture.md#other-operations) describes what a router does with a reconciliation: it rejects one that comes too late, and takes waiting reconciliations before other operations. The public router does not yet subscribe to these reports.
+[Other operations](architecture.md#other-operations) describes what a router does with a reconciliation: it rejects one that comes too late, and takes waiting reconciliations before other operations. The [router](router.md#presenter-reports) silently drops a waiting report when a newer one arrives before its turn starts.
 
 ### The reconciliation
 

@@ -1,4 +1,5 @@
 using AdamE.AppNav.Planning;
+using AdamE.AppNav.Presentation;
 using AdamE.AppNav.Requests;
 
 namespace AdamE.AppNav.Diagnostics;
@@ -57,6 +58,7 @@ internal sealed class SafeNavigationDiagnosticRedactor : INavigationDiagnosticRe
                 NavigationDiagnosticDataKeys.PolicyType or
                 NavigationDiagnosticDataKeys.RequestTransformerType => value is string,
             NavigationDiagnosticDataKeys.RequestSource => IsDefined<NavigationRequestSource>(value),
+            NavigationDiagnosticDataKeys.ReconciliationSource => IsDefined<NavigationReconciliationSource>(value),
             NavigationDiagnosticDataKeys.RequestDisposition => IsDefined<RouterNavigationDisposition>(value),
             NavigationDiagnosticDataKeys.PlanKind => IsDefined<NavigationPlanKind>(value),
             NavigationDiagnosticDataKeys.ContextualFallback => value is bool,
