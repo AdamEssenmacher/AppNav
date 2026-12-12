@@ -44,6 +44,11 @@ public static class NavigationDiagnosticDataKeys
     public const string RequestSource = "requestSource";
 
     /// <summary>
+    /// The user action reported by the presenter, as a <see cref="Presentation.NavigationReconciliationSource"/>.
+    /// </summary>
+    public const string ReconciliationSource = "reconciliationSource";
+
+    /// <summary>
     /// The disposition of a request, as a <see cref="Requests.RouterNavigationDisposition"/>.
     /// </summary>
     public const string RequestDisposition = "requestDisposition";

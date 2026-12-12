@@ -55,7 +55,7 @@ Console.WriteLine(planned);          // AdamE.AppNav.Diagnostics.NavigationDiagn
 
 ## Kinds and phases
 
-A `NavigationDiagnosticEventKind` says what an event reports, and belongs to one `NavigationDiagnosticPhase`. These are the kinds for the steps of a navigation that the library has so far. The kinds for a redirect, a Back, a reconciliation and deferred navigation come with the code that reports them.
+A `NavigationDiagnosticEventKind` says what an event reports, and belongs to one `NavigationDiagnosticPhase`. These are the kinds for the steps of a navigation that the library has so far. The kinds for a redirect, a Back and deferred navigation come with the code that reports them.
 
 | Kind | Number | Phase | The event reports that |
 | --- | --- | --- | --- |
@@ -79,13 +79,16 @@ A `NavigationDiagnosticEventKind` says what an event reports, and belongs to one
 | `OperationStarted` | 600 | `Operation` | a queued operation began its turn |
 | `OperationCompleted` | 601 | `Operation` | an operation succeeded |
 | `OperationFailed` | 602 | `Operation` | an operation failed, including by cancellation |
+| `ReconciliationStarted` | 800 | `Reconciliation` | the router began checking the report |
+| `ReconciliationCompleted` | 801 | `Reconciliation` | the router committed the state adopted by the presenter |
+| `ReconciliationFailed` | 802 | `Reconciliation` | the report was stale or adoption failed |
 | `RefreshStarted` | 900 | `Refresh` | the router is about to reapply its current state |
 | `RefreshCompleted` | 901 | `Refresh` | the presenter reapplied the current state |
 | `RefreshFailed` | 902 | `Refresh` | a refresh failed, including by cancellation |
 | `DiagnosticObserverFailed` | 1000 | `Diagnostics` | an observer of diagnostic events threw while it was given an event |
 
 - **No kind has the number 0,** so that a kind that was never set is not taken for one: an event cannot be made with it.
-- **The phases are** `RequestTransformation` 1, `RouteMatching` 2, `RequestPolicy` 3, `Planning` 4, `Presentation` 5, `Operation` 6, `Refresh` 9 and `Diagnostics` 10. No phase has the number 0 either.
+- **The phases are** `RequestTransformation` 1, `RouteMatching` 2, `RequestPolicy` 3, `Planning` 4, `Presentation` 5, `Operation` 6, `Reconciliation` 8, `Refresh` 9 and `Diagnostics` 10. No phase has the number 0 either.
 - **A failure of a step includes a cancellation.** A step that stops because the operation was cancelled throws, and is reported as failed.
 - **The presentation kinds are for a plan of whatever kind:** a navigation, a Back, a reconciliation or a refresh.
 - The numbers of the kinds and of the phases are fixed once released; code that stores one should store its name. A kind that is added takes a number that none has had.
@@ -102,6 +105,7 @@ The data of an event is a dictionary from a name to a value. `NavigationDiagnost
 | `Reason` | `reason` | the reason of a plan, as a `string`: a text the code that made the plan chose, which is to be fixed words |
 | `Uri` | `uri` | the URI of a request, as a `string`. A URI can contain the values of a route |
 | `RequestSource` | `requestSource` | the source of a request, as a `NavigationRequestSource` |
+| `ReconciliationSource` | `reconciliationSource` | the user action reported by the presenter, as a `NavigationReconciliationSource` |
 | `RequestDisposition` | `requestDisposition` | the disposition of a request, as a `RouterNavigationDisposition` |
 | `WindowId` | `windowId` | the id of a window, as a `string`: a text the app chose |
 | `RouteType` | `routeType` | the full name of the type of a route, as a `string`. It has no value of the route |
@@ -126,6 +130,7 @@ The router starts a diagnostic operation when the [queue](architecture.md#operat
 | --- | --- | --- | --- |
 | Operation | `OperationStarted` | `OperationCompleted` | `OperationFailed` |
 | Refresh | `RefreshStarted` | `RefreshCompleted` | `RefreshFailed` |
+| Reconciliation | `ReconciliationStarted` | `ReconciliationCompleted` | `ReconciliationFailed` |
 | Planning | `PlanningStarted` | `PlanningCompleted` | `PlanningFailed` |
 | Presentation | `PresentationStarted` | `PresentationCompleted` | `PresentationFailed` |
 
@@ -134,6 +139,16 @@ For a [refresh](router.md#show-the-current-state), the router emits `OperationSt
 For navigation, `OperationStarted` includes the original request source and disposition. Planning events include the resolved route type. Planning completion, all presentation events and operation completion include the plan kind and contextual fallback flag. Failures include the exception type. The router publishes state and history before either completion event for presentation or the operation.
 
 The router checks for cancellation after constructing each context and before the start event for that call. If an observer cancels during that event, the callback receives the cancelled token. An invalid plan counts as a planning failure. A cancellation between calls or an exception constructing a context fails the operation without reporting a failure for a call that never started.
+
+### Presenter reports
+
+A [report](router.md#presenter-reports) starts an operation only when the queue admits it. A superseded waiting report or one received after disposal starts produces no activity or events.
+
+`OperationStarted` and all three reconciliation events include `RequestSource` set to `HostReconciliation`, the presenter's `ReconciliationSource` and the report's `Reason` if supplied. Safe mode keeps that reason, so use fixed words without route or link values.
+
+- On success, `ReconciliationStarted` precedes presentation. After the commit the router writes `PresentationCompleted`, `ReconciliationCompleted` and `OperationCompleted` in order.
+- A stale base gives `ReconciliationStarted`, `ReconciliationFailed` and `OperationFailed` without any presentation events.
+- A presenter that refuses the plan gives `PresentationFailed`, then `ReconciliationFailed` and `OperationFailed`. Failures include the exception type.
 
 ### Transformer and policy events
 
@@ -205,6 +220,7 @@ Console.WriteLine(failed.Data.Count);                                         //
 | `DurationMs` | keeps it with a `double`, whatever number it is |
 | `ExceptionType`, `Reason`, `RouteType`, `RouteTemplate`, `RouteDiagnosticCode`, `PolicyType`, `RequestTransformerType` | keeps it with a `string`, whatever text it is |
 | `RequestSource` | keeps it with a value of `NavigationRequestSource` |
+| `ReconciliationSource` | keeps it with a value of `NavigationReconciliationSource` |
 | `RequestDisposition` | keeps it with a value of `RouterNavigationDisposition` |
 | `PlanKind` | keeps it with a value of `NavigationPlanKind` |
 | `ContextualFallback` | keeps it with a `bool` |

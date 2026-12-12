@@ -362,11 +362,30 @@ public sealed partial class RouterNavigatorTests
 
     private sealed class Presenter : INavigationPresenter, IAsyncDisposable
     {
+        public EventHandler<NavigationReconciliationRequestedEventArgs>? Subscribers { get; private set; }
+        public int Removals { get; private set; }
+        public bool ThrowOnAdd { get; init; }
+        public bool ThrowOnRemove { get; set; }
+
         public event EventHandler<NavigationReconciliationRequestedEventArgs>? ReconciliationRequested
         {
-            add { }
-            remove { }
+            add
+            {
+                Subscribers += value;
+                if (ThrowOnAdd)
+                    throw new InvalidOperationException();
+            }
+            remove
+            {
+                Removals++;
+                Subscribers -= value;
+                if (ThrowOnRemove)
+                    throw new InvalidOperationException();
+            }
         }
+
+        public void Report(NavigationReconciliation report) =>
+            NavigationReconciliationRequestedEventArgs.Raise(this, Subscribers, report);
 
         public List<(NavigationPlan Plan, NavigationPresentationContext Context, CancellationToken Token)> Calls { get; } = [];
         public Func<CancellationToken, ValueTask>? Apply { get; set; }

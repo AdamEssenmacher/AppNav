@@ -43,6 +43,11 @@ public enum NavigationDiagnosticPhase
     Operation = 6,
 
     /// <summary>
+    /// Checking and adopting a state reported by the presenter.
+    /// </summary>
+    Reconciliation = 8,
+
+    /// <summary>
     /// Reapplying the entire current state to the navigation surface.
     /// </summary>
     Refresh = 9,

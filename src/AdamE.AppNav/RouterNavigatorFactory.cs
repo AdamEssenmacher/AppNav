@@ -13,6 +13,7 @@ public static class RouterNavigatorFactory
 {
     /// <summary>
     /// Creates a router with its own operation queue, state and history. Creation runs no navigation.
+    /// The router subscribes to presenter reports until disposal begins.
     /// </summary>
     /// <param name="routes">The table for URI requests. An empty table suffices for typed routes.</param>
     /// <param name="planner">The planner for resolved requests.</param>
@@ -39,6 +40,8 @@ public static class RouterNavigatorFactory
         var pipeline = new NavigationRequestPipeline(
             resolver, options.RequestTransformers, options.RequestPolicies, options.MaxRedirects);
         var commits = new RouterCommitStore(options.InitialState, options.MaxHistoryEntries);
-        return new RouterNavigator(planner, presenter, pipeline, commits, options.Diagnostics ?? new NavigationDiagnostics());
+        var router = new RouterNavigator(planner, presenter, pipeline, commits, options.Diagnostics ?? new NavigationDiagnostics());
+        router.AttachPresenter();
+        return router;
     }
 }
