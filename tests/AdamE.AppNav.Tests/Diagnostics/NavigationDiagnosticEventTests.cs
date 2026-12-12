@@ -234,6 +234,9 @@ public sealed class NavigationDiagnosticEventTests
     [InlineData(NavigationDiagnosticEventKind.OperationStarted, 600, NavigationDiagnosticPhase.Operation)]
     [InlineData(NavigationDiagnosticEventKind.OperationCompleted, 601, NavigationDiagnosticPhase.Operation)]
     [InlineData(NavigationDiagnosticEventKind.OperationFailed, 602, NavigationDiagnosticPhase.Operation)]
+    [InlineData(NavigationDiagnosticEventKind.RedirectAccepted, 700, NavigationDiagnosticPhase.Redirect)]
+    [InlineData(NavigationDiagnosticEventKind.RedirectLimitExceeded, 701, NavigationDiagnosticPhase.Redirect)]
+    [InlineData(NavigationDiagnosticEventKind.RedirectLoopDetected, 702, NavigationDiagnosticPhase.Redirect)]
     [InlineData(NavigationDiagnosticEventKind.ReconciliationStarted, 800, NavigationDiagnosticPhase.Reconciliation)]
     [InlineData(NavigationDiagnosticEventKind.ReconciliationCompleted, 801, NavigationDiagnosticPhase.Reconciliation)]
     [InlineData(NavigationDiagnosticEventKind.ReconciliationFailed, 802, NavigationDiagnosticPhase.Reconciliation)]
@@ -258,7 +261,7 @@ public sealed class NavigationDiagnosticEventTests
     {
         NavigationDiagnosticEventKind[] kinds = Enum.GetValues<NavigationDiagnosticEventKind>();
 
-        Assert.Equal(27, kinds.Length);
+        Assert.Equal(30, kinds.Length);
         Assert.All(
             kinds,
             kind => Assert.Equal(
@@ -294,6 +297,7 @@ public sealed class NavigationDiagnosticEventTests
     [InlineData(NavigationDiagnosticPhase.Planning, 4)]
     [InlineData(NavigationDiagnosticPhase.Presentation, 5)]
     [InlineData(NavigationDiagnosticPhase.Operation, 6)]
+    [InlineData(NavigationDiagnosticPhase.Redirect, 7)]
     [InlineData(NavigationDiagnosticPhase.Reconciliation, 8)]
     [InlineData(NavigationDiagnosticPhase.Refresh, 9)]
     [InlineData(NavigationDiagnosticPhase.Diagnostics, 10)]
@@ -304,9 +308,9 @@ public sealed class NavigationDiagnosticEventTests
     }
 
     [Fact]
-    public void ThereAreNinePhases()
+    public void ThereAreTenPhases()
     {
-        Assert.Equal(9, Enum.GetValues<NavigationDiagnosticPhase>().Length);
+        Assert.Equal(10, Enum.GetValues<NavigationDiagnosticPhase>().Length);
     }
 
     // The names of the data keys are fixed, and no two keys have the same name.

@@ -33,7 +33,7 @@ The core is the `AdamE.AppNav` package. Its milestones are the layers in the [ar
   - [x] [Data modes and redaction](diagnostics.md#what-is-written-of-an-event): the safe and full modes, the safe redactor and the contract of an app's own redactor.
   - [x] [The diagnostics object and its observers](diagnostics.md#observing-events), including what happens when a redactor or an observer throws.
   - [x] [Logging and tracing](diagnostics.md#logging-and-tracing) with `ILogger` and an activity for each operation when sampled.
-- [ ] **8. The router.** `IRouterNavigator` and its factory: the navigation pipeline, results, fallback routes, history, operation serialization, redirect-loop protection, reconciliation and refresh.
+- [x] **8. The router.** `IRouterNavigator` and its factory: the navigation pipeline, results, fallback routes, history, operation serialization, redirect-loop protection, reconciliation and refresh.
   - [x] Require a reconciliation's base state to be the same instance as the current state in a presentation context. [#120](https://github.com/AdamEssenmacher/AppNav/issues/120)
   - [x] Resolve a transformed request internally, including [matching events](diagnostics.md#route-matching-events), fallback routes and [metadata changes that keep the same target](policies.md#the-policy).
   - [x] Run the [internal request pipeline](architecture.md#the-path-of-one-navigation) with ordered transformers and policies, a shared redirect limit, loop detection, cancellation checks and [events for each call](diagnostics.md#transformer-and-policy-events).
@@ -43,6 +43,7 @@ The core is the `AdamE.AppNav` package. Its milestones are the layers in the [ar
   - [x] Connect the [public router and factory](router.md) to request processing, planning, presentation, diagnostics and commit. Drain accepted operations on disposal.
   - [x] Reconcile [presenter reports](router.md#presenter-reports), dropping superseded reports before presentation and committing only after adoption. [#119](https://github.com/AdamEssenmacher/AppNav/issues/119)
   - [x] Let the host [refresh the initial or current state](router.md#show-the-current-state) after attachment or recreation and retry after failure. [#117](https://github.com/AdamEssenmacher/AppNav/issues/117)
+  - [x] Report [redirect events](diagnostics.md#redirect-events) for accepted redirects, exhausted limits and loops.
 - [ ] **9. Back navigation.** The back navigator contract (`IBackNavigator`), the default back navigator (including how it chooses a column in a split and when the split yields Back), Back policies that can cancel a candidate plan, and the router's Back operation.
 - [ ] **10. Deferred navigation.** Metadata lifetimes, which say what a stored request keeps; the versioned request serializer and the replayer.
   - [x] [Replay a lease through the app's navigation callback](requests.md#keeping-requests-for-later). A deterministic test covers a clear between admission and navigation, including an equivalent request enqueued after the clear. [#96](https://github.com/AdamEssenmacher/AppNav/issues/96)

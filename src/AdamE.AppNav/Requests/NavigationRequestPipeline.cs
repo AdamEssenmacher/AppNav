@@ -61,7 +61,7 @@ internal sealed class NavigationRequestPipeline
                 var context = new NavigationRequestTransformContext(request, currentState, operation.OperationId);
                 RouterNavigationRequest next = await TransformAsync(transformer, context, operation, cancellationToken)
                     .ConfigureAwait(false);
-                redirected = Accept(next);
+                redirected = Accept(next, NavigationDiagnosticDataKeys.RequestTransformerType, transformer);
                 if (redirected)
                     break;
             }
@@ -79,7 +79,7 @@ internal sealed class NavigationRequestPipeline
                 cancellationToken.ThrowIfCancellationRequested();
                 RouterNavigationRequest next = await ApplyAsync(policy, context, operation, cancellationToken)
                     .ConfigureAwait(false);
-                redirected = Accept(next);
+                redirected = Accept(next, NavigationDiagnosticDataKeys.PolicyType, policy);
                 if (redirected)
                     break;
 
@@ -93,7 +93,7 @@ internal sealed class NavigationRequestPipeline
         }
 
         // Both kinds of step advance the same request. Only a change of target starts a new pass.
-        bool Accept(RouterNavigationRequest next)
+        bool Accept(RouterNavigationRequest next, string key, object step)
         {
             cancellationToken.ThrowIfCancellationRequested();
             var current = new Target(request.Route, request.Uri);
@@ -102,15 +102,29 @@ internal sealed class NavigationRequestPipeline
             if (redirected)
             {
                 if (remaining == 0)
-                    throw new InvalidOperationException("The navigation exceeded its redirect limit.");
+                {
+                    const string message = "The navigation exceeded its redirect limit.";
+                    var error = new InvalidOperationException(message);
+                    Write(operation, NavigationDiagnosticEventKind.RedirectLimitExceeded, message,
+                        LogLevel.Error, key, step, error);
+                    throw error;
+                }
 
                 // Until the first redirect, the current target still equals the original one.
                 // A navigation without redirects never has to hash an application route.
                 visited ??= [current];
                 if (!visited.Add(target))
-                    throw new InvalidOperationException("The navigation encountered a redirect loop.");
+                {
+                    const string message = "The navigation encountered a redirect loop.";
+                    var error = new InvalidOperationException(message);
+                    Write(operation, NavigationDiagnosticEventKind.RedirectLoopDetected, message,
+                        LogLevel.Error, key, step, error);
+                    throw error;
+                }
 
                 remaining--;
+                Write(operation, NavigationDiagnosticEventKind.RedirectAccepted, "The navigation accepted a redirect.",
+                    LogLevel.Information, key, step);
             }
             request = next;
             return redirected;
