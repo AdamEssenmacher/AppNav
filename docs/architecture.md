@@ -97,7 +97,7 @@ Cancellation before queuing or while waiting prevents an ordinary operation's ca
 
 ## Layers
 
-The core library's layers, in the order they are built; each builds mainly on those above it. Back navigation and route-entry leases are the exception: they come after the router and extend it, and the router gains its Back operation and its lease handling when they land. The [roadmap](roadmap.md) follows this order.
+The table lists the core library’s layers in build order. Each builds mainly on the layers above it. [Back navigation](back.md) extends the router with `BackAsync`. Route-entry leases will also extend the router. The [roadmap](roadmap.md) follows this order.
 
 | Layer | Owns |
 | --- | --- |
