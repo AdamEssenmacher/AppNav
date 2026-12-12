@@ -1,3 +1,4 @@
+using System.Threading.Tasks.Sources;
 using AdamE.AppNav.Leases;
 using AdamE.AppNav.State;
 using Xunit;
@@ -354,6 +355,78 @@ public sealed class RouteEntryLeaseTests
     {
         public override bool Equals(object? obj) => throw new FormatException();
         public override int GetHashCode() => throw new FormatException();
+    }
+
+    [Fact(Timeout = 30_000)]
+    public async Task EachCleanupStartsOnThePoolEvenAfterAnInlineContinuationOnADedicatedThread()
+    {
+        RouteEntryLeaseRegistry registry = new();
+        RouteEntryLeases scope = registry.Prepare(State(Entry("a")));
+        RouteEntryLease lease = Open(scope, "a");
+        DedicatedCompletion completion = new();
+        AsyncLocal<string?> marker = new();
+        bool onPool = false;
+        string? inherited = null;
+        lease.Own(() =>
+        {
+            inherited = marker.Value;
+            return ValueTask.CompletedTask;
+        });
+        lease.Own(() =>
+        {
+            onPool = Thread.CurrentThread.IsThreadPoolThread;
+            marker.Value = "previous cleanup";
+            return ValueTask.CompletedTask;
+        });
+        lease.Own(() => new ValueTask(completion, 0));
+        scope.Commit();
+
+        await registry.ShutdownAsync().WaitAsync(TestContext.Current.CancellationToken);
+        Assert.False(completion.ConsumedOnPool);
+        Assert.True(onPool);
+        Assert.Null(inherited);
+    }
+
+    // Complete after registration so the awaiter resumes inline on the dedicated thread.
+    private sealed class DedicatedCompletion : IValueTaskSource
+    {
+        private ManualResetValueTaskSourceCore<bool> _core;
+
+        public bool ConsumedOnPool { get; private set; }
+
+        public ValueTaskSourceStatus GetStatus(short token) => _core.GetStatus(token);
+
+        public void GetResult(short token)
+        {
+            ConsumedOnPool = Thread.CurrentThread.IsThreadPoolThread;
+            _core.GetResult(token);
+        }
+
+        public void OnCompleted(Action<object?> continuation, object? state, short token, ValueTaskSourceOnCompletedFlags flags)
+        {
+            _core.OnCompleted(continuation, state, token, flags);
+            new Thread(() => _core.SetResult(true)) { IsBackground = true }.Start();
+        }
+    }
+
+    [Fact(Timeout = 30_000)]
+    public async Task AnEqualChildKeepsItsOriginalParentWhenTheParentEntryChanges()
+    {
+        RouteEntryLeaseRegistry registry = new();
+        RouteEntryLeases initial = registry.Prepare(State(Entry("a"), Entry("b")));
+        RouteEntryLease parent = Open(initial, "a");
+        RouteEntryLease child = Open(initial, "b", parent);
+        initial.Commit();
+
+        NavigationState changed = State(Entry("a").WithRoute(new Screen(2)), Entry("b"));
+        RouteEntryLeases scope = registry.Prepare(changed);
+        RouteEntryLease replacement = Open(scope, "a");
+        Assert.Throws<InvalidOperationException>(() => scope.GetOrOpen("b", out _, replacement));
+        Assert.Same(child, scope.GetOrOpen("b", out _));
+        scope.Commit();
+        Assert.True(child.IsRetired);
+        Assert.False(replacement.IsRetired);
+        await registry.ShutdownAsync().WaitAsync(TestContext.Current.CancellationToken);
     }
 
     private static RouteEntryLease Open(RouteEntryLeases scope, string id, RouteEntryLease? parent = null)

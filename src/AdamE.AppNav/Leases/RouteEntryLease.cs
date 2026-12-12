@@ -57,8 +57,10 @@ public sealed class RouteEntryLease
     }
 
     /// <summary>
-    /// Gets a token cancelled asynchronously after retirement. Synchronous cancellation callbacks finish before
-    /// resource cleanup begins. A callback must never block waiting for release.
+    /// Gets a token cancelled asynchronously after retirement. Release waits for callbacks invoked by cancellation.
+    /// Registering after cancellation starts can run the callback inline outside that wait. Hold the opener or
+    /// an attachment through registration and use <see cref="Track"/> for any asynchronous work the callback starts.
+    /// A callback must never block waiting for release.
     /// </summary>
     public CancellationToken RetiredToken { get; }
 
@@ -210,12 +212,17 @@ public sealed class RouteEntryLease
             return;
 
         _releasing = true;
-        ThreadPool.UnsafeQueueUserWorkItem(static item => _ = item.ReleaseAsync(), this, preferLocal: false);
+        QueueRelease();
     }
 
-    private async Task ReleaseAsync()
+    // Awaiting a callback can resume inline on a UI thread. Give each callback a fresh pool dispatch
+    // without flowing the previous callback's execution context, even after synchronous completion.
+    private void QueueRelease() =>
+        ThreadPool.UnsafeQueueUserWorkItem(static item => _ = item.ReleaseNextAsync(), this, preferLocal: false);
+
+    private async Task ReleaseNextAsync()
     {
-        while (_cleanup.TryPop(out Func<ValueTask>? release))
+        if (_cleanup.TryPop(out Func<ValueTask>? release))
         {
             try
             {
@@ -224,6 +231,12 @@ public sealed class RouteEntryLease
             catch (Exception error)
             {
                 (_errors ??= []).Add(error);
+            }
+
+            if (_cleanup.Count != 0)
+            {
+                QueueRelease();
+                return;
             }
         }
 

@@ -46,15 +46,15 @@ Call `TryAttach` before using a lease's resources for a native artifact. On succ
 
 To start work that uses the resources, acquire an attachment first. Register the task with `Track` before disposing that attachment, so retirement cannot free the resources in between. The task's owner still handles its result, cancellation or fault.
 
-Pass a parent lease from the same target to `GetOrOpen` when a child depends on it. The relationship is fixed when opening the child. It is independent of the position of the two entries in the state tree.
+Pass a parent lease from the same target to `GetOrOpen` when a child depends on it. The relationship is fixed when opening the child. Moving an entry leaves the relationship intact. If a commit removes or replaces the parent, the child retires too, even when its own entry stays equal. Passing a replacement parent for the same child throws. Give the child a new occurrence id to open it under the new parent.
 
 ## Retirement and release
 
 Retirement starts when the registry drops a lease, abandons a new one or shuts down. The application can also call `Retire`. Descendants retire with their parent. Retirement is immediate and idempotent. New attachments and children are refused. An equal entry that stays in state still returns the retired lease. If `TryAttach` fails, the presenter can show a placeholder until navigation removes or replaces the entry.
 
-The lease cancels `RetiredToken` asynchronously. Use a synchronous token callback to signal teardown or register asynchronous work with `Track`. Release waits for those callbacks, the opener's `Close`, the last attachment, all tracked tasks and the end of every child's cleanup. The opener can still register resources after retirement. Once release starts, `Own` and `Track` throw.
+The lease cancels `RetiredToken` asynchronously. Release waits for callbacks invoked by cancellation, the opener's `Close`, the last attachment, all tracked tasks and the end of every child's cleanup. Registering a callback after cancellation begins can run it synchronously on the registering thread, outside that wait. Keep the opener or an attachment until registration returns. In the callback, use `Track` to register any asynchronous work before returning. The opener can still register resources after retirement. Once release starts, `Own` and `Track` throw.
 
-Cleanup runs one callback at a time in reverse registration order. Callbacks start on the thread pool. A callback that needs the UI thread must dispatch to it and return a `ValueTask` that completes after the dispatched cleanup. Never wait inside a callback or tracked task for its own lease, an ancestor or shutdown to finish.
+Cleanup runs one callback at a time in reverse registration order. Each callback starts on the thread pool without inheriting the previous callback's execution context. A callback that needs the UI thread must dispatch to it and return a `ValueTask` that completes after the dispatched cleanup. Never wait inside a callback or tracked task for its own lease, an ancestor or shutdown to finish.
 
 A callback failure does not skip later cleanup or undo a presentation. Awaiting `Released` throws the original exception for one failed callback or an `AggregateException` containing all errors on that lease for several. A failed child still allows the parent's cleanup to run. Registry shutdown waits for all outstanding releases, including earlier attempts still draining. It reports the first failed lease’s error or aggregate, even if it finished earlier. That bounds how many failed leases contribute errors to the registry. Observe each lease’s `Released` task to see other failures.
 

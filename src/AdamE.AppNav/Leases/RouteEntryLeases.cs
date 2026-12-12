@@ -32,7 +32,8 @@ public sealed class RouteEntryLeases
     /// </param>
     /// <param name="parent">
     /// An optional lease in this target. A new child retires with its parent and delays its parent's release.
-    /// Omit this argument to look up an existing lease regardless of its parent.
+    /// The parent is fixed at opening. Removing or replacing the parent retires even a child whose entry stays
+    /// equal. Omit this argument to look up an existing lease regardless of its parent.
     /// </param>
     /// <returns>
     /// The lease for this occurrence. Even a retired lease is returned while its entry remains equal.
