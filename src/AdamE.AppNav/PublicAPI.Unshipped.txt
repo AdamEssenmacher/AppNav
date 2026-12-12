@@ -343,6 +343,23 @@ AdamE.AppNav.Requests.InMemoryDeferredNavigationRequestStore.ClearAsync(System.T
 AdamE.AppNav.Requests.InMemoryDeferredNavigationRequestStore.EnqueueAsync(AdamE.AppNav.Requests.RouterNavigationRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask
 AdamE.AppNav.Requests.InMemoryDeferredNavigationRequestStore.HasDeferredRequestsAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<bool>
 AdamE.AppNav.Requests.InMemoryDeferredNavigationRequestStore.InMemoryDeferredNavigationRequestStore() -> void
+AdamE.AppNav.Back.BackPlanningContext
+AdamE.AppNav.Back.BackPlanningContext.BackPlanningContext(AdamE.AppNav.State.NavigationState! currentState, AdamE.AppNav.Requests.NavigationRequestSource source, string! operationId, string? windowId = null) -> void
+AdamE.AppNav.Back.BackPlanningContext.CurrentState.get -> AdamE.AppNav.State.NavigationState!
+AdamE.AppNav.Back.BackPlanningContext.OperationId.get -> string!
+AdamE.AppNav.Back.BackPlanningContext.Source.get -> AdamE.AppNav.Requests.NavigationRequestSource
+AdamE.AppNav.Back.BackPlanningContext.WindowId.get -> string?
+AdamE.AppNav.Back.BackPolicyContext
+AdamE.AppNav.Back.BackPolicyContext.BackPolicyContext(AdamE.AppNav.Back.BackPlanningContext! planningContext, AdamE.AppNav.Planning.NavigationPlan! plan) -> void
+AdamE.AppNav.Back.BackPolicyContext.Plan.get -> AdamE.AppNav.Planning.NavigationPlan!
+AdamE.AppNav.Back.BackPolicyContext.PlanningContext.get -> AdamE.AppNav.Back.BackPlanningContext!
+AdamE.AppNav.Back.DefaultBackNavigator
+AdamE.AppNav.Back.DefaultBackNavigator.CreatePlanAsync(AdamE.AppNav.Back.BackPlanningContext! context, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<AdamE.AppNav.Planning.NavigationPlan?>
+AdamE.AppNav.Back.DefaultBackNavigator.DefaultBackNavigator() -> void
+AdamE.AppNav.Back.IBackNavigator
+AdamE.AppNav.Back.IBackNavigator.CreatePlanAsync(AdamE.AppNav.Back.BackPlanningContext! context, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<AdamE.AppNav.Planning.NavigationPlan?>
+AdamE.AppNav.Back.IBackPolicy
+AdamE.AppNav.Back.IBackPolicy.CanGoBackAsync(AdamE.AppNav.Back.BackPolicyContext! context, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<bool>
 AdamE.AppNav.Diagnostics.NavigationDiagnosticDataKeys
 AdamE.AppNav.Diagnostics.NavigationDiagnosticEvent
 AdamE.AppNav.Diagnostics.NavigationDiagnosticEvent.Data.get -> System.Collections.Generic.IReadOnlyDictionary<string!, object?>!
