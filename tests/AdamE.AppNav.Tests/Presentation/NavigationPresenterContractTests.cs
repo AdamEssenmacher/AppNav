@@ -688,7 +688,7 @@ public sealed class NavigationPresenterContractTests
                 ? before
                 : before.WithWindow(window.WithRoot(stack.WithEntries(stack.Entries.Take(count))));
             _lastReported = new NavigationReconciliation(before, after, source);
-            handler(this, new NavigationReconciliationRequestedEventArgs(_lastReported));
+            NavigationReconciliationRequestedEventArgs.Raise(this, handler, _lastReported);
         }
 
         // A line that is on the surface before the presenter has carried out any plan.
