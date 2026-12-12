@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <OutputType>Exe</OutputType>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <TargetFramework>net11.0-ios</TargetFramework>
+        <SupportedOSPlatformVersion>17.0</SupportedOSPlatformVersion>
+        <ApplicationId>org.appnav.proof</ApplicationId>
+    </PropertyGroup>
+    <ItemGroup>
+        <ProjectReference Include="../../src/AdamE.AppNav.SwiftUI/AdamE.AppNav.SwiftUI.csproj" />
+    </ItemGroup>
+</Project>

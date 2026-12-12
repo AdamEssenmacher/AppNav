@@ -41,6 +41,9 @@ internal sealed class NavigationSurfacePresenter : INavigationPresenter
     /// <inheritdoc/>
     public event EventHandler<NavigationReconciliationRequestedEventArgs>? ReconciliationRequested;
 
+    // Native hosts must reject a nested turn before interrupting a render or caching a close task.
+    internal void ThrowIfNested() => _turns.ThrowIfNested();
+
     /// <summary>
     /// Replaces the surface after any active transaction finishes. Call the router's refresh operation to
     /// show the current state. No rendering or reports occur automatically on attachment.
