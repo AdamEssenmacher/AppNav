@@ -14,7 +14,6 @@ internal sealed class ComposePresenter<TModel> where TModel : class
     private readonly NavigationSurfacePresenter _presenter;
     private readonly ScreenModels<TModel> _models;
     private readonly string _window;
-    private Host? _current;
 
     public ComposePresenter(NavigationTopology topology, NavigationTopologySupport support, Func<RouteEntryLease, TModel> create)
     {
@@ -31,11 +30,11 @@ internal sealed class ComposePresenter<TModel> where TModel : class
         Func<RouteEntry, TModel, View> mount,
         Action<Exception> onBackFailure)
     {
+        _presenter.ThrowIfNested();
         var host = new Host(this, activity, router, mount, onBackFailure);
         try
         {
             await host.AttachAsync();
-            _current = host;
             return host;
         }
         catch
@@ -88,7 +87,7 @@ internal sealed class ComposePresenter<TModel> where TModel : class
         private void Back(ComposeSurface<NavigationSurfaceFrame>.Observation observed)
         {
             // Delivery of the next frame can precede continuation of the prior Back task.
-            if (_owner._current == this && _handlingBack != observed.Frame)
+            if (_attachment?.IsActive == true && _handlingBack != observed.Frame)
                 _ = BackAsync(observed);
         }
 
@@ -112,8 +111,7 @@ internal sealed class ComposePresenter<TModel> where TModel : class
 
         public async ValueTask DisposeAsync()
         {
-            if (_owner._current == this)
-                _owner._current = null;
+            _owner._presenter.ThrowIfNested();
             // A destroyed activity cannot produce another frame. Stop native reads and wake any
             // pending render before draining the presenter, then drop the lease attachments.
             _renderer.Dispose();

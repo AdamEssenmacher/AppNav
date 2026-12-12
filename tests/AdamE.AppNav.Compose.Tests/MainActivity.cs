@@ -13,7 +13,7 @@ using AndroidX.Activity;
 namespace AdamE.AppNav.Compose.Tests;
 
 [Activity(MainLauncher = true, Name = "dev.adame.appnav.tests.MainActivity")]
-public sealed class MainActivity : ComponentActivity
+public sealed partial class MainActivity : ComponentActivity
 {
     protected override void OnCreate(Bundle? savedInstanceState)
     {
@@ -30,6 +30,8 @@ public sealed class MainActivity : ComponentActivity
             if (_recreated is null)
             {
                 await VerifyTransactionsAsync();
+                await new Session().VerifyLifetimeAsync(this);
+                await new Session().VerifyMovesAsync(this);
                 _recreated = new Session();
                 await _recreated.ShowInitialAsync(this);
                 Recreate();
@@ -50,7 +52,7 @@ public sealed class MainActivity : ComponentActivity
 
     private sealed record Page(string Name) : AppRoute;
 
-    private sealed class Session : IAppNavigationPlanner
+    private sealed partial class Session : IAppNavigationPlanner
     {
         private readonly List<RouteEntryLease> _models = [];
         private readonly ComposePresenter<RouteEntryLease> _presenter;
@@ -78,6 +80,9 @@ public sealed class MainActivity : ComponentActivity
         public ValueTask<NavigationPlan> CreatePlanAsync(NavigationPlanningContext context,
             CancellationToken cancellationToken = default)
         {
+            if (_destination is not null)
+                return new(new NavigationPlan(_destination));
+
             var state = Stack("changed");
             return new(new NavigationPlan(state.WithWindow(state.ActiveWindow!.PushModal(
                 new ModalNode("sheet", new RouteEntry("m", new Page("modal")))))));
@@ -87,6 +92,7 @@ public sealed class MainActivity : ComponentActivity
             _presenter.AttachAsync(activity, _router, (entry, lease) =>
             {
                 Check(lease.Entry.Id == entry.Id);
+                _onMount?.Invoke();
                 var view = new TextView(activity) { Text = ((Page)entry.Route).Name };
                 _views.Add(view);
                 return view;
