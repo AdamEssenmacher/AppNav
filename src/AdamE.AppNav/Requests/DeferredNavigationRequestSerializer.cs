@@ -118,7 +118,7 @@ public sealed class DeferredNavigationRequestSerializer
                 ReadName<RouterNavigationDisposition>(root.GetProperty("disposition")),
                 root.GetProperty("windowId").GetString(),
                 provider is null ? null : new NavigationRequestProvenance(provider),
-                DateTimeOffset.ParseExact(root.GetProperty("timestamp").GetString()!, "O", CultureInfo.InvariantCulture));
+                ReadTimestamp(root.GetProperty("timestamp")));
 
             if (CanonicalRoute(target) is null)
                 throw new FormatException();
@@ -130,6 +130,16 @@ public sealed class DeferredNavigationRequestSerializer
             // Parser errors can quote private input, including in their inner exceptions.
             throw new FormatException("The deferred request snapshot is invalid or unsupported.");
         }
+    }
+
+    private static DateTimeOffset ReadTimestamp(JsonElement element)
+    {
+        // ParseExact also accepts a missing offset and supplies the local one. Only accept what the writer emits.
+        string? text = element.GetString();
+        if (!DateTimeOffset.TryParseExact(text, "O", CultureInfo.InvariantCulture, DateTimeStyles.None, out var timestamp)
+            || timestamp.ToString("O", CultureInfo.InvariantCulture) != text)
+            throw new FormatException();
+        return timestamp;
     }
 
     private static TEnum ReadName<TEnum>(JsonElement element)

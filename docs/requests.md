@@ -226,7 +226,7 @@ Version 1 is a JSON object with eight required members.
 | `target` | Canonical relative URI from `RouteTable.Format(route)` |
 | `source`, `disposition` | Exact enum names |
 | `windowId`, `provider` | Strings or `null`. Only the provider name survives from provenance. Without a provider the restored provenance is `null` |
-| `timestamp` | Invariant round-trip `O` text including the original offset |
+| `timestamp` | Invariant round-trip `O` text with seven fractional digits and the original numeric offset. UTC requires `+00:00`. A missing offset, `Z` and `-00:00` are rejected |
 | `metadata` | An object with names such as `int:step` and string values in the built-in route format |
 
 The first colon separates the type from the case-sensitive key name. Version 1 supports `string`, `bool`, `Guid`, `decimal`, finite `float` and `double`, `sbyte`, `byte`, `short`, `ushort`, `int`, `uint`, `long` and `ulong`. Only a key selected by the host can read a value. No snapshot can name a CLR type to construct.

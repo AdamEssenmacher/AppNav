@@ -44,6 +44,27 @@ public sealed class DeferredNavigationRequestSerializerTests
         Assert.Equal(snapshot, Serializer.Serialize(request.WithTarget(new ProductRoute("42"))));
     }
 
+    [Theory]
+    [InlineData("")]
+    [InlineData("Z")]
+    [InlineData("-00:00")]
+    public void TimestampRequiresAnExplicitCanonicalOffset(string suffix)
+    {
+        Assert.Throws<FormatException>(() => Serializer.Deserialize(Snapshot.Replace("-04:00", suffix)));
+    }
+
+    [Theory]
+    [InlineData("+00:00", 0)]
+    [InlineData("+05:45", 345)]
+    [InlineData("-04:00", -240)]
+    public void TimestampPreservesOffsetAndEveryTickAcrossStorage(string suffix, int minutes)
+    {
+        var request = Serializer.Deserialize(Snapshot.Replace("-04:00", suffix));
+        var expected = new DateTimeOffset(2025, 6, 13, 1, 2, 3, TimeSpan.FromMinutes(minutes)).AddTicks(1234567);
+        Assert.True(expected.EqualsExact(request.Timestamp));
+        Assert.True(expected.EqualsExact(Serializer.Deserialize(Serializer.Serialize(request)).Timestamp));
+    }
+
     [Fact]
     public void LinksKeepOnlyFormattedIdentityAndSelectedMetadataWithRequestEntriesWinning()
     {
