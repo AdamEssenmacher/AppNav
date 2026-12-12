@@ -1,0 +1,91 @@
+# The router
+
+Create one `IRouterNavigator` for each navigation surface. The host supplies a [route table](routing.md), a [planner](planning.md) and a [presenter](presenters.md). The router runs requests in order, including requests made from different threads. Each gets the state committed by the time its turn starts.
+
+## Navigate to a route or a link
+
+This example opens home and then follows a link to an item. Its presenter keeps the displayed state in memory, so the same setup can exercise the router in a test. In an app, supply the presenter for the host's UI.
+
+```csharp
+using AdamE.AppNav;
+using AdamE.AppNav.Diagnostics;
+using AdamE.AppNav.Planning;
+using AdamE.AppNav.Presentation;
+using AdamE.AppNav.Requests;
+using AdamE.AppNav.Routing;
+using AdamE.AppNav.State;
+
+var routes = new RouteTableBuilder()
+    .Map("/items/{id}", match => new ItemRoute(match.Path("id")))
+    .Build();
+var model = new StackNavigationModelBuilder("main", "catalog")
+    .Map<HomeRoute>(_ => "home")
+    .Map<ItemRoute>(item => $"item/{item.Id}", recipe => recipe.Under(_ => new HomeRoute()))
+    .Build();
+var presenter = new MemoryPresenter();
+var diagnostics = new NavigationDiagnostics();
+using var subscription = diagnostics.Subscribe(e => Console.WriteLine($"{e.OperationId} {e.Kind}"));
+await using var router = RouterNavigatorFactory.Create(
+    routes, new NavigationModelPlanner(model), presenter,
+    new RouterNavigatorFactoryOptions { Diagnostics = diagnostics, MaxHistoryEntries = 10 });
+
+await router.NavigateAsync(RouterNavigationRequest.FromRoute(
+    new HomeRoute(), NavigationRequestSource.InAppCommand));
+NavigationResult result = await router.NavigateAsync(RouterNavigationRequest.FromUri(
+    new Uri("/items/42", UriKind.Relative), NavigationRequestSource.AppLink));
+
+Console.WriteLine(result.ResolvedRoute);                              // ItemRoute { Id = 42 }
+Console.WriteLine(ReferenceEquals(presenter.Shown, router.CurrentState)); // True
+Console.WriteLine(router.History.Count);                              // 2
+
+sealed record HomeRoute : AppRoute;
+sealed record ItemRoute(string Id) : AppRoute;
+
+sealed class MemoryPresenter : INavigationPresenter
+{
+    public NavigationState Shown { get; private set; } = NavigationState.Empty;
+
+    // The in-memory surface has no user gestures.
+    public event EventHandler<NavigationReconciliationRequestedEventArgs>? ReconciliationRequested
+    {
+        add { }
+        remove { }
+    }
+
+    public ValueTask ApplyAsync(NavigationPlan plan, NavigationPresentationContext context,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        Shown = plan.TargetState;
+        return ValueTask.CompletedTask;
+    }
+}
+```
+
+Typed requests bypass matching, so an empty route table works for an app that uses only typed routes. The [request source](requests.md#sources) tells the planner how the navigation originated. The router rejects `HostBack` and `HostReconciliation` with `ArgumentException` before queuing. Those sources are reserved for host operations.
+
+## Configure a router
+
+Omit the options argument to use the defaults. The factory copies each list in order when it creates the router. Changes to the lists afterwards have no effect. The factory rejects a missing dependency, initial state, list or list element, and negative limits.
+
+| Option | Default | Purpose |
+| --- | --- | --- |
+| `InitialState` | `NavigationState.Empty` | Starting state for planning. Creation does no presentation and records no history. |
+| `RequestTransformers` | Empty | [Transformers](transformers.md) run before matching. |
+| `RequestPolicies` | Empty | [Policies](policies.md) run after resolution. |
+| `FallbackRoute` | None | Use this route when a URI matches no template. A matched URI with an invalid value still fails. |
+| `MaxRedirects` | 16 | Total target changes allowed across transformers and policies for one navigation. Zero forbids redirects. |
+| `MaxHistoryEntries` | 128 | Number of recent commits to retain. Zero disables history. |
+| `Diagnostics` | A new instance with safe redaction | Supply an instance to [subscribe to events or configure logging](diagnostics.md). |
+
+## Outcomes and lifetime
+
+`NavigateAsync` returns a [result](architecture.md#results-and-history) only on success. The planner receives the final resolved route and metadata. The presenter receives the plan and the state as it was before the operation. Once the presenter succeeds, the router publishes the plan's target state and the new history together, even if the token has since been cancelled. Each read of `CurrentState` or `History` gives an immutable snapshot. A commit can fall between separate reads. Use `result.CommittedState` for the outcome of a particular operation.
+
+Cancellation before or during the wait for a turn prevents the request from running. Once a turn starts, cancellation can stop the pipeline, planning or presentation. A failure, including observed cancellation, propagates to the caller and leaves state and history unchanged. Later requests still get their turns.
+
+Use `await using` or await `DisposeAsync()` when the host finishes with the surface. Disposal immediately closes the queue to new requests, which fail with `ObjectDisposedException`. It waits for running and waiting operations to finish without cancelling them. Repeat calls wait for the same work. The host must keep the surface and supplied dependencies available until disposal finishes and remains responsible for disposing them. State and history remain readable afterwards.
+
+Callbacks can run on any thread. The presenter handles UI dispatch. A callback, including a diagnostics observer, must never wait for disposal or another operation on the same router. Both would wait for that callback to return.
+
+The public router currently handles navigation requests. Refresh, presenter reports and Back are [planned separately](roadmap.md).

@@ -529,3 +529,29 @@ AdamE.AppNav.NavigationResult.Plan.get -> AdamE.AppNav.Planning.NavigationPlan!
 AdamE.AppNav.NavigationResult.Presented.get -> bool
 AdamE.AppNav.NavigationResult.ResolvedRoute.get -> AdamE.AppNav.AppRoute?
 AdamE.AppNav.NavigationResult.UsedFallback.get -> bool
+AdamE.AppNav.Diagnostics.NavigationDiagnosticEventKind.OperationCompleted = 601 -> AdamE.AppNav.Diagnostics.NavigationDiagnosticEventKind
+AdamE.AppNav.Diagnostics.NavigationDiagnosticEventKind.OperationFailed = 602 -> AdamE.AppNav.Diagnostics.NavigationDiagnosticEventKind
+AdamE.AppNav.Diagnostics.NavigationDiagnosticEventKind.OperationStarted = 600 -> AdamE.AppNav.Diagnostics.NavigationDiagnosticEventKind
+AdamE.AppNav.Diagnostics.NavigationDiagnosticPhase.Operation = 6 -> AdamE.AppNav.Diagnostics.NavigationDiagnosticPhase
+AdamE.AppNav.IRouterNavigator
+AdamE.AppNav.IRouterNavigator.CurrentState.get -> AdamE.AppNav.State.NavigationState!
+AdamE.AppNav.IRouterNavigator.History.get -> System.Collections.Generic.IReadOnlyList<AdamE.AppNav.NavigationHistoryEntry!>!
+AdamE.AppNav.IRouterNavigator.NavigateAsync(AdamE.AppNav.Requests.RouterNavigationRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<AdamE.AppNav.NavigationResult!>!
+AdamE.AppNav.RouterNavigatorFactory
+AdamE.AppNav.RouterNavigatorFactoryOptions
+AdamE.AppNav.RouterNavigatorFactoryOptions.Diagnostics.get -> AdamE.AppNav.Diagnostics.NavigationDiagnostics?
+AdamE.AppNav.RouterNavigatorFactoryOptions.Diagnostics.init -> void
+AdamE.AppNav.RouterNavigatorFactoryOptions.FallbackRoute.get -> AdamE.AppNav.AppRoute?
+AdamE.AppNav.RouterNavigatorFactoryOptions.FallbackRoute.init -> void
+AdamE.AppNav.RouterNavigatorFactoryOptions.InitialState.get -> AdamE.AppNav.State.NavigationState!
+AdamE.AppNav.RouterNavigatorFactoryOptions.InitialState.init -> void
+AdamE.AppNav.RouterNavigatorFactoryOptions.MaxHistoryEntries.get -> int
+AdamE.AppNav.RouterNavigatorFactoryOptions.MaxHistoryEntries.init -> void
+AdamE.AppNav.RouterNavigatorFactoryOptions.MaxRedirects.get -> int
+AdamE.AppNav.RouterNavigatorFactoryOptions.MaxRedirects.init -> void
+AdamE.AppNav.RouterNavigatorFactoryOptions.RequestPolicies.get -> System.Collections.Generic.IReadOnlyList<AdamE.AppNav.Policies.INavigationRequestPolicy!>!
+AdamE.AppNav.RouterNavigatorFactoryOptions.RequestPolicies.init -> void
+AdamE.AppNav.RouterNavigatorFactoryOptions.RequestTransformers.get -> System.Collections.Generic.IReadOnlyList<AdamE.AppNav.Policies.INavigationRequestTransformer!>!
+AdamE.AppNav.RouterNavigatorFactoryOptions.RequestTransformers.init -> void
+AdamE.AppNav.RouterNavigatorFactoryOptions.RouterNavigatorFactoryOptions() -> void
+static AdamE.AppNav.RouterNavigatorFactory.Create(AdamE.AppNav.Routing.RouteTable! routes, AdamE.AppNav.Planning.IAppNavigationPlanner! planner, AdamE.AppNav.Presentation.INavigationPresenter! presenter, AdamE.AppNav.RouterNavigatorFactoryOptions? options = null) -> AdamE.AppNav.IRouterNavigator!
