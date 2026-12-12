@@ -38,6 +38,11 @@ public enum NavigationDiagnosticPhase
     Presentation = 5,
 
     /// <summary>
+    /// An operation as a whole, from the start of its turn to its outcome.
+    /// </summary>
+    Operation = 6,
+
+    /// <summary>
     /// The diagnostics themselves, as an observer that failed.
     /// </summary>
     Diagnostics = 10,

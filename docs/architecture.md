@@ -16,7 +16,7 @@ The **host** is the application code that owns the native UI: its windows, lifec
 
 ## The path of one navigation
 
-The internal `NavigationRequestPipeline` runs steps 2 through 4. It takes a request, the current state and a diagnostic operation, and returns the final request with its resolved route and metadata. The public router that will take this result through planning, presentation and commit is still to come.
+The internal `NavigationRequestPipeline` runs steps 2 through 4. It takes a request, the current state and a diagnostic operation, and returns the final request with its resolved route and metadata. The [router](router.md) takes this result through planning, presentation and commit.
 
 The pipeline checks for cancellation before resolution and before returning the result. It also checks before building each transformer or policy context and again after building a policy context, before the policy's [start event](diagnostics.md#transformer-and-policy-events). If an observer cancels during either kind of start event, the transformer or policy still runs with the cancelled token. After each valid return, the pipeline records completion and checks for cancellation before comparing targets.
 
@@ -75,7 +75,7 @@ Two kinds of fallback can occur independently. `UsedFallback` says the **final**
 
 History contains one `NavigationHistoryEntry` per retained commit, oldest first. Even an operation that commits the same state counts. Each entry keeps only the operation ID, plan kind, request source and both fallback flags. This lets a reader correlate commits with diagnostics without keeping past requests, routes, plans or states alive. The initial state, refreshes and failed operations add nothing. At capacity the oldest entry drops out on the next commit. A capacity of zero disables history.
 
-The internal `RouterCommitStore` prepares a result and a new snapshot of state and history before presentation. During one [queue turn](#operation-queue), the writer discards that preparation on failure or publishes it in one write after success, without checking cancellation, allocating or calling application code. Readers holding an earlier snapshot keep seeing it unchanged. The public router that will call these operations is still to come.
+The internal `RouterCommitStore` prepares a result and a new snapshot of state and history before presentation. During one [queue turn](#operation-queue), the writer discards that preparation on failure or publishes it in one write after success, without checking cancellation, allocating or calling application code. Readers holding an earlier snapshot keep seeing it unchanged. A commit can fall between separate reads of `CurrentState` and `History`.
 
 ## Other operations
 

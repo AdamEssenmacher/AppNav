@@ -231,6 +231,9 @@ public sealed class NavigationDiagnosticEventTests
     [InlineData(NavigationDiagnosticEventKind.PresentationStarted, 500, NavigationDiagnosticPhase.Presentation)]
     [InlineData(NavigationDiagnosticEventKind.PresentationCompleted, 501, NavigationDiagnosticPhase.Presentation)]
     [InlineData(NavigationDiagnosticEventKind.PresentationFailed, 502, NavigationDiagnosticPhase.Presentation)]
+    [InlineData(NavigationDiagnosticEventKind.OperationStarted, 600, NavigationDiagnosticPhase.Operation)]
+    [InlineData(NavigationDiagnosticEventKind.OperationCompleted, 601, NavigationDiagnosticPhase.Operation)]
+    [InlineData(NavigationDiagnosticEventKind.OperationFailed, 602, NavigationDiagnosticPhase.Operation)]
     [InlineData(NavigationDiagnosticEventKind.DiagnosticObserverFailed, 1000, NavigationDiagnosticPhase.Diagnostics)]
     public void EveryKindHasItsNumberAndItsPhase(
         NavigationDiagnosticEventKind kind, int number, NavigationDiagnosticPhase phase)
@@ -249,7 +252,7 @@ public sealed class NavigationDiagnosticEventTests
     {
         NavigationDiagnosticEventKind[] kinds = Enum.GetValues<NavigationDiagnosticEventKind>();
 
-        Assert.Equal(18, kinds.Length);
+        Assert.Equal(21, kinds.Length);
         Assert.All(
             kinds,
             kind => Assert.Equal(
@@ -262,7 +265,7 @@ public sealed class NavigationDiagnosticEventTests
     [InlineData(0)]
     [InlineData(1)]
     [InlineData(103)]
-    [InlineData(600)]
+    [InlineData(603)]
     [InlineData(-1)]
     [InlineData(int.MaxValue)]
     public void ANumberThatIsNotAKindMakesNoEvent(int number)
@@ -284,6 +287,7 @@ public sealed class NavigationDiagnosticEventTests
     [InlineData(NavigationDiagnosticPhase.RequestPolicy, 3)]
     [InlineData(NavigationDiagnosticPhase.Planning, 4)]
     [InlineData(NavigationDiagnosticPhase.Presentation, 5)]
+    [InlineData(NavigationDiagnosticPhase.Operation, 6)]
     [InlineData(NavigationDiagnosticPhase.Diagnostics, 10)]
     public void TheNumbersOfThePhasesAreFixed(NavigationDiagnosticPhase phase, int number)
     {
@@ -292,9 +296,9 @@ public sealed class NavigationDiagnosticEventTests
     }
 
     [Fact]
-    public void ThereAreSixPhases()
+    public void ThereAreSevenPhases()
     {
-        Assert.Equal(6, Enum.GetValues<NavigationDiagnosticPhase>().Length);
+        Assert.Equal(7, Enum.GetValues<NavigationDiagnosticPhase>().Length);
     }
 
     // The names of the data keys are fixed, and no two keys have the same name.

@@ -8,17 +8,34 @@ internal sealed class RouterOperationQueue
     private readonly LinkedList<TaskCompletionSource> _waiting = new();
     private TaskCompletionSource<bool>? _pendingReport;
     private bool _busy;
+    private TaskCompletionSource? _drained;
+
+    public ValueTask CloseAsync()
+    {
+        lock (_gate)
+        {
+            if (_drained is null)
+            {
+                _drained = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                if (!_busy)
+                    _drained.SetResult();
+            }
+
+            return new ValueTask(_drained.Task);
+        }
+    }
 
     public async Task<TResult> RunAsync<TResult>(
         Func<CancellationToken, ValueTask<TResult>> operation,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(operation);
-        cancellationToken.ThrowIfCancellationRequested();
 
         LinkedListNode<TaskCompletionSource>? node = null;
         lock (_gate)
         {
+            ObjectDisposedException.ThrowIf(_drained is not null, typeof(IRouterNavigator));
+            cancellationToken.ThrowIfCancellationRequested();
             if (_busy)
                 node = _waiting.AddLast(new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously));
             else
@@ -50,6 +67,9 @@ internal sealed class RouterOperationQueue
         Task<bool> turn;
         lock (_gate)
         {
+            if (_drained is not null)
+                return false;
+
             if (_busy)
             {
                 _pendingReport?.SetResult(false);
@@ -111,6 +131,7 @@ internal sealed class RouterOperationQueue
             else
             {
                 _busy = false;
+                _drained?.SetResult();
             }
         }
     }
