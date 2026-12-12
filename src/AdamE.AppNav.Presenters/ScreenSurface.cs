@@ -50,22 +50,17 @@ internal sealed class ScreenSurface<TModel, TScreen> : INavigationSurface, IDisp
         var next = new Dictionary<string, Mount>(StringComparer.Ordinal);
         var screens = new Dictionary<string, TScreen>(StringComparer.Ordinal);
         var actual = plan.Kind == NavigationPlanKind.Refresh ? null : Read();
-        HashSet<string> visible = new(StringComparer.Ordinal);
-        if (actual is not null && actual.Frame == _frame)
-        {
-            visible.UnionWith(actual.StackEntryIds);
-            if (actual.ModalEntryId is { } modalId)
-                visible.Add(modalId);
-        }
 
         try
         {
             if (target is not null)
             {
-                foreach (var entry in target.Stack.Entries)
-                    Stage(entry);
+                // A changed ancestor can replace the native container of every destination above it.
+                bool samePrefix = true;
+                for (int index = 0; index < target.Stack.Entries.Count; index++)
+                    samePrefix = Stage(target.Stack.Entries[index], index, samePrefix);
                 if (target.Modal is { } modal)
-                    Stage(modal.RouteEntry);
+                    Stage(modal.RouteEntry, stackIndex: null, allowReuse: true);
             }
 
             var native = _renderer.Prepare(frame, plan, target, screens.AsReadOnly())
@@ -79,11 +74,18 @@ internal sealed class ScreenSurface<TModel, TScreen> : INavigationSurface, IDisp
             throw;
         }
 
-        void Stage(RouteEntry entry)
+        bool Stage(RouteEntry entry, int? stackIndex, bool allowReuse)
         {
             var lease = _models.Prepare(leases, entry.Id);
-            if (!visible.Contains(entry.Id) || !_current.TryGetValue(entry.Id, out var mount) || mount.Lease != lease)
+            // The model can move. A screen may still belong to the previous native container.
+            bool visible = actual is not null && actual.Frame == _frame && (stackIndex is int index
+                ? index < actual.StackEntryIds.Count && actual.StackEntryIds[index] == entry.Id
+                : actual.ModalEntryId == entry.Id);
+            bool reused = true;
+            if (!allowReuse || !visible || !_current.TryGetValue(entry.Id, out var mount) ||
+                mount.Lease != lease || mount.StackIndex != stackIndex)
             {
+                reused = false;
                 if (!lease.TryAttach(out var attachment))
                     throw new InvalidOperationException("The screen lease has retired.");
 
@@ -91,7 +93,7 @@ internal sealed class ScreenSurface<TModel, TScreen> : INavigationSurface, IDisp
                 {
                     var screen = _renderer.Mount(entry, _models.Get(lease))
                         ?? throw new InvalidOperationException("The renderer returned no screen.");
-                    mount = new Mount(lease, attachment, screen);
+                    mount = new Mount(lease, attachment, screen, stackIndex);
                     _staged.Add(mount);
                 }
                 catch
@@ -103,6 +105,7 @@ internal sealed class ScreenSurface<TModel, TScreen> : INavigationSurface, IDisp
 
             next.Add(entry.Id, mount);
             screens.Add(entry.Id, mount.Screen);
+            return reused;
         }
     }
 
@@ -149,10 +152,11 @@ internal sealed class ScreenSurface<TModel, TScreen> : INavigationSurface, IDisp
         Adopt(new(StringComparer.Ordinal));
     }
 
-    private sealed class Mount(RouteEntryLease lease, IDisposable attachment, TScreen screen) : IDisposable
+    private sealed class Mount(RouteEntryLease lease, IDisposable attachment, TScreen screen, int? stackIndex) : IDisposable
     {
         public RouteEntryLease Lease { get; } = lease;
         public TScreen Screen { get; } = screen;
+        public int? StackIndex { get; } = stackIndex;
 
         public void Dispose()
         {

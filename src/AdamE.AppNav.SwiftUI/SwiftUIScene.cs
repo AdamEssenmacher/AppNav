@@ -33,6 +33,7 @@ internal sealed class SwiftUIHost<TModel> where TModel : class
         if (window.WindowScene is null)
             throw new InvalidOperationException("The host window must belong to a scene.");
 
+        _presenter.ThrowIfNested();
         await _handoff.WaitAsync();
         try
         {
@@ -47,7 +48,8 @@ internal sealed class SwiftUIHost<TModel> where TModel : class
 
             var renderer = new SwiftUIRenderer<TModel>(_mount, window);
             var surface = new ScreenSurface<TModel, UIViewController>(_models, renderer);
-            var scene = new SwiftUIScene(window, renderer.Native.Controller, renderer.CloseAsync, surface,
+            var scene = new SwiftUIScene(window, renderer.Native.Controller, _presenter.ThrowIfNested,
+                renderer.CloseAsync, surface,
                 closed =>
                 {
                     if (_current == closed)
@@ -94,8 +96,8 @@ internal sealed class SwiftUIHost<TModel> where TModel : class
     }
 }
 
-internal sealed class SwiftUIScene(UIWindow window, UIViewController root, Func<Task> close,
-    IDisposable surface, Action<SwiftUIScene> released) : IAsyncDisposable
+internal sealed class SwiftUIScene(UIWindow window, UIViewController root, Action throwIfNested,
+    Func<Task> close, IDisposable surface, Action<SwiftUIScene> released) : IAsyncDisposable
 {
     private Task? _closing;
     public UIWindow Window => window;
@@ -105,7 +107,15 @@ internal sealed class SwiftUIScene(UIWindow window, UIViewController root, Func<
     {
         if (!NSThread.IsMain)
             throw new InvalidOperationException("Disconnect from the UI thread.");
-        return new(_closing ??= DisconnectAsync());
+        if (_closing is { IsCompletedSuccessfully: true })
+            return ValueTask.CompletedTask;
+
+        // A factory can start async work that inherits the active presentation callback.
+        // Reject it before interrupting the render or joining a close that waits for this turn.
+        throwIfNested();
+        if (_closing is null || _closing.IsCompleted)
+            _closing = DisconnectAsync();
+        return new(_closing);
     }
 
     private async Task DisconnectAsync()

@@ -33,6 +33,144 @@ public sealed partial class NavigationSurfacePresenterTests
         }
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task MovingBetweenStackAndModalSharesTheModelAndKeepsTheOriginalForRollback(bool toModal)
+    {
+        var presenter = Presenter();
+        var renderer = new Renderer();
+        var stack = Stack("home", "detail");
+        var home = Stack("home");
+        var entry = ((StackNode)stack.ActiveWindow!.Root!).Top;
+        var modal = home.WithWindow(home.ActiveWindow!.PushModal(new ModalNode("sheet", entry)));
+        await using var router = Router(presenter, toModal ? stack : modal, toModal ? modal : stack);
+        using var surface = renderer.CreateSurface();
+        await using var attachment = await presenter.AttachAsync(surface);
+        await router.RefreshAsync(Token);
+        var before = renderer.Native.Shown;
+        var original = renderer.Prepared;
+        var detail = original["detail"];
+
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(Token);
+        renderer.Native.Applying = _ =>
+        {
+            stop.Cancel();
+            return ValueTask.CompletedTask;
+        };
+        renderer.Native.CompletingRollback = () =>
+            Assert.All(renderer.Mounts, screen => Assert.Equal(0, screen.Disposals));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => NavigateAsync(router, stop.Token));
+        Assert.Same(before, renderer.Native.Shown);
+        var abandoned = renderer.Prepared["detail"];
+        Assert.NotSame(detail, abandoned);
+        Assert.Same(detail.Model, abandoned.Model);
+        Assert.Equal(1, abandoned.Disposals);
+        Assert.Equal(0, detail.Disposals);
+
+        renderer.Native.Applying = null;
+        renderer.Native.Committing = () => Assert.Equal(0, detail.Disposals);
+        await NavigateAsync(router, Token);
+        var moved = renderer.Prepared["detail"];
+        Assert.NotSame(detail, moved);
+        Assert.NotSame(abandoned, moved);
+        Assert.Same(detail.Model, moved.Model);
+        Assert.False(detail.Model.Lease.IsRetired);
+        Assert.Equal(1, detail.Disposals);
+        Assert.Equal(0, moved.Disposals);
+        Assert.Same(original["home"], renderer.Prepared["home"]);
+        Assert.Equal(2, renderer.Models.Count);
+    }
+
+    [Theory]
+    [InlineData(0, "a", "home", "b")]
+    [InlineData(1, "home", "b", "a")]
+    [InlineData(1, "home", "new", "a", "b")]
+    public async Task AStackMoveKeepsTheUnchangedPrefixAndTheModal(int prefix, params string[] destination)
+    {
+        var presenter = Presenter();
+        var renderer = new Renderer();
+        string[] initial = ["home", "a", "b"];
+        await using var router = Router(presenter, WithModal(Stack(initial)), WithModal(Stack(destination)));
+        using var surface = renderer.CreateSurface();
+        await using var attachment = await presenter.AttachAsync(surface);
+        await router.RefreshAsync(Token);
+        var original = renderer.Prepared;
+        await NavigateAsync(router, Token);
+
+        Assert.Same(original["modal"], renderer.Prepared["modal"]);
+        for (int index = 0; index < initial.Length; index++)
+        {
+            string id = initial[index];
+            var old = original[id];
+            var current = renderer.Prepared[id];
+            Assert.Same(old.Model, current.Model);
+            Assert.False(old.Model.Lease.IsRetired);
+            Assert.Equal(0, current.Disposals);
+            if (index < prefix)
+            {
+                Assert.Same(old, current);
+            }
+            else
+            {
+                Assert.NotSame(old, current);
+                Assert.Equal(1, old.Disposals);
+            }
+        }
+    }
+
+    [Theory]
+    [InlineData("parent")]
+    [InlineData("replacement")]
+    public async Task AChangedParentRemountsAnEqualChildAtTheSameIndex(string id)
+    {
+        var initial = Stack("home", "parent", "detail");
+        var destination = new NavigationState([new WindowNode("window", new StackNode("pages",
+        [
+            new RouteEntry("home", new Page("home")),
+            new RouteEntry(id, new Page("changed")),
+            new RouteEntry("detail", new Page("detail")),
+        ]))]);
+        var presenter = Presenter();
+        var renderer = new Renderer();
+        await using var router = Router(presenter, initial, destination);
+        using var surface = renderer.CreateSurface();
+        await using var attachment = await presenter.AttachAsync(surface);
+        await router.RefreshAsync(Token);
+        var original = renderer.Prepared;
+        await NavigateAsync(router, Token);
+
+        Assert.Same(original["home"], renderer.Prepared["home"]);
+        Assert.NotSame(original["parent"].Model, renderer.Prepared[id].Model);
+        Assert.NotSame(original["detail"], renderer.Prepared["detail"]);
+        Assert.Same(original["detail"].Model, renderer.Prepared["detail"].Model);
+        Assert.Equal(1, original["detail"].Disposals);
+        Assert.False(original["detail"].Model.Lease.IsRetired);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ReuseRequiresBothTheRecordedMountAndTheObservationToMatchTheTargetPosition(bool moved)
+    {
+        var presenter = Presenter();
+        var renderer = new Renderer();
+        var stack = Stack("home", "detail");
+        var home = Stack("home");
+        var entry = ((StackNode)stack.ActiveWindow!.Root!).Top;
+        var modal = home.WithWindow(home.ActiveWindow!.PushModal(new ModalNode("sheet", entry)));
+        await using var router = Router(presenter, stack, moved ? modal : stack);
+        using var surface = renderer.CreateSurface();
+        await using var attachment = await presenter.AttachAsync(surface);
+        await router.RefreshAsync(Token);
+        var detail = renderer.Prepared["detail"];
+        renderer.Native.Shown = new NavigationSurfaceSnapshot(renderer.Native.Shown!.Frame, ["home"], "detail");
+        await NavigateAsync(router, Token);
+        Assert.NotSame(detail, renderer.Prepared["detail"]);
+        Assert.Same(detail.Model, renderer.Prepared["detail"].Model);
+        Assert.Equal(1, detail.Disposals);
+    }
+
     [Fact]
     public async Task RecreatedHostHasItsOwnAttachmentAndSameIdReplacementWaitsForBothHosts()
     {
