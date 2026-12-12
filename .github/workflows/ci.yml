@@ -5,12 +5,13 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  group: ci-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: true
 
 env:
@@ -72,14 +73,17 @@ jobs:
       - name: Build
         run: dotnet build AppNav.slnx -c Release --no-restore
 
-      - name: Pack
+      - name: Pack solution
         run: dotnet pack AppNav.slnx -c Release --no-build -o artifacts/packages
+
+      - name: Pack, inspect and run an isolated core consumer
+        run: |
+          test -z "$(git status --porcelain)"
+          python3 eng/verify-preview.py
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: packages
-          path: |
-            artifacts/packages/*.nupkg
-            artifacts/packages/*.snupkg
+          path: artifacts/preview/
           if-no-files-found: error
           retention-days: 7
