@@ -33,6 +33,10 @@ internal static class NavigationDiagnosticPhases
             NavigationDiagnosticEventKind.OperationCompleted or
             NavigationDiagnosticEventKind.OperationFailed =>
                 NavigationDiagnosticPhase.Operation,
+            NavigationDiagnosticEventKind.RedirectAccepted or
+            NavigationDiagnosticEventKind.RedirectLimitExceeded or
+            NavigationDiagnosticEventKind.RedirectLoopDetected =>
+                NavigationDiagnosticPhase.Redirect,
             NavigationDiagnosticEventKind.ReconciliationStarted or
             NavigationDiagnosticEventKind.ReconciliationCompleted or
             NavigationDiagnosticEventKind.ReconciliationFailed =>

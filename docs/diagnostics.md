@@ -2,7 +2,7 @@
 
 Diagnostics report what happens while an operation is carried out, as a series of events that tests, logs and tracing can read. [The path of one navigation](architecture.md#the-path-of-one-navigation) says where they come from. This page describes [the event](#the-event), its [kinds and phases](#kinds-and-phases), the names of its [data](#data), [what is written of an event](#what-is-written-of-an-event), [how to observe events](#observing-events) and [logging and tracing](#logging-and-tracing). The types are in the `AdamE.AppNav.Diagnostics` namespace.
 
-An app can subscribe to events on a `NavigationDiagnostics`, give it a logger and listen to AppNav's activity source. The internal request pipeline writes [transformer and policy events](#transformer-and-policy-events) and the resolver writes [route matching events](#route-matching-events). The [router example](router.md#navigate-to-a-route-or-a-link) shows how to receive events during a navigation.
+An app can subscribe to events on a `NavigationDiagnostics`, give it a logger and listen to AppNav's activity source. The internal request pipeline writes [transformer and policy events](#transformer-and-policy-events) and [redirect events](#redirect-events). The resolver writes [route matching events](#route-matching-events). The [router example](router.md#navigate-to-a-route-or-a-link) shows how to receive events during a navigation.
 
 ## The event
 
@@ -55,7 +55,7 @@ Console.WriteLine(planned);          // AdamE.AppNav.Diagnostics.NavigationDiagn
 
 ## Kinds and phases
 
-A `NavigationDiagnosticEventKind` says what an event reports, and belongs to one `NavigationDiagnosticPhase`. These are the kinds for the steps of a navigation that the library has so far. The kinds for a redirect, a Back and deferred navigation come with the code that reports them.
+A `NavigationDiagnosticEventKind` says what an event reports, and belongs to one `NavigationDiagnosticPhase`. These are the kinds for the steps of a navigation that the library has so far. The kinds for a Back and deferred navigation come with the code that reports them.
 
 | Kind | Number | Phase | The event reports that |
 | --- | --- | --- | --- |
@@ -79,6 +79,9 @@ A `NavigationDiagnosticEventKind` says what an event reports, and belongs to one
 | `OperationStarted` | 600 | `Operation` | a queued operation began its turn |
 | `OperationCompleted` | 601 | `Operation` | an operation succeeded |
 | `OperationFailed` | 602 | `Operation` | an operation failed, including by cancellation |
+| `RedirectAccepted` | 700 | `Redirect` | the pipeline accepted a new target for the next pass |
+| `RedirectLimitExceeded` | 701 | `Redirect` | the pipeline refused a redirect because no redirects remained |
+| `RedirectLoopDetected` | 702 | `Redirect` | the pipeline refused a redirect to a previously visited target |
 | `ReconciliationStarted` | 800 | `Reconciliation` | the router began checking the report |
 | `ReconciliationCompleted` | 801 | `Reconciliation` | the router committed the state adopted by the presenter |
 | `ReconciliationFailed` | 802 | `Reconciliation` | the report was stale or adoption failed |
@@ -88,7 +91,7 @@ A `NavigationDiagnosticEventKind` says what an event reports, and belongs to one
 | `DiagnosticObserverFailed` | 1000 | `Diagnostics` | an observer of diagnostic events threw while it was given an event |
 
 - **No kind has the number 0,** so that a kind that was never set is not taken for one: an event cannot be made with it.
-- **The phases are** `RequestTransformation` 1, `RouteMatching` 2, `RequestPolicy` 3, `Planning` 4, `Presentation` 5, `Operation` 6, `Reconciliation` 8, `Refresh` 9 and `Diagnostics` 10. No phase has the number 0 either.
+- **The phases are** `RequestTransformation` 1, `RouteMatching` 2, `RequestPolicy` 3, `Planning` 4, `Presentation` 5, `Operation` 6, `Redirect` 7, `Reconciliation` 8, `Refresh` 9 and `Diagnostics` 10. No phase has the number 0 either.
 - **A failure of a step includes a cancellation.** A step that stops because the operation was cancelled throws, and is reported as failed.
 - **The presentation kinds are for a plan of whatever kind:** a navigation, a Back, a reconciliation or a refresh.
 - The numbers of the kinds and of the phases are fixed once released; code that stores one should store its name. A kind that is added takes a number that none has had.
@@ -162,6 +165,16 @@ For each [transformer](transformers.md) or [policy](policies.md) call, the pipel
 The pipeline builds the context before writing the start event. If an observer cancels the operation during that event, the callback still receives the cancelled token. If the call throws, including for cancellation, the failure event adds `ExceptionType`. Returning `null` or changing the source, the instant the request arrived or its provenance also produces a failure event with `InvalidOperationException` as the exception type.
 
 A completion event means the returned request passed those checks. The pipeline can still stop for cancellation, a redirect loop or the redirect limit. It can also stop if a route's `Equals` throws while comparing targets or its `GetHashCode` throws while checking a redirect for a loop. None of these outcomes produces a failure event for the completed call.
+
+### Redirect events
+
+When a transformer or policy changes the target, the pipeline reports its decision after the callback's completion event. The [redirect checks](architecture.md#the-path-of-one-navigation) apply across all passes of the same operation.
+
+- `RedirectAccepted` (`Information`) precedes the next pass through the pipeline.
+- `RedirectLimitExceeded` (`Error`) takes precedence even if the target would also form a loop.
+- `RedirectLoopDetected` (`Error`) means the target was visited before and the limit still allowed another redirect.
+
+Each event identifies the callback by `RequestTransformerType` or `PolicyType`. Both refusals add `ExceptionType` for the `InvalidOperationException` that fails the operation. Even in full mode, redirect events include neither target. An unchanged target, cancellation observed before the checks or an exception comparing or hashing targets produces no redirect event.
 
 ### Route matching events
 

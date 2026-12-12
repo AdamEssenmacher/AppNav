@@ -6,7 +6,7 @@ namespace AdamE.AppNav.Diagnostics;
 /// <remarks>
 /// <para>
 /// A kind belongs to one <see cref="NavigationDiagnosticPhase"/>, which the summary of each kind names. These are
-/// the kinds for the steps of a navigation that the library has so far; the kinds for a redirect,
+/// the kinds for the steps of a navigation that the library has so far. The kinds for
 /// a Back and deferred navigation come with the code that reports them.
 /// No kind has the number 0, so that a kind that was never set is not taken for one.
 /// </para>
@@ -133,6 +133,24 @@ public enum NavigationDiagnosticEventKind
     /// An operation failed, including by cancellation. Its phase is <see cref="NavigationDiagnosticPhase.Operation"/>.
     /// </summary>
     OperationFailed = 602,
+
+    /// <summary>
+    /// The pipeline accepted a new target for the next pass.
+    /// Its phase is <see cref="NavigationDiagnosticPhase.Redirect"/>.
+    /// </summary>
+    RedirectAccepted = 700,
+
+    /// <summary>
+    /// The pipeline refused a redirect because no redirects remained.
+    /// Its phase is <see cref="NavigationDiagnosticPhase.Redirect"/>.
+    /// </summary>
+    RedirectLimitExceeded = 701,
+
+    /// <summary>
+    /// The pipeline refused a redirect to a previously visited target.
+    /// Its phase is <see cref="NavigationDiagnosticPhase.Redirect"/>.
+    /// </summary>
+    RedirectLoopDetected = 702,
 
     /// <summary>
     /// The router began checking a presenter report.

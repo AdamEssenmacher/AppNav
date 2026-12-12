@@ -125,7 +125,8 @@ public sealed class NavigationRequestPipelineTests
         {
             var error = await Assert.ThrowsAsync<InvalidOperationException>(() => RunAsync(pipeline, old, Token));
             Assert.Contains("limit", error.Message);
-            Assert.Equal(limit == 0 ? RequestTransformCompleted : RequestPolicyCompleted, _events.Last().Kind);
+            Assert.Equal(limit == 0 ? RequestTransformCompleted : RequestPolicyCompleted, _events[^2].Kind);
+            Assert.Equal(RedirectLimitExceeded, _events[^1].Kind);
             Assert.Equal(limit + 1, transformed.Count);
             Assert.Equal(limit, applied.Count);
         }
@@ -139,6 +140,42 @@ public sealed class NavigationRequestPipelineTests
             Assert.Same(RouteMetadata.Empty, result.Metadata);
         }
         Assert.All(_events, e => Assert.Equal(OperationId, e.OperationId));
+    }
+
+    [Theory]
+    [InlineData(false, 1, NavigationDiagnosticDataMode.Full)]
+    [InlineData(false, 2, NavigationDiagnosticDataMode.Safe)]
+    [InlineData(true, 1, NavigationDiagnosticDataMode.Safe)]
+    [InlineData(true, 2, NavigationDiagnosticDataMode.Full)]
+    public async Task RedirectsReportOnlyTheStepTypeAndAnyFailureType(
+        bool policy, int limit, NavigationDiagnosticDataMode mode)
+    {
+        var original = Link("/products/" + Secret).WithWindowId(Secret);
+        var other = original.WithTarget(new ProductRoute(Secret));
+        RouterNavigationRequest Swap(RouterNavigationRequest request) => request == original ? other : original;
+        var pipeline = new NavigationRequestPipeline(new(Products),
+            policy ? [] : [new Transformer((c, _) => ValueTask.FromResult(Swap(c.Request)))],
+            policy ? [new Policy((c, _) => ValueTask.FromResult(Swap(c.Request)))] : [], limit);
+
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => RunAsync(pipeline, original, Token, mode));
+
+        // The return to the original target also exceeds the limit when only one redirect was allowed.
+        Assert.Contains(limit == 1 ? "limit" : "loop", error.Message);
+        var redirects = _events.Where(e => e.Phase == NavigationDiagnosticPhase.Redirect).ToArray();
+        Assert.Equal([RedirectAccepted, limit == 1 ? RedirectLimitExceeded : RedirectLoopDetected],
+            redirects.Select(e => e.Kind));
+        Assert.All(redirects, e =>
+        {
+            Assert.Equal(OperationId, e.OperationId);
+            Assert.DoesNotContain(Secret, e.Message);
+            Assert.Equal((policy ? typeof(Policy) : typeof(Transformer)).FullName,
+                e.Data[policy ? Keys.PolicyType : Keys.RequestTransformerType]);
+        });
+        Assert.Equal(LogLevel.Information, redirects[0].Severity);
+        Assert.Single(redirects[0].Data);
+        Assert.Equal(LogLevel.Error, redirects[1].Severity);
+        Assert.Equal(2, redirects[1].Data.Count);
+        Assert.Equal(error.GetType().FullName, redirects[1].Data[Keys.ExceptionType]);
     }
 
     [Theory]
@@ -158,9 +195,9 @@ public sealed class NavigationRequestPipelineTests
         var error = await Assert.ThrowsAsync<InvalidOperationException>(() => RunAsync(pipeline, request, Token));
 
         Assert.Contains("loop", error.Message);
-        Assert.Equal([RequestTransformStarted, RequestTransformCompleted, RequestTransformStarted,
-            RequestTransformCompleted, RouteMatchingStarted, RouteMatched, RequestPolicyStarted,
-            RequestPolicyCompleted], _events.Select(e => e.Kind));
+        Assert.Equal([RequestTransformStarted, RequestTransformCompleted, RedirectAccepted,
+            RequestTransformStarted, RequestTransformCompleted, RouteMatchingStarted, RouteMatched,
+            RequestPolicyStarted, RequestPolicyCompleted, RedirectLoopDetected], _events.Select(e => e.Kind));
     }
 
     [Fact]
@@ -333,6 +370,32 @@ public sealed class NavigationRequestPipelineTests
     }
 
     [Theory]
+    [InlineData(RequestTransformCompleted)]
+    [InlineData(RedirectAccepted)]
+    public async Task CancellationAtACompletedStepOrAnAcceptedRedirectStopsBeforeTheNextPass(
+        NavigationDiagnosticEventKind cancelAt)
+    {
+        using var source = CancellationTokenSource.CreateLinkedTokenSource(Token);
+        var diagnostics = new NavigationDiagnostics();
+        using var subscription = diagnostics.Subscribe(e =>
+        {
+            _events.Add(e);
+            if (e.Kind == cancelAt)
+                source.Cancel();
+        });
+        using var operation = diagnostics.BeginOperation(OperationId);
+        var request = Link("/old");
+        var pipeline = new NavigationRequestPipeline(new(Products),
+            [new Transformer((c, _) => ValueTask.FromResult(c.Request.WithTarget(new SettingsRoute())))], [], 1);
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            async () => await pipeline.RunAsync(request, _state, operation, source.Token));
+
+        Assert.Equal(cancelAt, _events[^1].Kind);
+        Assert.Single(_events, e => e.Kind == RequestTransformStarted);
+    }
+
+    [Theory]
     [InlineData(false, false)]
     [InlineData(false, true)]
     [InlineData(true, false)]
@@ -407,8 +470,8 @@ public sealed class NavigationRequestPipelineTests
 
         await using var lease = await store.AcquireReplayLeaseAsync(Token);
         Assert.Same(request, Assert.Single(lease.Requests));
-        Assert.Equal([RouteMatchingStarted, RouteMatched, RequestPolicyStarted, RequestPolicyCompleted],
-            _events.Select(e => e.Kind));
+        Assert.Equal([RouteMatchingStarted, RouteMatched, RequestPolicyStarted, RequestPolicyCompleted,
+            RedirectLimitExceeded], _events.Select(e => e.Kind));
     }
 
     [Fact]

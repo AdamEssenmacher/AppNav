@@ -43,6 +43,11 @@ public enum NavigationDiagnosticPhase
     Operation = 6,
 
     /// <summary>
+    /// Accepting or refusing a change of target returned by a request transformer or policy.
+    /// </summary>
+    Redirect = 7,
+
+    /// <summary>
     /// Checking and adopting a state reported by the presenter.
     /// </summary>
     Reconciliation = 8,
