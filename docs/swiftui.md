@@ -28,4 +28,6 @@ dotnet build tests/SwiftUI.Proof -c Release -r iossimulator-arm64
 bash tests/SwiftUI.Proof/run.sh
 ```
 
+The runner captures the simulator console on the Mac so a checkout under a temporary directory works too. It saves the output in `tests/SwiftUI.Proof/obj/<simulator-id>.log` and prints it when the scenario ends. After launch, the runner polls up to 135 times at one-second intervals. A failure marker, an early console exit or no result by the last poll fails the run. The runner removes its simulator on exit.
+
 The [scenario](../tests/SwiftUI.Proof/Program.cs) uses a real router and checks rollback after a cancelled push, same-id replacement, refresh with a sheet, scene recreation, an interrupted same-window handoff and teardown. The app also has an interactive check. Launch it with the environment variable `APPNAV_GESTURES=1` on an open simulator. At `APPNAV DISMISS SHEET`, swipe the sheet down. At `APPNAV SWIPE BACK`, swipe from the left edge. The app checks both reconciliations, renders again after each and prints `APPNAV PASSED` on success.
