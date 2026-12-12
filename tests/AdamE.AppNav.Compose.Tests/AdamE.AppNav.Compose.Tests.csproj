@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <TargetFramework>net11.0-android</TargetFramework>
+        <SupportedOSPlatformVersion>24</SupportedOSPlatformVersion>
+        <ApplicationId>dev.adame.appnav.tests</ApplicationId>
+        <OutputType>Exe</OutputType>
+        <ImplicitUsings>enable</ImplicitUsings>
+    </PropertyGroup>
+    <ItemGroup>
+        <PackageReference Condition="'$(ComposeTestVersion)' != ''" Include="AdamE.AppNav.Compose"
+                          VersionOverride="$(ComposeTestVersion)" />
+        <ProjectReference Condition="'$(ComposeTestVersion)' == ''" Include="../../src/AdamE.AppNav.Compose/AdamE.AppNav.Compose.csproj" />
+    </ItemGroup>
+</Project>

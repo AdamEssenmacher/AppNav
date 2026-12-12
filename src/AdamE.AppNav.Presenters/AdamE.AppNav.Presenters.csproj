@@ -12,6 +12,7 @@
     <ItemGroup>
         <InternalsVisibleTo Include="AdamE.AppNav.Presenters.Tests" />
         <InternalsVisibleTo Include="AdamE.AppNav.SwiftUI" />
+        <InternalsVisibleTo Include="AdamE.AppNav.Compose" />
         <PackageReference Include="Microsoft.CodeAnalysis.PublicApiAnalyzers" PrivateAssets="all" />
         <ProjectReference Include="../AdamE.AppNav/AdamE.AppNav.csproj" />
     </ItemGroup>

@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <TargetFramework>net11.0-android</TargetFramework>
+        <SupportedOSPlatformVersion>24</SupportedOSPlatformVersion>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <GradleExecutable Condition="'$(GradleExecutable)' == ''">gradle</GradleExecutable>
+        <EnableDefaultAndroidItems>false</EnableDefaultAndroidItems>
+        <DefaultItemExcludes>$(DefaultItemExcludes);native/**</DefaultItemExcludes>
+    </PropertyGroup>
+    <ItemGroup>
+        <InternalsVisibleTo Include="AdamE.AppNav.Compose.Tests" />
+        <ProjectReference Include="../AdamE.AppNav.Presenters/AdamE.AppNav.Presenters.csproj" />
+        <TransformFile Include="Metadata.xml" />
+        <AndroidLibrary Include="native/build/outputs/aar/appnav-release.aar" />
+        <!-- The Java facade has no Navigation 3 signatures. Ship these runtime dependencies
+             next to the assembly so Android application projects consume them as AARs. -->
+        <None Include="native/build/navigation/navigation3-runtime.aar;native/build/navigation/navigation3-ui.aar"
+              TfmSpecificPackageFile="true" Pack="false" CopyToOutputDirectory="PreserveNewest"
+              Link="%(Filename)%(Extension)" />
+        <PackageReference Include="Xamarin.AndroidX.Activity.Compose" />
+        <PackageReference Include="Xamarin.AndroidX.Compose.Animation" />
+        <PackageReference Include="Xamarin.AndroidX.SavedState.SavedState.Compose" />
+        <PackageReference Include="Xamarin.KotlinX.Serialization.Core" />
+    </ItemGroup>
+
+    <Target Name="BuildComposeBridge" BeforeTargets="_ExtractAar;PrepareForBuild" Condition="'$(DesignTimeBuild)' != 'true'">
+        <Exec Command="&quot;$(GradleExecutable)&quot; -p native assembleRelease exportNavigation" />
+    </Target>
+</Project>

@@ -1,0 +1,4 @@
+<metadata>
+    <attr path="/api/package[@name='dev.adame.appnav']/class[@name='ComposeBridge']" name="visibility">internal</attr>
+    <attr path="/api/package[@name='dev.adame.appnav']/interface[@name='SurfaceEvents']" name="visibility">internal</attr>
+</metadata>

@@ -12,6 +12,10 @@ internal sealed class NavigationSurfaceAttachment : IAsyncDisposable
         _presenter = presenter;
     }
 
+    // Admission and invalidation occur in serialized presenter turns. Native event handlers
+    // must consult that ownership even if attachment continuations finish out of order.
+    internal bool IsActive => _presenter is not null;
+
     /// <summary>
     /// Reports a completed user change from the given render. The presenter reads the entire surface.
     /// Never call for programmatic changes or transition previews. During a write, callbacks complete immediately.
