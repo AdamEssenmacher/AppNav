@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <TargetFramework>net11.0-ios</TargetFramework>
+        <SupportedOSPlatformVersion>17.0</SupportedOSPlatformVersion>
+        <IsBindingProject>true</IsBindingProject>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    </PropertyGroup>
+    <ItemGroup>
+        <InternalsVisibleTo Include="SwiftUI.Proof" />
+        <ProjectReference Include="../AdamE.AppNav.Presenters/AdamE.AppNav.Presenters.csproj" />
+        <ObjcBindingApiDefinition Include="Native/ApiDefinition.cs" />
+        <Compile Remove="Native/ApiDefinition.cs" />
+        <NativeReference Include="$(IntermediateOutputPath)AppNavSwiftUI.xcframework">
+            <Kind>Static</Kind>
+            <ForceLoad>true</ForceLoad>
+            <LinkWithSwiftSystemLibraries>true</LinkWithSwiftSystemLibraries>
+        </NativeReference>
+    </ItemGroup>
+    <Target Name="BuildAppNavSwiftUI" BeforeTargets="PrepareForBuild"
+            Inputs="Native/Build.sh;Native/Scene.swift"
+            Outputs="$(IntermediateOutputPath)AppNavSwiftUI.xcframework/Info.plist">
+        <Exec Command="bash Native/Build.sh &quot;$(IntermediateOutputPath)&quot;" />
+        <!-- The binding SDK tracks the framework directory but not changes inside it. -->
+        <Delete Files="$(BindingResourcePath).stamp" />
+    </Target>
+</Project>

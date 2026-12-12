@@ -61,6 +61,7 @@ Presenter milestones follow the core. They are less settled than the core and ma
 - [ ] **14. Screen hosting.** Hosting that mounts each route's screen on the navigation surface, backed by its route-entry lease, shared by the native presenters below.
   - [x] Implement and test [internal screen hosting](screen-hosting.md) across presentation, rollback, reconciliation and host recreation.
 - [ ] **15. SwiftUI.** iOS scene hosting and SwiftUI rendering. Adds iOS builds to continuous integration.
+  - [x] Build and exercise the [internal SwiftUI scene host](swiftui.md) for the existing stack and modal topology on an iOS simulator.
 - [ ] **16. Jetpack Compose.** Android activity hosting for a Navigation 3 surface. Adds Android builds to continuous integration.
 
 ## Not scheduled
