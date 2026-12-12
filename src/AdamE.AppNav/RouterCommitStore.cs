@@ -1,3 +1,4 @@
+using AdamE.AppNav.Back;
 using AdamE.AppNav.Planning;
 using AdamE.AppNav.Requests;
 using AdamE.AppNav.State;
@@ -25,12 +26,17 @@ internal sealed class RouterCommitStore
     public PreparedCommit PrepareNavigation(string operationId, NavigationPlan plan, ResolvedNavigationRequest resolved)
     {
         ArgumentNullException.ThrowIfNull(resolved);
-        return Prepare(new NavigationResult(operationId, plan, resolved), resolved.Request.Source);
+        return Prepare(new NavigationResult(operationId, plan, NavigationPlanKind.Navigate, resolved), resolved.Request.Source);
     }
 
     public PreparedCommit PrepareReconciliation(string operationId, NavigationPlan plan)
     {
-        return Prepare(new NavigationResult(operationId, plan, null), NavigationRequestSource.HostReconciliation);
+        return Prepare(new NavigationResult(operationId, plan, NavigationPlanKind.Reconcile), NavigationRequestSource.HostReconciliation);
+    }
+
+    public PreparedCommit PrepareBack(BackPlanningContext context, NavigationPlan plan)
+    {
+        return Prepare(new NavigationResult(context.OperationId, plan, NavigationPlanKind.Back), context.Source);
     }
 
     private PreparedCommit Prepare(NavigationResult result, NavigationRequestSource source)

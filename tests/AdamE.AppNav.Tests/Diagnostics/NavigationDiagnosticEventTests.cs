@@ -243,6 +243,14 @@ public sealed class NavigationDiagnosticEventTests
     [InlineData(NavigationDiagnosticEventKind.RefreshStarted, 900, NavigationDiagnosticPhase.Refresh)]
     [InlineData(NavigationDiagnosticEventKind.RefreshCompleted, 901, NavigationDiagnosticPhase.Refresh)]
     [InlineData(NavigationDiagnosticEventKind.RefreshFailed, 902, NavigationDiagnosticPhase.Refresh)]
+    [InlineData(NavigationDiagnosticEventKind.BackStarted, 1100, NavigationDiagnosticPhase.Back)]
+    [InlineData(NavigationDiagnosticEventKind.BackCompleted, 1101, NavigationDiagnosticPhase.Back)]
+    [InlineData(NavigationDiagnosticEventKind.BackFailed, 1102, NavigationDiagnosticPhase.Back)]
+    [InlineData(NavigationDiagnosticEventKind.BackCanceled, 1103, NavigationDiagnosticPhase.Back)]
+    [InlineData(NavigationDiagnosticEventKind.BackUnhandled, 1104, NavigationDiagnosticPhase.Back)]
+    [InlineData(NavigationDiagnosticEventKind.BackPolicyStarted, 1200, NavigationDiagnosticPhase.BackPolicy)]
+    [InlineData(NavigationDiagnosticEventKind.BackPolicyCompleted, 1201, NavigationDiagnosticPhase.BackPolicy)]
+    [InlineData(NavigationDiagnosticEventKind.BackPolicyFailed, 1202, NavigationDiagnosticPhase.BackPolicy)]
     [InlineData(NavigationDiagnosticEventKind.DiagnosticObserverFailed, 1000, NavigationDiagnosticPhase.Diagnostics)]
     public void EveryKindHasItsNumberAndItsPhase(
         NavigationDiagnosticEventKind kind, int number, NavigationDiagnosticPhase phase)
@@ -261,7 +269,7 @@ public sealed class NavigationDiagnosticEventTests
     {
         NavigationDiagnosticEventKind[] kinds = Enum.GetValues<NavigationDiagnosticEventKind>();
 
-        Assert.Equal(30, kinds.Length);
+        Assert.Equal(38, kinds.Length);
         Assert.All(
             kinds,
             kind => Assert.Equal(
@@ -301,6 +309,8 @@ public sealed class NavigationDiagnosticEventTests
     [InlineData(NavigationDiagnosticPhase.Reconciliation, 8)]
     [InlineData(NavigationDiagnosticPhase.Refresh, 9)]
     [InlineData(NavigationDiagnosticPhase.Diagnostics, 10)]
+    [InlineData(NavigationDiagnosticPhase.Back, 11)]
+    [InlineData(NavigationDiagnosticPhase.BackPolicy, 12)]
     public void TheNumbersOfThePhasesAreFixed(NavigationDiagnosticPhase phase, int number)
     {
         Assert.Equal(number, (int)phase);
@@ -308,9 +318,9 @@ public sealed class NavigationDiagnosticEventTests
     }
 
     [Fact]
-    public void ThereAreTenPhases()
+    public void ThereAreTwelvePhases()
     {
-        Assert.Equal(10, Enum.GetValues<NavigationDiagnosticPhase>().Length);
+        Assert.Equal(12, Enum.GetValues<NavigationDiagnosticPhase>().Length);
     }
 
     // The names of the data keys are fixed, and no two keys have the same name.

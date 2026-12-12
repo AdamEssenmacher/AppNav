@@ -1,3 +1,4 @@
+using AdamE.AppNav.Back;
 using AdamE.AppNav.Diagnostics;
 using AdamE.AppNav.Planning;
 using AdamE.AppNav.Presentation;
@@ -13,6 +14,8 @@ internal sealed partial class RouterNavigator(
     IAppNavigationPlanner planner,
     INavigationPresenter presenter,
     NavigationRequestPipeline pipeline,
+    IBackNavigator backNavigator,
+    IBackPolicy[] backPolicies,
     RouterCommitStore commits,
     NavigationDiagnostics diagnostics) : IRouterNavigator
 {
@@ -121,7 +124,8 @@ internal sealed partial class RouterNavigator(
         AppRoute? route = null,
         NavigationPlan? plan = null,
         Exception? exception = null,
-        NavigationReconciliation? report = null)
+        NavigationReconciliation? report = null,
+        NavigationRequestSource? backSource = null)
     {
         try
         {
@@ -134,6 +138,8 @@ internal sealed partial class RouterNavigator(
                 data[Keys.RequestSource] = request.Source;
                 data[Keys.RequestDisposition] = request.Disposition;
             }
+            if (backSource is not null)
+                data[Keys.RequestSource] = backSource;
             if (report is not null)
             {
                 data[Keys.RequestSource] = NavigationRequestSource.HostReconciliation;

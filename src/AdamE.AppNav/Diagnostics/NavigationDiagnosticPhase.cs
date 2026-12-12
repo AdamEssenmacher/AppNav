@@ -61,4 +61,10 @@ public enum NavigationDiagnosticPhase
     /// The diagnostics themselves, as an observer that failed.
     /// </summary>
     Diagnostics = 10,
+
+    /// <summary>Checking and handling a logical Back.</summary>
+    Back = 11,
+
+    /// <summary>Checking a candidate Back against a policy.</summary>
+    BackPolicy = 12,
 }

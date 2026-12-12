@@ -1,3 +1,4 @@
+using AdamE.AppNav.Back;
 using AdamE.AppNav.Requests;
 using AdamE.AppNav.State;
 
@@ -46,6 +47,28 @@ public interface IRouterNavigator : IAsyncDisposable
     /// request or plan.
     /// </exception>
     Task<NavigationResult> NavigateAsync(RouterNavigationRequest request, CancellationToken cancellationToken = default);
+
+    /// <summary>Queues one logical Back from the state current when its turn begins.</summary>
+    /// <param name="windowId">The requested window, or <see langword="null"/> for the active window.</param>
+    /// <param name="source">An app command (the default) or <see cref="NavigationRequestSource.HostBack"/>.</param>
+    /// <param name="expectedModalEntryId">
+    /// When supplied, the requested window's top modal must still have this route entry id when the turn
+    /// begins. Otherwise the router consumes the Back without planning or presenting.
+    /// </param>
+    /// <param name="cancellationToken">
+    /// Cancels the wait and is passed to callbacks. Successful presentation wins over late cancellation.
+    /// </param>
+    /// <returns>Only <see cref="BackNavigationStatus.Unhandled"/> lets the host apply its root behavior.</returns>
+    /// <exception cref="ArgumentException">A supplied id is empty or only white space.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">The source is neither an app command nor host Back.</exception>
+    /// <exception cref="ObjectDisposedException">The router has started disposal.</exception>
+    /// <exception cref="OperationCanceledException">The operation observed cancellation.</exception>
+    /// <exception cref="InvalidOperationException">The navigator returned a plan of another kind.</exception>
+    Task<BackNavigationResult> BackAsync(
+        string? windowId = null,
+        NavigationRequestSource source = NavigationRequestSource.InAppCommand,
+        string? expectedModalEntryId = null,
+        CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Queues presentation of the entire state current when the turn begins. Call this after attaching

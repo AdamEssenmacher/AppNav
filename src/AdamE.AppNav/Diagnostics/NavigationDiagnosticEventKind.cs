@@ -190,4 +190,28 @@ public enum NavigationDiagnosticEventKind
     /// <see cref="NavigationDiagnosticPhase.Diagnostics"/>.
     /// </summary>
     DiagnosticObserverFailed = 1000,
+
+    /// <summary>The router began checking Back. Its phase is <see cref="NavigationDiagnosticPhase.Back"/>.</summary>
+    BackStarted = 1100,
+
+    /// <summary>The router committed a Back plan. Its phase is <see cref="NavigationDiagnosticPhase.Back"/>.</summary>
+    BackCompleted = 1101,
+
+    /// <summary>Back failed, including by token cancellation. Its phase is <see cref="NavigationDiagnosticPhase.Back"/>.</summary>
+    BackFailed = 1102,
+
+    /// <summary>The requesting modal was stale or a policy vetoed the plan. Its phase is <see cref="NavigationDiagnosticPhase.Back"/>.</summary>
+    BackCanceled = 1103,
+
+    /// <summary>The navigator returned no plan. Its phase is <see cref="NavigationDiagnosticPhase.Back"/>.</summary>
+    BackUnhandled = 1104,
+
+    /// <summary>A policy is about to check the candidate Back. Its phase is <see cref="NavigationDiagnosticPhase.BackPolicy"/>.</summary>
+    BackPolicyStarted = 1200,
+
+    /// <summary>A policy returned a decision, including a veto. Its phase is <see cref="NavigationDiagnosticPhase.BackPolicy"/>.</summary>
+    BackPolicyCompleted = 1201,
+
+    /// <summary>A Back policy threw, including by cancellation. Its phase is <see cref="NavigationDiagnosticPhase.BackPolicy"/>.</summary>
+    BackPolicyFailed = 1202,
 }

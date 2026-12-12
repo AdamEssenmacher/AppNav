@@ -1,3 +1,4 @@
+using AdamE.AppNav.Back;
 using AdamE.AppNav.Diagnostics;
 using AdamE.AppNav.Policies;
 using AdamE.AppNav.State;
@@ -5,7 +6,7 @@ using AdamE.AppNav.State;
 namespace AdamE.AppNav;
 
 /// <summary>
-/// Configures a router at creation. The factory copies both lists in order and keeps their elements.
+/// Configures a router at creation. The factory copies the lists in order and keeps their elements.
 /// </summary>
 public sealed class RouterNavigatorFactoryOptions
 {
@@ -25,6 +26,12 @@ public sealed class RouterNavigatorFactoryOptions
     /// Gets or initializes the policies called after resolution. The default is an empty list.
     /// </summary>
     public IReadOnlyList<INavigationRequestPolicy> RequestPolicies { get; init; } = [];
+
+    /// <summary>Gets or initializes the navigator for Back. The default is a <see cref="DefaultBackNavigator"/>.</summary>
+    public IBackNavigator BackNavigator { get; init; } = new DefaultBackNavigator();
+
+    /// <summary>Gets or initializes the policies that check a Back plan in order. The default is an empty list.</summary>
+    public IReadOnlyList<IBackPolicy> BackPolicies { get; init; } = [];
 
     /// <summary>
     /// Gets or initializes the route for a URI that matches no template. The default is

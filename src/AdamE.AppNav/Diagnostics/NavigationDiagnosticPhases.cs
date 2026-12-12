@@ -47,6 +47,16 @@ internal static class NavigationDiagnosticPhases
                 NavigationDiagnosticPhase.Refresh,
             NavigationDiagnosticEventKind.DiagnosticObserverFailed =>
                 NavigationDiagnosticPhase.Diagnostics,
+            NavigationDiagnosticEventKind.BackStarted or
+            NavigationDiagnosticEventKind.BackCompleted or
+            NavigationDiagnosticEventKind.BackFailed or
+            NavigationDiagnosticEventKind.BackCanceled or
+            NavigationDiagnosticEventKind.BackUnhandled =>
+                NavigationDiagnosticPhase.Back,
+            NavigationDiagnosticEventKind.BackPolicyStarted or
+            NavigationDiagnosticEventKind.BackPolicyCompleted or
+            NavigationDiagnosticEventKind.BackPolicyFailed =>
+                NavigationDiagnosticPhase.BackPolicy,
             _ => null,
         };
 

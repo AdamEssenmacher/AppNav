@@ -73,6 +73,8 @@ Omit the options argument to use the defaults. The factory copies each list in o
 | `InitialState` | `NavigationState.Empty` | Starting state for planning. Creation does no presentation and records no history. |
 | `RequestTransformers` | Empty | [Transformers](transformers.md) run before matching. |
 | `RequestPolicies` | Empty | [Policies](policies.md) run after resolution. |
+| `BackNavigator` | `DefaultBackNavigator` | Plans a [Back](back.md) from current state. |
+| `BackPolicies` | Empty | Check a candidate Back in order until a veto. |
 | `FallbackRoute` | None | Use this route when a URI matches no template. A matched URI with an invalid value still fails. |
 | `MaxRedirects` | 16 | Total target changes allowed across transformers and policies for one navigation. Zero forbids redirects. |
 | `MaxHistoryEntries` | 128 | Number of recent commits to retain. Zero disables history. |
@@ -108,4 +110,4 @@ Use `await using` or await `DisposeAsync()` when the host finishes with the surf
 
 Callbacks can run on any thread. The presenter handles UI dispatch. A callback, including a diagnostics observer, must never wait for disposal or another operation on the same router. Both would wait for that callback to return.
 
-Back is [planned separately](roadmap.md).
+Call [`BackAsync`](back.md#run-a-back) for an app command or system Back. It shares the queue with navigation and refresh. A waiting presenter report takes priority over all three.
