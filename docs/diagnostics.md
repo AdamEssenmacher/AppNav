@@ -55,7 +55,7 @@ Console.WriteLine(planned);          // AdamE.AppNav.Diagnostics.NavigationDiagn
 
 ## Kinds and phases
 
-A `NavigationDiagnosticEventKind` says what an event reports, and belongs to one `NavigationDiagnosticPhase`. These are the kinds for the steps of a navigation that the library has so far. The kinds for a Back and deferred navigation come with the code that reports them.
+A `NavigationDiagnosticEventKind` says what an event reports, and belongs to one `NavigationDiagnosticPhase`. These are the kinds for the steps of a navigation that the library has so far.
 
 | Kind | Number | Phase | The event reports that |
 | --- | --- | --- | --- |
@@ -89,9 +89,17 @@ A `NavigationDiagnosticEventKind` says what an event reports, and belongs to one
 | `RefreshCompleted` | 901 | `Refresh` | the presenter reapplied the current state |
 | `RefreshFailed` | 902 | `Refresh` | a refresh failed, including by cancellation |
 | `DiagnosticObserverFailed` | 1000 | `Diagnostics` | an observer of diagnostic events threw while it was given an event |
+| `BackStarted` | 1100 | `Back` | the router began checking Back |
+| `BackCompleted` | 1101 | `Back` | the router committed a Back plan |
+| `BackFailed` | 1102 | `Back` | Back failed, including by token cancellation |
+| `BackCanceled` | 1103 | `Back` | the requesting modal was stale or a policy vetoed the plan |
+| `BackUnhandled` | 1104 | `Back` | the navigator returned no plan |
+| `BackPolicyStarted` | 1200 | `BackPolicy` | a policy is about to check the candidate Back |
+| `BackPolicyCompleted` | 1201 | `BackPolicy` | a policy returned a decision, including a veto |
+| `BackPolicyFailed` | 1202 | `BackPolicy` | a Back policy threw, including by cancellation |
 
 - **No kind has the number 0,** so that a kind that was never set is not taken for one: an event cannot be made with it.
-- **The phases are** `RequestTransformation` 1, `RouteMatching` 2, `RequestPolicy` 3, `Planning` 4, `Presentation` 5, `Operation` 6, `Redirect` 7, `Reconciliation` 8, `Refresh` 9 and `Diagnostics` 10. No phase has the number 0 either.
+- **The phases are** `RequestTransformation` 1, `RouteMatching` 2, `RequestPolicy` 3, `Planning` 4, `Presentation` 5, `Operation` 6, `Redirect` 7, `Reconciliation` 8, `Refresh` 9, `Diagnostics` 10, `Back` 11 and `BackPolicy` 12. No phase has the number 0 either.
 - **A failure of a step includes a cancellation.** A step that stops because the operation was cancelled throws, and is reported as failed.
 - **The presentation kinds are for a plan of whatever kind:** a navigation, a Back, a reconciliation or a refresh.
 - The numbers of the kinds and of the phases are fixed once released; code that stores one should store its name. A kind that is added takes a number that none has had.
@@ -132,10 +140,14 @@ The router starts a diagnostic operation when the [queue](architecture.md#operat
 | Step | Start (`Debug`) | Success (`Information`) | Failure (`Error`) |
 | --- | --- | --- | --- |
 | Operation | `OperationStarted` | `OperationCompleted` | `OperationFailed` |
+| Back | `BackStarted` | `BackCompleted`, `BackCanceled` or `BackUnhandled` | `BackFailed` |
+| Back policy | `BackPolicyStarted` | `BackPolicyCompleted` | `BackPolicyFailed` |
 | Refresh | `RefreshStarted` | `RefreshCompleted` | `RefreshFailed` |
 | Reconciliation | `ReconciliationStarted` | `ReconciliationCompleted` | `ReconciliationFailed` |
 | Planning | `PlanningStarted` | `PlanningCompleted` | `PlanningFailed` |
 | Presentation | `PresentationStarted` | `PresentationCompleted` | `PresentationFailed` |
+
+For [Back](back.md#run-a-back), the operation and Back start events carry the source. The router checks the requesting modal before calling the navigator. Each policy runs only for a candidate. A veto completes the policy normally. A veto or stale modal produces `BackCanceled`, and no candidate produces `BackUnhandled`. Both end with `OperationCompleted` without presentation. A successful presentation and commit produce `BackCompleted` before `OperationCompleted`. A thrown exception, including token cancellation, produces `BackFailed` and `OperationFailed`.
 
 For a [refresh](router.md#show-the-current-state), the router emits `OperationStarted` and `RefreshStarted` before presentation, followed on success by `RefreshCompleted` and `OperationCompleted` after the presentation events. All six events for a successful refresh carry the plan kind `Refresh` and a false contextual fallback flag. There is no request, planning event or commit. Failure events include the exception type.
 

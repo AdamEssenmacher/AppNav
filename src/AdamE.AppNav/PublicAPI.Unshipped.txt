@@ -593,3 +593,26 @@ AdamE.AppNav.Diagnostics.NavigationDiagnosticEventKind.RedirectLoopDetected = 70
 AdamE.AppNav.Diagnostics.NavigationDiagnosticEventKind.ReconciliationStarted = 800 -> AdamE.AppNav.Diagnostics.NavigationDiagnosticEventKind
 AdamE.AppNav.Diagnostics.NavigationDiagnosticEventKind.ReconciliationCompleted = 801 -> AdamE.AppNav.Diagnostics.NavigationDiagnosticEventKind
 AdamE.AppNav.Diagnostics.NavigationDiagnosticEventKind.ReconciliationFailed = 802 -> AdamE.AppNav.Diagnostics.NavigationDiagnosticEventKind
+AdamE.AppNav.Back.BackNavigationResult
+AdamE.AppNav.Back.BackNavigationResult.NavigationResult.get -> AdamE.AppNav.NavigationResult?
+AdamE.AppNav.Back.BackNavigationResult.OperationId.get -> string!
+AdamE.AppNav.Back.BackNavigationResult.Status.get -> AdamE.AppNav.Back.BackNavigationStatus
+AdamE.AppNav.Back.BackNavigationStatus
+AdamE.AppNav.Back.BackNavigationStatus.Canceled = 2 -> AdamE.AppNav.Back.BackNavigationStatus
+AdamE.AppNav.Back.BackNavigationStatus.Completed = 1 -> AdamE.AppNav.Back.BackNavigationStatus
+AdamE.AppNav.Back.BackNavigationStatus.Unhandled = 3 -> AdamE.AppNav.Back.BackNavigationStatus
+AdamE.AppNav.Diagnostics.NavigationDiagnosticEventKind.BackCanceled = 1103 -> AdamE.AppNav.Diagnostics.NavigationDiagnosticEventKind
+AdamE.AppNav.Diagnostics.NavigationDiagnosticEventKind.BackCompleted = 1101 -> AdamE.AppNav.Diagnostics.NavigationDiagnosticEventKind
+AdamE.AppNav.Diagnostics.NavigationDiagnosticEventKind.BackFailed = 1102 -> AdamE.AppNav.Diagnostics.NavigationDiagnosticEventKind
+AdamE.AppNav.Diagnostics.NavigationDiagnosticEventKind.BackPolicyCompleted = 1201 -> AdamE.AppNav.Diagnostics.NavigationDiagnosticEventKind
+AdamE.AppNav.Diagnostics.NavigationDiagnosticEventKind.BackPolicyFailed = 1202 -> AdamE.AppNav.Diagnostics.NavigationDiagnosticEventKind
+AdamE.AppNav.Diagnostics.NavigationDiagnosticEventKind.BackPolicyStarted = 1200 -> AdamE.AppNav.Diagnostics.NavigationDiagnosticEventKind
+AdamE.AppNav.Diagnostics.NavigationDiagnosticEventKind.BackStarted = 1100 -> AdamE.AppNav.Diagnostics.NavigationDiagnosticEventKind
+AdamE.AppNav.Diagnostics.NavigationDiagnosticEventKind.BackUnhandled = 1104 -> AdamE.AppNav.Diagnostics.NavigationDiagnosticEventKind
+AdamE.AppNav.Diagnostics.NavigationDiagnosticPhase.Back = 11 -> AdamE.AppNav.Diagnostics.NavigationDiagnosticPhase
+AdamE.AppNav.Diagnostics.NavigationDiagnosticPhase.BackPolicy = 12 -> AdamE.AppNav.Diagnostics.NavigationDiagnosticPhase
+AdamE.AppNav.IRouterNavigator.BackAsync(string? windowId = null, AdamE.AppNav.Requests.NavigationRequestSource source = AdamE.AppNav.Requests.NavigationRequestSource.InAppCommand, string? expectedModalEntryId = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<AdamE.AppNav.Back.BackNavigationResult!>!
+AdamE.AppNav.RouterNavigatorFactoryOptions.BackNavigator.get -> AdamE.AppNav.Back.IBackNavigator!
+AdamE.AppNav.RouterNavigatorFactoryOptions.BackNavigator.init -> void
+AdamE.AppNav.RouterNavigatorFactoryOptions.BackPolicies.get -> System.Collections.Generic.IReadOnlyList<AdamE.AppNav.Back.IBackPolicy!>!
+AdamE.AppNav.RouterNavigatorFactoryOptions.BackPolicies.init -> void

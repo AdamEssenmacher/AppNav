@@ -1,10 +1,38 @@
-# Planning Back
+# Back navigation
 
 An `IBackNavigator` proposes a [plan](planning.md) for one logical step from the current [navigation state](navigation-state.md). It returns `null` when there is no step. Back has no destination request or [disposition](requests.md#dispositions). It never walks the history of commits.
 
-The navigator and policy contracts can be called directly. The router operation that runs them, checks for a stale modal, presents the plan and commits the result is still to come.
+## Run a Back
 
-## An example
+Call `await router.BackAsync()` for an app command. For a system Back gesture or button, tell the [router](router.md) where it came from. Only an unhandled Back should fall through to the host.
+
+```csharp
+using AdamE.AppNav;
+using AdamE.AppNav.Back;
+using AdamE.AppNav.Requests;
+
+static async Task<bool> HandleSystemBackAsync(IRouterNavigator router, CancellationToken token)
+{
+    var result = await router.BackAsync(source: NavigationRequestSource.HostBack, cancellationToken: token);
+    return result.Status != BackNavigationStatus.Unhandled;
+}
+```
+
+The router uses the state current when this operation reaches the front of the queue. Pass `windowId` to target a specific window. If the command belongs to a modal, pass its **route entry id** as `expectedModalEntryId`. For example, capture the id when opening an editor and call `await router.BackAsync("main", expectedModalEntryId: editorEntryId)` when saving finishes. If a different sheet now covers the editor, the router consumes the Back before calling even a custom navigator. A missing window or modal also fails this check. Use a fresh entry id for each new editor, even when reusing the same modal id. A match still lets the modal's content handle Back first.
+
+Every `BackNavigationResult` carries an `OperationId` for [diagnostics](diagnostics.md#router-events) and a `Status`.
+
+| Status | What happened |
+| --- | --- |
+| `Completed` | The presenter showed the plan. Read `NavigationResult.CommittedState` for the exact state committed by this operation. |
+| `Canceled` | The modal check failed or a policy vetoed the candidate. Consume the Back. |
+| `Unhandled` | The navigator returned no plan. The host may apply its own root behavior. |
+
+Only a completed Back has a `NavigationResult` and adds a history entry when history is enabled. Its `ResolvedRoute` is null. No request transformer, resolver, request policy or request planner runs. Exceptions propagate, including `OperationCanceledException` for observed token cancellation. Successful presentation commits even if the token was cancelled during presentation.
+
+Configure `RouterNavigatorFactoryOptions.BackNavigator` to replace the default navigator. Put [policies](#checking-a-candidate) in `BackPolicies` in the order to check them. The first veto stops the checks.
+
+## Test a plan directly
 
 A message has a list of attachments open above it. The first Back returns to the message. The next clears the selection and shows the inbox alone.
 

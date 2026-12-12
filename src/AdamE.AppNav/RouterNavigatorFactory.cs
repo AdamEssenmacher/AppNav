@@ -36,11 +36,18 @@ public static class RouterNavigatorFactory
         ArgumentNullException.ThrowIfNull(presenter);
         options ??= new RouterNavigatorFactoryOptions();
 
+        ArgumentNullException.ThrowIfNull(options.BackNavigator);
+        ArgumentNullException.ThrowIfNull(options.BackPolicies);
+        var backPolicies = options.BackPolicies.ToArray();
+        if (Array.Exists(backPolicies, policy => policy is null))
+            throw new ArgumentException("A Back policy cannot be null.", nameof(options));
+
         var resolver = new NavigationRequestResolver(routes, options.FallbackRoute);
         var pipeline = new NavigationRequestPipeline(
             resolver, options.RequestTransformers, options.RequestPolicies, options.MaxRedirects);
         var commits = new RouterCommitStore(options.InitialState, options.MaxHistoryEntries);
-        var router = new RouterNavigator(planner, presenter, pipeline, commits, options.Diagnostics ?? new NavigationDiagnostics());
+        var router = new RouterNavigator(planner, presenter, pipeline, options.BackNavigator, backPolicies,
+            commits, options.Diagnostics ?? new NavigationDiagnostics());
         router.AttachPresenter();
         return router;
     }

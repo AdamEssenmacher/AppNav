@@ -69,7 +69,7 @@ The pipeline writes structured diagnostic events with the same operation ID for 
 
 ## Results and history
 
-A `NavigationResult` carries the operation ID and the exact plan the presenter carried out. For a navigation, `ResolvedRoute` is the route given to the planner after all redirects. A custom planner might open a different destination. To see what opened, read `CommittedState`, the same instance as `Plan.TargetState`. A reconciliation has no request, so `ResolvedRoute` is null and `Presented` is false. The presenter confirmed what the host already showed.
+A `NavigationResult` carries the operation ID and the exact plan the presenter carried out. For a navigation, `ResolvedRoute` is the route given to the planner after all redirects. A custom planner might open a different destination. To see what opened, read `CommittedState`, the same instance as `Plan.TargetState`. A [completed Back](back.md#run-a-back) has no request, so `ResolvedRoute` is null and `Presented` is true. A reconciliation also has no request, but `Presented` is false. The presenter confirmed what the host already showed.
 
 Two kinds of fallback can occur independently. `UsedFallback` says the **final** request used the fallback route because its URI matched no route. If a policy then redirects to a matched route, the result for that navigation has `UsedFallback` set to false. `Plan.ContextualFallback` says the planner had to use the route's declared shape because it could not make the requested contextual change.
 

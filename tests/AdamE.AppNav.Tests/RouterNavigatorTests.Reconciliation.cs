@@ -1,3 +1,4 @@
+using AdamE.AppNav.Back;
 using AdamE.AppNav.Planning;
 using AdamE.AppNav.Presentation;
 using AdamE.AppNav.Requests;
@@ -218,7 +219,7 @@ public sealed partial class RouterNavigatorTests
     {
         // Retain the otherwise unreachable router so we can drain every turn before asserting no calls.
         var pipeline = new NavigationRequestPipeline(new NavigationRequestResolver(Routes, null), [], [], 0);
-        var router = new RouterNavigator(new Planner(), _presenter, pipeline,
+        var router = new RouterNavigator(new Planner(), _presenter, pipeline, new DefaultBackNavigator(), [],
             new RouterCommitStore(NavigationState.Empty, 1), _diagnostics);
         using var subscription = _diagnostics.Subscribe(_events.Add);
         var report = new NavigationReconciliation(NavigationState.Empty, NavigationState.Empty,
