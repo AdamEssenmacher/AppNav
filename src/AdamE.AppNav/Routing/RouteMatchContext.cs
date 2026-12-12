@@ -562,7 +562,7 @@ public sealed class RouteMatchContext
     // measured, and a test checks that a typed read allocates nothing more; another runtime still gives the right
     // value and could differ only in that allocation. A branch whose test and local ever disagreed would throw
     // InvalidCastException rather than misread memory.
-    private static bool TryConvert<T>(string text, [MaybeNullWhen(false)] out T value)
+    internal static bool TryConvert<T>(string text, [MaybeNullWhen(false)] out T value)
     {
         bool converted;
         if (typeof(T) == typeof(string))

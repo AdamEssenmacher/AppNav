@@ -197,7 +197,41 @@ A lease's `Requests` never changes while the lease is held, so a position in it 
 
 Every method of a store, and every member of a lease, can be called from any thread, and at once: positions of a lease can be acknowledged from several threads, and a lease can be disposed while one is. In the in-memory store the wait for another lease is asynchronous and holds no thread, and every other call takes one lock for a short time; `EnqueueAsync` compares requests under it, which runs the equality of the app's routes and metadata values, so keep that equality quick and free of locks of its own. Every method of a store, and `AcknowledgeAsync` of a lease, takes a `CancellationToken`: one that is already cancelled cancels the call, which then changes nothing, with no request added, removed or cleared and no lease taken, and awaiting it throws `OperationCanceledException`. The wait for another lease can be cancelled. `HasDeferredRequestsAsync` counts the requests of a lease that is held until they are acknowledged, and once a lease reports `IsInvalidated` it keeps reporting it. A `null` request throws `ArgumentNullException`.
 
-The in-memory store bounds neither how many requests it holds nor how long it holds them: the app decides what to defer and when to clear. Its requests do not survive the end of the process. A store that writes them somewhere durable is the host's to supply, and what a stored request keeps arrives with the code that writes one.
+The in-memory store bounds neither how many requests it holds nor how long it holds them: the app decides what to defer and when to clear. Its requests do not survive the end of the process. The host supplies durable storage when requests must survive a restart.
+
+### Durable request snapshots
+
+Use `DeferredNavigationRequestSerializer` to write one request at a time. The host still owns the queue, lease and acknowledgement rules above. To check for repeats, compare the requests restored from snapshots with `RouterNavigationRequest.EquivalenceComparer`. Comparing JSON would count a change in timestamp as a new deferral.
+
+```csharp
+var campaign = new RouteMetadataKey<string>("campaign");
+var selection = DeferredNavigationMetadata.Empty.WithPersistentKey(campaign);
+var serializer = new DeferredNavigationRequestSerializer(routes, selection);
+
+string snapshot = serializer.Serialize(request);
+RouterNavigationRequest restored = serializer.Deserialize(snapshot);
+```
+
+The in-memory store keeps the whole request. For snapshots, metadata has two lifetimes. By default every key lives only in memory. Each call to `WithPersistentKey` returns a new selection that also keeps that exact name and type across restarts. The original selection stays unchanged. Use the same selection for writing and reading. A key removed from the selection is ignored on read, so rewrite or delete old snapshots to erase its stored value.
+
+The serializer matches a link and merges its declared query metadata with the request's own entries, giving the latter precedence. It then formats the route alone, just as it does for a typed request. For example, a link to `https://example.org/products/42?campaign=spring&extra=1#details` can become `/products/42` with a separate `campaign` entry if the table declares that key and the selection keeps it. A route's own formatted query values are part of its identity and always survive. Treat the route identity, window ID, provider and selected values as potentially private.
+
+An unmatched link cannot use a fallback here. Invalid links, routes without formats and formats that fail to match back to an equal route with no query metadata cannot be stored. Reading checks the current table too. Restored requests always target a canonical relative URI. Policies that rely on the original host or provenance must account for that loss of context.
+
+Version 1 is a JSON object with eight required members.
+
+| Member | Stored value |
+| --- | --- |
+| `version` | The number `1` |
+| `target` | Canonical relative URI from `RouteTable.Format(route)` |
+| `source`, `disposition` | Exact enum names |
+| `windowId`, `provider` | Strings or `null`. Only the provider name survives from provenance. Without a provider the restored provenance is `null` |
+| `timestamp` | Invariant round-trip `O` text with seven fractional digits and the original numeric offset. UTC requires `+00:00`. A missing offset, `Z` and `-00:00` are rejected |
+| `metadata` | An object with names such as `int:step` and string values in the built-in route format |
+
+The first colon separates the type from the case-sensitive key name. Version 1 supports `string`, `bool`, `Guid`, `decimal`, finite `float` and `double`, `sbyte`, `byte`, `short`, `ushort`, `int`, `uint`, `long` and `ulong`. Only a key selected by the host can read a value. No snapshot can name a CLR type to construct.
+
+`Deserialize` throws `FormatException` for unsupported versions, missing, extra or duplicate fields, invalid selected values and targets that are no longer canonical. Application route functions can also throw. Use trusted storage, protect its contents from disclosure or modification and bound the input size before reading. Deserialization runs application route functions and restores the recorded request source. Recheck access on replay and clear pending requests when the user changes.
 
 ## The numbers of the values
 

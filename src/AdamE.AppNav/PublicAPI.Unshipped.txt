@@ -572,3 +572,10 @@ AdamE.AppNav.RouterNavigatorFactoryOptions.RequestTransformers.get -> System.Col
 AdamE.AppNav.RouterNavigatorFactoryOptions.RequestTransformers.init -> void
 AdamE.AppNav.RouterNavigatorFactoryOptions.RouterNavigatorFactoryOptions() -> void
 static AdamE.AppNav.RouterNavigatorFactory.Create(AdamE.AppNav.Routing.RouteTable! routes, AdamE.AppNav.Planning.IAppNavigationPlanner! planner, AdamE.AppNav.Presentation.INavigationPresenter! presenter, AdamE.AppNav.RouterNavigatorFactoryOptions? options = null) -> AdamE.AppNav.IRouterNavigator!
+AdamE.AppNav.Requests.DeferredNavigationMetadata
+AdamE.AppNav.Requests.DeferredNavigationMetadata.WithPersistentKey<TValue>(AdamE.AppNav.RouteMetadataKey<TValue>! key) -> AdamE.AppNav.Requests.DeferredNavigationMetadata!
+static AdamE.AppNav.Requests.DeferredNavigationMetadata.Empty.get -> AdamE.AppNav.Requests.DeferredNavigationMetadata!
+AdamE.AppNav.Requests.DeferredNavigationRequestSerializer
+AdamE.AppNav.Requests.DeferredNavigationRequestSerializer.DeferredNavigationRequestSerializer(AdamE.AppNav.Routing.RouteTable! routes, AdamE.AppNav.Requests.DeferredNavigationMetadata? metadata = null) -> void
+AdamE.AppNav.Requests.DeferredNavigationRequestSerializer.Deserialize(string! snapshot) -> AdamE.AppNav.Requests.RouterNavigationRequest!
+AdamE.AppNav.Requests.DeferredNavigationRequestSerializer.Serialize(AdamE.AppNav.Requests.RouterNavigationRequest! request) -> string!
