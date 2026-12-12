@@ -16,7 +16,9 @@ The **host** is the application code that owns the native UI: its windows, lifec
 
 ## The path of one navigation
 
-The internal `NavigationRequestPipeline` runs steps 2 through 4. It takes a request, the current state and a diagnostic operation, and returns the final request with its resolved route and metadata. It checks for cancellation before starting each transformer or policy, before resolution and before returning the result. If an observer cancels during the [start event](diagnostics.md#transformer-and-policy-events), the transformer or policy still runs with the cancelled token. The public router that will take this result through planning, presentation and commit is still to come.
+The internal `NavigationRequestPipeline` runs steps 2 through 4. It takes a request, the current state and a diagnostic operation, and returns the final request with its resolved route and metadata. The public router that will take this result through planning, presentation and commit is still to come.
+
+The pipeline checks for cancellation before resolution and before returning the result. It also checks before building each transformer or policy context and again after building a policy context, before the policy's [start event](diagnostics.md#transformer-and-policy-events). If an observer cancels during either kind of start event, the transformer or policy still runs with the cancelled token. After each valid return, the pipeline records completion and checks for cancellation before comparing targets.
 
 ```mermaid
 flowchart TD

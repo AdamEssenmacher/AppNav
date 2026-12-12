@@ -123,7 +123,7 @@ For each [transformer](transformers.md) or [policy](policies.md) call, the pipel
 
 The pipeline builds the context before writing the start event. If an observer cancels the operation during that event, the callback still receives the cancelled token. If the call throws, including for cancellation, the failure event adds `ExceptionType`. Returning `null` or changing the source, the instant the request arrived or its provenance also produces a failure event with `InvalidOperationException` as the exception type.
 
-A completion event means the returned request passed those checks. The pipeline can still stop for cancellation, a redirect loop or the redirect limit. Those outcomes produce no failure event for the completed call.
+A completion event means the returned request passed those checks. The pipeline can still stop for cancellation, a redirect loop or the redirect limit. It can also stop if a route's `Equals` throws while comparing targets or its `GetHashCode` throws while checking a redirect for a loop. None of these outcomes produces a failure event for the completed call.
 
 ### Route matching events
 
